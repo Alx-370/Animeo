@@ -163,7 +163,8 @@ function renderTrainingMenu(){
  getById('trainingProgressText').textContent=blocked||'Maîtrise actuelle : '+score+' %';
 }
 function contestRank(place){return place===1?'1re place':place+'e place';}
-function contestScoreLabel(score){return score.toLocaleString('fr-FR',{maximumFractionDigits:1})+' / 100';}
+const contestScoreFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
+function contestScoreLabel(score){return contestScoreFormat.format(score)+' / 100';}
 function renderContestEvent(){
  const id=getById('contestEvent').value;
  const event=eventsFor(pet.species).find(([key])=>key===id)?.[1];
@@ -385,7 +386,7 @@ function renderProfile(){
  const memorial=getById('memorialList'),memorials=house?.memorials||[];
  memorial.replaceChildren();getById('profileMemorials').hidden=!memorials.length;
  for(const companion of memorials){
-  const row=document.createElement('li'),date=new Intl.DateTimeFormat('fr-FR',{dateStyle:'medium'}).format(companion.deceasedAt);
+  const row=document.createElement('li'),date=new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'short',year:'numeric'}).format(companion.deceasedAt);
   const medals=Object.values(companion.profile.contests||{}).filter(record=>medalFor(record.bestPlace)).length;
   row.textContent=companion.name+' · '+SPECIES[companion.species]+' · '+date+(medals?' · '+medals+' trophée'+(medals>1?'s':''):'');memorial.append(row);
  }
@@ -602,7 +603,11 @@ function renderShop(){
  const host=getById('shopItems');
  const focused=document.activeElement?.closest('[data-shop-item]')?.dataset.shopItem;
  const groups=world?.outside?['Jardin','Accessoires','Propreté','Soins','Décoration','Balles']:['Soins','Accessoires','Propreté','Décoration','Balles','Jardin'];
- const sections=new Map(Array.from(host.children,section=>[section.dataset.group,section]));
+ /** @type {Map<string, HTMLDetailsElement>} */
+ const sections=new Map();
+ for(const section of host.children){
+  if(section instanceof HTMLDetailsElement&&section.dataset.group)sections.set(section.dataset.group,section);
+ }
  groups.forEach((group,index)=>{
   let section=sections.get(group);
   if(!section){
