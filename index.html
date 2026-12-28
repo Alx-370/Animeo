@@ -4,7 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f2e9"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Animéo">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob: https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?v=13.18">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=photo">
+<link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css">
+<link rel="stylesheet" href="./css/shop.css">
 <title>Animéo • Marlex Studio</title>
 </head>
 <body>
@@ -77,13 +79,18 @@
 <section id="adopt" hidden class="panel"><div class="eyebrow">Choisis un animal</div><h1 id="adoptTitle">Rencontre ton compagnon.</h1><p id="adoptIntro">Choisis un animal à accueillir chez toi.</p><button id="adoptBack" class="secondary" type="button" hidden>← Retour à la maison</button><div class="choice-grid"><button class="choice selected" data-species="cat" aria-pressed="true"><div class="animal-photo cat"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img src="./assets/cat-adoption.jpg" alt="Un chat noir assis dans le salon" width="1254" height="1254"></div><strong>Chat</strong><small>Chat domestique</small></button><button class="choice" data-species="dog" aria-pressed="false"><div class="animal-photo dog"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img src="./assets/dog-adoption.jpg" alt="Un golden retriever assis dans le salon" width="1254" height="1254"></div><strong>Chien</strong><small>Golden retriever</small></button><button class="choice" data-species="pony" aria-pressed="false"><div class="animal-photo"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img src="./assets/pony-adoption.jpg" alt="Un poney Shetland alezan aux crins clairs" width="768" height="768"></div><strong>Poney</strong><small>Shetland</small></button></div><form id="adoptForm"><fieldset class="coat-field"><legend>Choisis son pelage</legend><div id="coatChoices" class="coat-choices"></div></fieldset><fieldset class="coat-field" id="maneField" hidden><legend>Choisis sa crinière</legend><div id="maneChoices" class="coat-choices"></div></fieldset><label for="petName">Son prénom</label><input id="petName" maxlength="24" required placeholder="Ex. Yami" autocomplete="off"><div class="adopt-details"><div><label for="adoptionAge">Âge au départ (mois)</label><input id="adoptionAge" type="number" min="3" max="240" value="3" required></div><div><label for="petSex">Sexe</label><select id="petSex" required><option value="" selected disabled>Choisis le sexe</option><option value="female">Femelle</option><option value="male">Mâle</option></select></div></div><p id="adoptStatus" class="hint" role="status" hidden></p><button id="adoptSubmit" type="submit" class="primary">Adopter mon compagnon</button></form></section>
 <section id="home" hidden>
 <div class="house-toolbar"><div class="family-select"><label for="familySelect">Mes animaux</label><select id="familySelect" aria-label="Choisir le compagnon à contrôler"></select></div><div class="shop-select"><span class="toolbar-label">Boutique</span><button id="shopOpen" class="shop-button" type="button" aria-label="Ouvrir la boutique"><strong class="points"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span id="wallet">0 pts</span></strong><span class="shop-chevron" aria-hidden="true">›</span></button></div></div><div class="pet-heading"><div><div class="eyebrow" id="petSubtitle"></div><h1 id="petTitle"></h1></div><div class="pet-header-tools"><div class="level" id="level"></div><button id="profileOpen" class="profile-button">Voir le profil ›</button></div></div>
-<div class="scene-frame">
+ <div id="sceneFrame" class="scene-frame">
  <div id="scene" class="scene3d"><div id="sceneHost"></div></div>
  <div class="scene-overlay"><div class="scene-time"><span id="timeLabel"></span><span id="weatherLabel" hidden></span></div><span id="mood"></span></div>
  <div id="sceneLoading" class="scene-loading" role="status"><div><p id="sceneLoadingText">Préparation de sa maison 3D…</p><button id="sceneRetry" class="secondary" type="button" hidden>Réessayer</button></div></div>
- <div class="camera-controls"><button id="zoomIn" aria-label="Rapprocher la caméra"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-plus"></use></svg></button><button id="zoomOut" aria-label="Éloigner la caméra"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-minus"></use></svg></button><button id="cameraHome" title="Vue d’ensemble de la maison" aria-label="Vue d’ensemble de la maison" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-home"></use></svg></button><button id="photoCapture" type="button" aria-label="Prendre une photo" title="Prendre une photo"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-camera"></use></svg></button></div>
+  <div class="camera-controls"><button id="zoomIn" aria-label="Rapprocher la caméra"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-plus"></use></svg></button><button id="zoomOut" aria-label="Éloigner la caméra"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-minus"></use></svg></button><button id="cameraHome" title="Vue d’ensemble de la maison" aria-label="Vue d’ensemble de la maison" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-home"></use></svg></button><button id="photoCapture" type="button" aria-label="Prendre une photo" title="Prendre une photo"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-camera"></use></svg></button>
+   <button id="fullscreenToggle" type="button" aria-label="Afficher la scène 3D en plein écran" title="Afficher la scène 3D en plein écran" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path id="fullscreenIcon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+  </div>
  <div class="scene-bottom"><p id="sceneStatus" aria-live="polite">Bienvenue à la maison</p><div id="reaction" class="reaction" aria-live="polite"></div></div>
+ <div id="photoCaptureFlash" class="photo-capture-flash" aria-hidden="true"></div>
+ <div class="photo-capture-feedback"><img id="photoCapturePreview" alt="" hidden><span id="photoCaptureStatus" role="status" aria-atomic="true"></span></div>
 </div>
+ <p id="fullscreenStatus" class="gesture-hint" hidden>Le plein écran de la scène 3D est indisponible sur cet appareil.</p>
 <div id="carePanel" class="care-panel" hidden><div class="care-top"><span id="careLabel"></span><strong id="carePercent"></strong></div><progress id="careProgress" max="100" value="0" aria-label="Progression de l’interaction"></progress><button id="careCancel" type="button">Annuler</button></div>
 <div id="cleanlinessPanel" class="cleanliness-panel" hidden>
  <div><strong id="cleanlinessCount"></strong><small id="cleanlinessStatus"></small></div>
@@ -142,7 +149,28 @@
  <form method="dialog" class="dialog-head"><h2 id="mobileActionsTitle">Actions</h2><button class="icon" aria-label="Fermer les actions"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
  <div id="mobileActionsBody"></div>
 </dialog>
-<dialog id="settings"><form method="dialog" class="dialog-head"><h2>Paramètres</h2><button class="icon" aria-label="Fermer"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form><section><h3>Apparence</h3><label for="themeSelect">Thème de l’interface</label><select id="themeSelect"><option value="light">Clair</option><option value="dark">Sombre</option><option value="system">Selon le téléphone</option></select><p class="muted theme-help">Le thème de l’application est indépendant de la lumière du salon.</p></section><section><h3>Rappels</h3><p>Reçois un rappel quand ton animal a besoin de toi. Optionnel.</p><p id="pushStatus" class="hint" role="status"></p><label for="invite">Code d'accès aux rappels (fourni par Marlex Studio)</label><input type="password" id="invite" autocomplete="off"><label class="inline"><input id="quiet" type="checkbox" checked> Silence entre 22 h et 8 h</label><button id="pushEnable" type="button" class="primary">Activer les rappels</button><button id="pushTest" type="button" class="secondary">Tester un rappel (≈ 5 min)</button><button id="pushDisable" type="button" class="secondary">Désactiver les rappels</button></section><section><h3>Progression</h3><button class="secondary" id="exportSave">Exporter ma sauvegarde</button><label class="file-label">Importer une sauvegarde<input id="importSave" type="file" accept="application/json"></label><button class="danger" id="reset">Supprimer ma sauvegarde</button><p class="muted reset-help">Reviens au refuge. Ce choix efface tous les animaux, les achats, les points et les extensions de la maison.</p></section><section><h3>Crédits</h3><p>Modèles Black Cat et Golden Retriever : <a href="https://vinish.dev/free-3d-models/">vinish.dev</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Matériaux et gestes adaptés dans ce jeu. Moteur Three.js (MIT).</p></section><p class="muted">Animéo · V13</p></dialog>
+<dialog id="settings"><form method="dialog" class="dialog-head"><h2>Paramètres</h2><button class="icon" aria-label="Fermer"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form><section><h3>Apparence</h3><label for="themeSelect">Thème de l’interface</label><select id="themeSelect"><option value="light">Clair</option><option value="dark">Sombre</option><option value="system">Système</option></select><p class="muted theme-help">Le thème de l’application est indépendant de la lumière du salon.</p>
+<label for="menuPalette">Couleur des menus</label><select id="menuPalette"><option value="sage">Sauge</option><option value="blue">Bleu brume</option><option value="clay">Terracotta</option><option value="lavender">Lavande</option><option value="berry">Framboise</option><option value="amber">Ambre</option></select>
+</section>
+<section><h3>Audio</h3>
+<label class="inline"><input id="audioMute" type="checkbox"> Couper tous les sons</label>
+<label class="volume-label" for="musicVolume">Musique <output id="musicVolumeValue" for="musicVolume"></output></label>
+<input id="musicVolume" type="range" min="0" max="100">
+<label class="volume-label" for="effectsVolume">Bruitages <output id="effectsVolumeValue" for="effectsVolume"></output></label>
+<input id="effectsVolume" type="range" min="0" max="100">
+<button class="secondary" id="audioTest" type="button">Écouter un bruitage</button><p id="audioStatus" class="muted" role="status"></p>
+</section>
+<section><h3>Rappels</h3><p>Reçois un rappel quand ton animal a besoin de toi. Optionnel.</p><p id="pushStatus" class="hint" role="status"></p><label for="invite">Code d'accès aux rappels (fourni par Marlex Studio)</label><input type="password" id="invite" autocomplete="off"><label class="inline"><input id="quiet" type="checkbox" checked> Silence entre 22 h et 8 h</label><button id="pushEnable" type="button" class="primary">Activer les rappels</button><button id="pushTest" type="button" class="secondary">Tester un rappel (≈ 5 min)</button><button id="pushDisable" type="button" class="secondary">Désactiver les rappels</button></section><section><h3>Progression</h3><button class="secondary" id="exportSave">Exporter ma sauvegarde</button><label class="file-label">Importer une sauvegarde<input id="importSave" type="file" accept="application/json"></label><button class="danger" id="reset">Supprimer ma sauvegarde</button><p class="muted reset-help">Reviens au refuge. Ce choix efface tous les animaux, les achats, les points et les extensions de la maison.</p></section><section><h3>Crédits</h3><p>Modèles Black Cat et Golden Retriever : <a href="https://vinish.dev/free-3d-models/">vinish.dev</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Matériaux et gestes adaptés dans ce jeu. Moteur Three.js (MIT).</p><p>Audio original créé pour Animéo avec OpenAI Sound. Musique « Jardin » et bruitage « Confirmation ».</p></section><section class="about-section"><h3>À propos d’Animéo</h3>
+<dl><div><dt>Version installée</dt><dd id="installedVersion">—</dd></div><div><dt>Dernière version disponible</dt><dd id="latestVersion">—</dd></div></dl>
+<p id="updateStatus" class="hint" role="status"></p>
+<button class="secondary" id="checkUpdate" type="button">Rechercher une mise à jour</button>
+</section></dialog>
+<dialog id="updateDialog" aria-labelledby="updateTitle" aria-describedby="updateMessage">
+<h2 id="updateTitle">Mise à jour d’Animéo</h2>
+<p id="updateMessage">Ta progression sera sauvegardée avant de redémarrer le jeu.</p>
+<p id="updateProgress" class="hint" role="status" hidden></p>
+<div class="update-actions"><button class="primary" id="updateNow" type="button">Mettre à jour maintenant</button><button class="secondary" id="updateLater" type="button" autofocus>Plus tard</button></div>
+</dialog>
 <dialog id="profile" class="profile-dialog" aria-labelledby="profileTitle"><form method="dialog" class="dialog-head"><h2 id="profileTitle">Fiche du compagnon</h2><button class="icon" aria-label="Fermer la fiche"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
 <div class="profile-hero"><div id="profileImage" class="animal-photo cat"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img id="profilePreview" src="./assets/cat-adoption.jpg" alt="Chat noir" width="1254" height="1254"></div><div><div id="profileSpecies" class="profile-species"></div><h3 id="profileName"></h3><div class="profile-tags"><span id="profileStage"></span><span id="profilePersonality"></span></div></div></div>
 <details class="dialog-fold"><summary><span>Santé</span><strong id="profileHealthValue" class="fold-meta"></strong></summary><div class="fold-content"><progress id="profileHealth" max="100" value="100" aria-label="Santé du compagnon"></progress><p id="profileHealthText" class="muted"></p></div></details>
@@ -168,11 +196,22 @@
   <p id="contestReward" class="muted"></p>
  </section>
 </dialog>
-<dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle"><form method="dialog" class="dialog-head"><h2 id="shopTitle">Boutique</h2><button class="icon" aria-label="Fermer la boutique"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
-<div class="shop-summary"><div><small>Points disponibles</small><strong class="points"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span id="shopWallet">0</span></strong></div><div><small>Maison</small><strong id="shopCapacity">1 / 2 animaux</strong></div></div>
-<div id="shopItems"></div>
-<details class="dialog-fold"><summary><span>Propriété et famille</span></summary><div class="fold-content"><div id="shopExpansion"></div><div id="shopAdoption"></div></div></details>
-<details class="dialog-fold" id="localShopTest" hidden><summary><span>Test local</span></summary><div class="fold-content"><button class="secondary" id="testCoins" type="button">+ 100 points de test</button></div></details>
+<dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
+ <form method="dialog" class="dialog-head shop-heading">
+  <h2 id="shopTitle">Boutique</h2>
+  <button class="icon" aria-label="Fermer la boutique"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button>
+ </form>
+ <div class="shop-summary">
+  <div class="shop-stat"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><div><small>Points disponibles</small><strong id="shopWallet" aria-live="polite">0</strong></div></div>
+  <div class="shop-stat"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-home"></use></svg><div><small>Maison</small><strong id="shopCapacity">1 / 2 animaux</strong></div></div>
+ </div>
+ <div id="shopCategories" class="shop-categories" role="group" aria-label="Catégories de la boutique"></div>
+ <section id="shopCatalog" class="shop-catalog" aria-labelledby="shopSectionTitle">
+  <h3 id="shopSectionTitle"></h3>
+  <div id="shopItems" class="shop-product-grid"></div>
+  <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopAdoption"></div></div>
+ </section>
+ <details class="dialog-fold" id="localShopTest" hidden><summary>Test local</summary><div class="fold-content"><button class="secondary" id="testCoins" type="button">+ 100 points de test</button></div></details>
 </dialog>
 <dialog id="dailyDialog" class="daily-dialog" aria-labelledby="dailyTitle">
  <form method="dialog" class="dialog-head">
@@ -183,16 +222,17 @@
  <ul id="dailyMissions" class="daily-missions"></ul>
  <section class="daily-wheel-section" aria-labelledby="wheelTitle">
   <h3 id="wheelTitle">Roue de la chance</h3>
-  <p class="muted">Un tour gratuit par jour dès l’adoption. Il se renouvelle à minuit, heure locale.</p>
+  <p class="muted">Un tour gratuit par jour. Les lots changent à minuit, heure locale.</p>
   <div id="dailyWheelStage" class="daily-wheel-stage" aria-hidden="true">
    <div class="daily-wheel-pointer"></div>
    <div id="dailyWheel" class="daily-wheel"></div>
+   <div class="daily-wheel-hub"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></div>
   </div>
   <div id="wheelResult" class="wheel-result" role="status" aria-atomic="true">
    <div id="wheelResultCard" class="wheel-result-card" hidden>
     <div id="wheelResultPreview" class="wheel-result-preview"></div>
     <div>
-     <span class="wheel-result-caption">Case gagnante</span>
+     <span class="wheel-result-caption">Lot gagné</span>
      <strong id="wheelResultPrize"></strong>
      <p id="wheelResultReward" hidden></p>
     </div>
@@ -201,7 +241,7 @@
   </div>
   <button id="wheelSpin" class="primary" type="button" disabled>Tourner gratuitement</button>
   <details class="dialog-fold wheel-prizes">
-   <summary>Récompenses possibles</summary>
+   <summary>Lots du jour</summary>
    <div class="fold-content"><p class="muted">Les six lots ont la même chance de sortir. Si tu possèdes déjà l’objet gagné, tu reçois sa valeur en points.</p><ul id="wheelPrizeList"></ul></div>
   </details>
  </section>
@@ -35082,5 +35122,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?v=13.17"></script>
+<script type="module" src="./js/main.js?rev=photo"></script>
 </body></html>

@@ -29,6 +29,9 @@ export function mountPhotoAlbum({
  const gallery = getById('photoGallery');
 
  const captureButton = getById('photoCapture');
+ const captureFlash = getById('photoCaptureFlash');
+ const capturePreview = getById('photoCapturePreview');
+ const captureStatus = getById('photoCaptureStatus');
  const more = getById('photoMore');
 
  const albumClose = album.querySelector('.dialog-head button');
@@ -265,8 +268,21 @@ export function mountPhotoAlbum({
  // CAPTURE ET ENREGISTREMENT
  // ==========================================
 
+ let capturePreviewUrl;
+ let captureFeedbackTimer;
+
+ function clearCaptureFeedback() {
+  if (capturePreviewUrl) URL.revokeObjectURL(capturePreviewUrl);
+  capturePreviewUrl = undefined;
+  capturePreview.hidden = true;
+  capturePreview.removeAttribute('src');
+  captureStatus.textContent = '';
+ }
+
  captureButton.addEventListener('click', async () => {
   captureButton.disabled = true;
+  clearTimeout(captureFeedbackTimer);
+  clearCaptureFeedback();
 
   try {
    let photo;
@@ -290,15 +306,21 @@ export function mountPhotoAlbum({
     return;
    }
 
+   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    captureFlash.animate?.([{opacity:.32},{opacity:0}], {duration:220,easing:'ease-out'});
+   }
+
    try {
     await savePhoto(
         photo.entry,
         photo.image
     );
 
-    toast(
-        'Photo enregistrée dans l’album.'
-    );
+    capturePreviewUrl = URL.createObjectURL(photo.entry.thumbnail);
+    capturePreview.src = capturePreviewUrl;
+    capturePreview.hidden = false;
+    captureStatus.textContent = 'Photo enregistrée';
+    captureFeedbackTimer = setTimeout(clearCaptureFeedback, 2300);
 
     if (album.open) {
      clearGallery();
@@ -444,4 +466,6 @@ export function mountPhotoAlbum({
    viewerClose.disabled = false;
   }
  });
+
+ return { isBusy:()=>captureButton.disabled||deleting };
 }

@@ -3,11 +3,12 @@ import { read } from './storage.js?v=13.17';
 
 import {
  MISSIONS,
- WHEEL_PRIZES,
+ canClaimDaily,
  normalizeDaily,
  dailyMissionIds,
  localDay,
- rewardLabel
+ rewardLabel,
+ wheelPrizes
 } from '../game/daily.js?v=13.17';
 
 const getById = id => document.getElementById(id);
@@ -52,7 +53,8 @@ export function mountDaily({ getHouse, openModal, commit }) {
  const spinButton = getById('wheelSpin');
  const status = getById('dailyStatus');
 
- const step = 360 / WHEEL_PRIZES.length;
+ const openButton = getById('dailyOpen');
+ const step = 60;
 
  let lastSpin;
  let loading = false;
@@ -61,34 +63,40 @@ export function mountDaily({ getHouse, openModal, commit }) {
  let rotation = 0;
  let signature = '';
  let shownPrize = null;
+ let boardKey = '';
+ let prizes = [];
+ let segments = [];
 
  // ==========================================
  // CONSTRUCTION DE LA ROUE
  // ==========================================
 
- const segments = WHEEL_PRIZES.map((reward, i) => {
-  const segment = document.createElement('div');
-  const preview = document.createElement('div');
-  const row = document.createElement('li');
+ function drawWheel(day, spin) {
+  const nextPrizes = wheelPrizes(day, spin);
+  const nextKey = JSON.stringify([spin?.day >= day ? spin.day : day, nextPrizes]);
+  if (boardKey === nextKey) return;
 
-  segment.className = 'wheel-segment';
-  preview.className = 'wheel-prize-preview';
-
-  segment.style.setProperty(
-      '--segment',
-      i * step + 'deg'
-  );
-
-  preview.append(prizePreview(reward));
-  segment.append(preview);
-  wheel.append(segment);
-
-  row.textContent = rewardLabel(reward);
-
-  getById('wheelPrizeList').append(row);
-
-  return segment;
- });
+  showResult(null);
+  boardKey = nextKey;
+  prizes = nextPrizes;
+  segments = prizes.map((reward, index) => {
+   const segment = document.createElement('div');
+   const preview = document.createElement('div');
+   segment.className = 'wheel-segment';
+   preview.className = 'wheel-prize-preview';
+   segment.style.setProperty('--segment', index * step + 'deg');
+   preview.append(prizePreview(reward));
+   segment.append(preview);
+   return segment;
+  });
+  wheel.replaceChildren(...segments);
+  getById('wheelPrizeList').replaceChildren(...prizes.map(reward => {
+   const row = document.createElement('li');
+   row.textContent = rewardLabel(reward);
+   return row;
+  }));
+  setWheelAngle(0, true);
+ }
 
  // ==========================================
  // ROTATION DE LA ROUE
@@ -141,7 +149,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
    return;
   }
 
-  const prize = WHEEL_PRIZES[win.index];
+  const prize = prizes[win.index];
   const reward = win.reward;
 
   segments[win.index]
@@ -175,17 +183,23 @@ export function mountDaily({ getHouse, openModal, commit }) {
 
  function refresh() {
   const house = getHouse();
+  if (!house) return;
 
-  if (!dialog.open || !house) {
-   return;
+  const today = localDay();
+  const daily = house.daily?.day === today
+      ? house.daily
+      : normalizeDaily(house.daily, house.pets[0].id);
+  const claimable = dailyMissionIds(daily.day).filter(id => canClaimDaily(daily, id));
+  const count = claimable.length;
+  const label = 'Missions et roue de la chance';
+  const rewards = count === 1 ? '1 récompense à récupérer' : count + ' récompenses à récupérer';
+  const accessibleLabel = count ? label + ', ' + rewards : label;
+  if (openButton.getAttribute('aria-label') !== accessibleLabel) {
+   openButton.setAttribute('aria-label', accessibleLabel);
   }
+  openButton.classList.toggle('has-mission-reward', count > 0);
 
-  house.daily = normalizeDaily(
-      house.daily,
-      house.pets[0].id
-  );
-
-  const daily = house.daily;
+  if (!dialog.open) return;
 
   const nextSignature = JSON.stringify([
    daily.day,
@@ -213,6 +227,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
         const row = document.createElement('div');
         const button = document.createElement('button');
 
+        card.classList.toggle('mission-ready', claimable.includes(id));
         heading.textContent = mission.name;
         detail.textContent = mission.detail;
 
@@ -233,10 +248,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
             ? 'Reçu'
             : 'Recevoir';
 
-        button.disabled =
-            working ||
-            claimed ||
-            current < mission.target;
+        button.disabled = working || !claimable.includes(id);
 
         button.addEventListener(
             'click',
@@ -266,11 +278,11 @@ export function mountDaily({ getHouse, openModal, commit }) {
   // ETAT DE LA ROUE QUOTIDIENNE
   // ======================================
 
-  const today = localDay();
   const used = lastSpin?.day >= today;
+  if (!spinning) drawWheel(today, loading ? null : lastSpin);
 
   const visibleWin =
-      used && !loading && !spinning
+      used && !loading && !spinning && segments[lastSpin.index] && lastSpin.reward
           ? lastSpin
           : null;
 
@@ -359,6 +371,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
         'ou la mission est encore en cours.';
 
    } else if (update.reward) {
+    drawWheel(lastSpin.day, lastSpin);
     const target = -lastSpin.index * step;
 
     const shown =
@@ -397,7 +410,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
  // OUVERTURE DES MISSIONS QUOTIDIENNES
  // ==========================================
 
- getById('dailyOpen').addEventListener(
+ openButton.addEventListener(
      'click',
      async () => {
       if (!getHouse()) {
@@ -422,13 +435,6 @@ export function mountDaily({ getHouse, openModal, commit }) {
       } finally {
        loading = false;
 
-       if (
-           !spinning &&
-           lastSpin?.day < localDay()
-       ) {
-        setWheelAngle(0, true);
-       }
-
        refresh();
       }
      }
@@ -443,5 +449,5 @@ export function mountDaily({ getHouse, openModal, commit }) {
      () => award(null)
  );
 
- return { refresh };
+ return { refresh, isBusy:()=>working||spinning };
 }

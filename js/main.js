@@ -1,8 +1,10 @@
 import {personalityOf} from './game/personality.js?v=13.17';
+import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
+import {mountPreferences} from './core/preferences.js?rev=scene-3d';
 import {read,write,writeGame} from './core/storage.js?v=13.17';
-import {mountDaily} from './core/daily-ui.js?v=13.17';
+import {mountDaily} from './core/daily-ui.js';
 import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?v=13.17';
-import {mountPhotoAlbum} from './core/photo-album.js?v=13.17';
+import {mountPhotoAlbum} from './core/photo-album.js?rev=photo';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
 import {levelProgress,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?v=13.17';
 import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSIONS,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
@@ -34,8 +36,10 @@ function applyTheme(){const dark=theme==='dark'||theme==='system'&&systemTheme.m
 applyTheme();systemTheme.addEventListener?.('change',()=>{if(theme==='system')applyTheme();});
 getById('themeSelect').addEventListener('change',()=>{theme=getById('themeSelect').value;try{localStorage.setItem('compagnons-theme',theme);}catch{}applyTheme();toast('Thème enregistré.');});
 function toast(message){getById('toast').textContent=message;getById('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>getById('toast').hidden=true,3400);}
+const audio=mountPreferences(getById,{toast,onFullscreenChange:portraitGuard});
 const mobileActions=getById('mobileActions'),mobileLayout=matchMedia('(max-width: 1024px), (max-width: 1440px) and (pointer: coarse)');
-const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),mobileActions,getById('rotateLock')];
+const updateDialog=getById('updateDialog');
+const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),mobileActions,getById('rotateLock'),updateDialog];
 function syncModalLock(){
  const active=dialogs.some(d=>d.open);world?.setPaused(active||getById('home').hidden);
  if(active&&lockedScroll===null){lockedScroll=window.scrollY;document.documentElement.classList.add('modal-open');document.body.classList.add('modal-open');document.body.style.top='-'+lockedScroll+'px';}
@@ -45,7 +49,7 @@ function openModal(dialog){if(!dialog.open){dialog.showModal();syncModalLock();}
 function closeModal(dialog){if(dialog.open)dialog.close();syncModalLock();}
 for(const dialog of dialogs)dialog.addEventListener('close',syncModalLock);
 const dailyUI=mountDaily({getHouse:()=>house,openModal,commit:commitDailyReward});
-mountPhotoAlbum({openModal,closeModal,toast,async capture(){
+const albumUI=mountPhotoAlbum({openModal,closeModal,toast,async capture(){
  const scene=world;
  if(!scene?.ready||scene.contextLost||!house)return null;
  const date=Date.now(),place=scene.outside?'Jardin':'Salon';
@@ -56,6 +60,61 @@ mountPhotoAlbum({openModal,closeModal,toast,async capture(){
  const photo=await scene.capturePhoto();
  return photo?{image:photo.image,entry:{date,place,companions,thumbnail:photo.thumbnail}}:null;
 }});
+
+let updateState=null,updatePromptTimer,readyForUpdates=false,editingSave=false;
+function activityInProgress(){
+ return !readyForUpdates||editingSave||adoptBusy||loadingWorld||Boolean(lesson)||dailyUI.isBusy()||albumUI.isBusy()||
+  !getById('adopt').hidden&&(getById('petName').value.trim()||document.activeElement?.closest('#adoptForm'))||
+  world&&(world.action||world.drag||world.state==='waking'||world.social?.session||
+   world.state==='travel'&&(world.arrival==='wakeExit'||world.area.target.visible)||
+   world.rigs.some(rig=>rig.waking||rig.bedJourney));
+}
+function canUpdate(){
+ return document.visibilityState==='visible'&&getById('sceneFrame').dataset.fullscreen!=='true'&&
+  !activityInProgress()&&dialogs.every(dialog=>!dialog.open||dialog===updateDialog);
+}
+function setUpdateText(id,text){const element=getById(id);if(element.textContent!==text)element.textContent=text;}
+function renderUpdate(state){
+ updateState=state;
+ setUpdateText('latestVersion',state.latest?'V'+state.latest:'—');
+ const message=updateStatus(state);
+ setUpdateText('updateStatus',message);
+ getById('checkUpdate').disabled=state.phase==='checking'||state.busy||state.phase==='unsupported';
+ getById('updateNow').disabled=state.busy||!state.candidate;
+ getById('updateLater').disabled=state.busy;
+ const progress=getById('updateProgress');
+ progress.hidden=!state.busy&&!['save-error','activation-error','awaiting-idle'].includes(state.phase);
+ setUpdateText('updateProgress',progress.hidden?'':message);
+ if(state.show&&state.candidate){
+  setUpdateText('updateTitle','Animéo V'+state.candidate.version+' est disponible');
+  if(!updateDialog.open)openModal(updateDialog);
+ }else if(!state.busy&&(state.deferred||!state.candidate)&&updateDialog.open)closeModal(updateDialog);
+ clearTimeout(updatePromptTimer);
+ if(state.candidate&&!state.deferred&&!updateDialog.open&&document.visibilityState==='visible'){
+  updatePromptTimer=setTimeout(()=>updater.publish(),750);
+ }
+}
+const updater=createUpdater({serviceWorker:navigator.serviceWorker,canApply:canUpdate,onState:renderUpdate,
+ async save(){
+  if(house){
+   updateHouse(house);
+   if(world?.rigs.length)saveWasteLocations();
+   save();
+  }
+  await saveQueue;
+ },
+ reload:()=>window.location.reload()
+});
+setUpdateText('installedVersion','V'+APP_VERSION);
+getById('checkUpdate').addEventListener('click',async()=>{
+ await updater.check(true);
+ if(updateState?.candidate&&!activityInProgress()){
+  closeModal(getById('settings'));updater.publish();
+ }
+});
+getById('updateNow').addEventListener('click',()=>{void updater.apply();});
+getById('updateLater').addEventListener('click',()=>updater.defer());
+updateDialog.addEventListener('cancel',event=>{event.preventDefault();updater.defer();});
 function placeRoomActions(){
  if(!mobileLayout.matches&&mobileActions.open)closeModal(mobileActions);
  const host=getById(mobileLayout.matches?'mobileActionsBody':'roomActionHome');
@@ -66,7 +125,11 @@ mobileLayout.addEventListener('change',placeRoomActions);
 getById('mobileActionsOpen').addEventListener('click',()=>openModal(mobileActions));
 for(const shortcut of document.querySelectorAll('[data-mobile-open]'))shortcut.addEventListener('click',()=>getById(shortcut.dataset.mobileOpen).click());
 getById('rotateLock').addEventListener('cancel',e=>e.preventDefault());
-function portraitGuard(){const landscape=matchMedia('(orientation: landscape)').matches&&((navigator.maxTouchPoints||0)>0||matchMedia('(pointer: coarse)').matches);if(landscape)openModal(getById('rotateLock'));else closeModal(getById('rotateLock'));}
+function portraitGuard(){
+ const landscape=matchMedia('(orientation: landscape)').matches&&((navigator.maxTouchPoints||0)>0||matchMedia('(pointer: coarse)').matches);
+ if(landscape&&getById('sceneFrame').dataset.fullscreen!=='true')openModal(getById('rotateLock'));
+ else closeModal(getById('rotateLock'));
+}
 function tryNativePortrait(){try{if(installed()&&screen.orientation?.lock)screen.orientation.lock('portrait').catch(()=>{});}catch{}}
 window.addEventListener('resize',portraitGuard);screen.orientation?.addEventListener?.('change',portraitGuard);
 function view(id){for(const key of ['install','adopt','home'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
@@ -139,6 +202,7 @@ function cleanWaste(drop){
  const count=collectWaste(house,drop.area,drop.slot);
  if(count){
   renderCleanliness();save();
+  void audio.effect();
   feedback(count===1?'Déjection ramassée !':count+' déjections ramassées !');
  }
 }
@@ -425,7 +489,7 @@ function loadWorld(){
  waterLevel:level=>{if(version===worldVersion&&house){house.waterLevel=level;save();}},
  wake:()=>{if(pet?.resting){update(pet,Date.now(),house.equipped);pet.resting=false;delete pet.sleepStartedAt;pet.log=pet.name+' se réveille.';render();save();queueSync();}},
  socialComplete:ids=>{if(version!==worldVersion||!house)return;if(socialPlay(house,ids)){render();save();queueSync();}},
- complete:(action,id=pet?.id)=>{if(!house||version!==worldVersion||!id)return;const target=house.pets.find(p=>p.id===id);if(!target)return;if(action==='call'){if(id===house.activeId)feedback(target.name+' est près de toi !');return;}const {message,earned}=care(house,id,action);render();save();queueSync();if(id===house.activeId)feedback(message+(earned?' +'+earned+' pts':''));}
+ complete:(action,id=pet?.id)=>{if(!house||version!==worldVersion||!id)return;const target=house.pets.find(p=>p.id===id);if(!target)return;if(action==='call'){if(id===house.activeId)feedback(target.name+' est près de toi !');return;}const {message,earned}=care(house,id,action);render();save();queueSync();if(id===house.activeId){if(action!=='sleep')void audio.effect();feedback(message+(earned?' +'+earned+' pts':''));}}
  },house);
  world=active;await active.loadFamily(house.pets,house.activeId);
  }
@@ -533,10 +597,13 @@ function startAdoption(add){
 }
 function idleForShop(garden=false){if(world?.outside&&!garden){toast('Rentre au salon avant de modifier la maison.');return false;}if(!world?.ready||world.contextLost||loadingWorld){toast('La propriété n’est pas encore prête.');return false;}if(world.action||world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit'){toast('Termine l’activité en cours avant d’ouvrir la boutique.');return false;}return true;}
 function renderShopBalance(){
- if(!house)return;getById('shopWallet').textContent=house.wallet;getById('shopCapacity').textContent=house.pets.filter(p=>!isDeceased(p)).length+' / '+capacity(house)+' animaux';
+ if(!house)return;
+ const wallet=getById('shopWallet'),points=String(house.wallet);
+ const occupancy=getById('shopCapacity'),places=house.pets.filter(p=>!isDeceased(p)).length+' / '+capacity(house)+' animaux';
+ if(wallet.textContent!==points)wallet.textContent=points;
+ if(occupancy.textContent!==places)occupancy.textContent=places;
 }
-function shopRow(icon,title,description,label,disabled,onClick,{owned=false,preview}={}){
- const row=document.createElement('article');row.className=preview?'shop-row has-preview':'shop-row';
+function shopArtwork(icon,preview){
  const pict=document.createElement('div');pict.className=preview?'shop-row-preview':'shop-row-icon';
  const fallback=uiIcon(icon);fallback.toggleAttribute('hidden',Boolean(preview));pict.append(fallback);
  pict.setAttribute('aria-hidden','true');
@@ -546,12 +613,16 @@ function shopRow(icon,title,description,label,disabled,onClick,{owned=false,prev
   image.addEventListener('error',()=>{image.hidden=true;fallback.removeAttribute('hidden');},{once:true});
   image.src='./assets/shop/'+preview+'.png';pict.append(image);
  }
- const content=document.createElement('div');
+ return pict;
+}
+function shopRow(icon,title,description,label,disabled,onClick,{owned=false,preview}={}){
+ const row=document.createElement('article');row.className=preview?'shop-row has-preview':'shop-row';
+ const content=document.createElement('div');content.className='shop-row-content';
  const heading=document.createElement('h4');heading.textContent=title;
  const details=document.createElement('p');details.textContent=description;
  const button=document.createElement('button');button.type='button';button.textContent=label;
  button.disabled=disabled;button.classList.toggle('owned',owned);button.addEventListener('click',onClick);
- content.append(heading,details,button);row.append(pict,content);return row;
+ content.append(heading,details,button);row.append(shopArtwork(icon,preview),content);return row;
 }
 function shopChange(id,owned){
  const item=itemById(id);
@@ -597,27 +668,60 @@ function renderProfileAccessories(){
  }
 }
 const shopIcons={bowls:'food',bed:'sleep',toys:'play',groom:'wash',rug:'rug',plant:'plant',cushion:'sofa','ball-mint':'play','ball-berry':'play','garden-flowers':'plant','garden-fountain':'water','garden-pergola':'home','litter-tray':'paw','waste-picker':'wash','stable-kit':'home'};
+const SHOP_PROPERTY='Propriété et famille';
+const shopCategories=[
+ ['Soins','bowls','food'],['Accessoires','bandana','paw'],['Propreté','litter-tray','wash'],
+ ['Décoration','plant','plant'],['Balles','ball-berry','play'],['Jardin','garden-pergola','home'],
+ [SHOP_PROPERTY,'extension-1','home']
+];
+let shopCategory='Soins',shopOutside;
+const shopCategoryButtons=new Map();
+for(const [category,preview,icon] of shopCategories){
+ const button=document.createElement('button');
+ const label=document.createElement('span');label.className='shop-category-name';label.textContent=category;
+ button.type='button';button.className='shop-category';button.classList.toggle('shop-category-property',category===SHOP_PROPERTY);
+ button.setAttribute('aria-controls','shopCatalog');
+ button.append(shopArtwork(icon,preview),label);
+ button.addEventListener('click',()=>{
+  if(shopCategory===category)return;
+  shopCategory=category;renderShop();
+ });
+ shopCategoryButtons.set(category,button);
+}
 function renderShop(){
  if(!house)return;
  renderShopBalance();
  const host=getById('shopItems');
+ const property=getById('shopProperty');
  const focused=document.activeElement?.closest('[data-shop-item]')?.dataset.shopItem;
- const groups=world?.outside?['Jardin','Accessoires','Propreté','Soins','Décoration','Balles']:['Soins','Accessoires','Propreté','Décoration','Balles','Jardin'];
- /** @type {Map<string, HTMLDetailsElement>} */
- const sections=new Map();
- for(const section of host.children){
-  if(section instanceof HTMLDetailsElement&&section.dataset.group)sections.set(section.dataset.group,section);
+ const outside=Boolean(world?.outside);
+ if(shopOutside!==outside){
+  shopOutside=outside;
+  const categories=getById('shopCategories');
+  if(outside){
+   categories.replaceChildren();
+   for(const name of ['Jardin','Accessoires','Propreté','Soins','Décoration','Balles',SHOP_PROPERTY]){
+    const button=shopCategoryButtons.get(name);
+    if(button)categories.append(button);
+   }
+  }else categories.replaceChildren(...shopCategoryButtons.values());
+  shopCategory=outside?'Jardin':'Soins';
  }
- groups.forEach((group,index)=>{
-  let section=sections.get(group);
-  if(!section){
-   section=document.createElement('details');section.className='dialog-fold';section.dataset.group=group;
-   const summary=document.createElement('summary');summary.textContent=group;
-   const body=document.createElement('div');body.className='fold-content';
-   section.append(summary,body);
-  }
-  if(host.children[index]!==section)host.insertBefore(section,host.children[index]??null);
-  const items=ITEMS.filter(item=>item.section===group).map(item=>{
+ for(const [name,button] of shopCategoryButtons)button.setAttribute('aria-pressed',String(name===shopCategory));
+ const showProperty=shopCategory===SHOP_PROPERTY;
+ host.hidden=showProperty;property.hidden=!showProperty;
+ getById('shopSectionTitle').textContent=shopCategory;
+ if(showProperty){
+  const nextExpansion=EXPANSIONS[house.expansion];
+  const expansion=shopRow('home',nextExpansion?.name??'Propriété agrandie',nextExpansion?.description??'Toutes les extensions sont déverrouillées.',nextExpansion?'Agrandir · '+nextExpansion.price+' pts':'Terminé',!nextExpansion||house.wallet<nextExpansion.price,()=>shopChange('expansion',false),{preview:'extension-'+Math.min(house.expansion+1,EXPANSIONS.length)});
+  expansion.dataset.shopItem='expansion';
+  getById('shopExpansion').replaceChildren(expansion);
+  const full=!availableAdoption(house),fee=adoptionFee(house);
+  const adoption=shopRow('paw','Adopter un autre animal',full?'Maison pleine : achète une extension pour accueillir un autre animal.':'Choisis son espèce, sa couleur, son prénom, son âge et son sexe. Il vivra dans le même salon.',full?'Maison pleine':fee?'Adopter · '+fee+' pts':'Adopter gratuitement',full||house.wallet<fee,()=>{if(!idleForShop())return;closeModal(getById('shop'));startAdoption(true);});
+  adoption.dataset.shopItem='adoption';
+  getById('shopAdoption').replaceChildren(adoption);
+ }else{
+  const items=ITEMS.filter(item=>item.section===shopCategory).map(item=>{
    const owned=house.owned.includes(item.id);
    const requiredExpansion=item.garden?.expansion??0;
    let label='Acheter · '+item.price+' pts',disabled=house.wallet<item.price;
@@ -637,17 +741,13 @@ function renderShop(){
    row.dataset.shopItem=item.id;
    return row;
   });
-  section.lastElementChild.replaceChildren(...items);
- });
- if(focused){
-  const row=host.querySelector('[data-shop-item="'+CSS.escape(focused)+'"]');
-  const button=row?.querySelector('button');
-  if(button?.disabled)row.closest('details').querySelector('summary').focus({preventScroll:true});
-  else button?.focus({preventScroll:true});
+  host.replaceChildren(...items);
  }
- const nextExpansion=EXPANSIONS[house.expansion];
- getById('shopExpansion').replaceChildren(shopRow('home',nextExpansion?.name??'Propriété agrandie',nextExpansion?.description??'Toutes les extensions sont déverrouillées.',nextExpansion?'Agrandir · '+nextExpansion.price+' pts':'Terminé',!nextExpansion||house.wallet<nextExpansion.price,()=>shopChange('expansion',false),{preview:'extension-'+Math.min(house.expansion+1,EXPANSIONS.length)}));
- const full=!availableAdoption(house),fee=adoptionFee(house);getById('shopAdoption').replaceChildren(shopRow('paw','Adopter un autre animal',full?'Maison pleine : achète une extension pour accueillir un autre animal.':'Choisis son espèce, sa couleur, son prénom, son âge et son sexe. Il vivra dans le même salon.',full?'Maison pleine':fee?'Adopter · '+fee+' pts':'Adopter gratuitement',full||house.wallet<fee,()=>{if(!idleForShop())return;closeModal(getById('shop'));startAdoption(true);}));
+ if(focused){
+  const panel=showProperty?property:host;
+  const button=panel.querySelector('[data-shop-item="'+CSS.escape(focused)+'"] button');
+  (button&&!button.disabled?button:shopCategoryButtons.get(shopCategory))?.focus({preventScroll:true});
+ }
  getById('localShopTest').hidden=!localDev;
 }
 getById('shopOpen').addEventListener('click',()=>{if(!house||!idleForShop(true))return;renderShop();openModal(getById('shop'));});
@@ -754,6 +854,7 @@ getById('pushTest').addEventListener('click',async()=>{if(!pet)return;clearTimeo
 getById('pushDisable').addEventListener('click',async()=>{clearTimeout(syncTimer);try{await push.disable();toast('Rappels désactivés.');}catch(e){toast(e.message);}finally{await refreshSettings();}});
 getById('exportSave').addEventListener('click',()=>{if(!pet)return;updateHouse(house);const url=URL.createObjectURL(new Blob([JSON.stringify(house,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='animeo-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 getById('importSave').addEventListener('change',async e=>{
+ editingSave=true;
  try{
   const file=e.target.files[0];
   if(!file)return;
@@ -763,25 +864,29 @@ getById('importSave').addEventListener('change',async e=>{
   if(!confirm('Remplacer toute ta maison et tes animaux par cette sauvegarde ?'))return;
   destroyWorld();house=imported;home();closeModal(getById('settings'));toast('Sauvegarde importée.');
  }catch(err){toast(err.message);}
- finally{e.target.value='';}
+ finally{editingSave=false;e.target.value='';}
 });
 getById('reset').addEventListener('click',async()=>{
  if(!house||!confirm('Supprimer définitivement tous les animaux, achats et points de ta maison ? Tu retourneras au refuge. Le thème sera conservé.'))return;
+ editingSave=true;
  getById('reset').disabled=true;clearTimeout(syncTimer);destroyWorld();enableActions(false);pet=null;house=null;
  try{await saveQueue.catch(()=>{});await write('pet',null);const options=await read('push');if(options?.enabled||options?.pending){try{await push.disable();}catch(e){toast('Sauvegarde effacée ; les rappels devront être resynchronisés.');}}closeModal(getById('settings'));startAdoption(false);toast('Sauvegarde supprimée. Choisis un nouveau compagnon !');}
  catch(e){toast('La suppression locale n’a pas été effectuée. Recharge le jeu.');}
+ finally{editingSave=false;}
 });
-window.addEventListener('online',()=>{if(pet)queueSync();});
-document.addEventListener('visibilitychange',()=>{if(!house)return;if(document.visibilityState==='visible'){updateHouse(house);if(!adding)render();syncModalLock();save();queueSync();}else save();});
+window.addEventListener('online',()=>{if(pet)queueSync();void updater.check();});
+window.addEventListener('pageshow',event=>{if(event.persisted)void updater.check();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void updater.check();});
+document.addEventListener('visibilitychange',()=>{if(!house||updateState?.busy)return;if(document.visibilityState==='visible'){updateHouse(house);if(!adding)render();syncModalLock();save();queueSync();}else save();});
 async function start(){
  if(started)return;started=true;initNeeds();for(const img of document.querySelectorAll('.animal-photo img')){img.addEventListener('error',()=>img.classList.add('portrait-unavailable'));img.addEventListener('load',()=>img.classList.remove('portrait-unavailable'));if(img.complete&&!img.naturalWidth)img.classList.add('portrait-unavailable');}renderAppearance();portraitGuard();tryNativePortrait();
- if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('PWA',e));}
+ void updater.check();
  const previewInstall=localDev&&new URLSearchParams(location.search).get('preview')==='install';
  if(previewInstall||!installed()&&!localDev){view('install');return;}
  try{house=normalizeHouse(await read('pet'));if(house)home();else{pet=null;startAdoption(false);}}catch(e){startAdoption(false);toast('Stockage local indisponible : '+e.message);}
  let ticks=0;
  setInterval(()=>{
-  if(!house||document.visibilityState!=='visible')return;
+  if(!house||updateState?.busy||document.visibilityState!=='visible')return;
   const nextCheck=house.nextHealthCheck,health=house.pets.map(p=>p.health),losses=new Set(house.pets.filter(isDeceased).map(p=>p.id)),dropCount=house.cleanliness?.drops.length;
   updateHouse(house);if(!adding)render();
   const lost=house.pets.find(p=>isDeceased(p)&&!losses.has(p.id));
@@ -791,7 +896,7 @@ async function start(){
   if(changed)queueSync();
  },5000);
 }
-start().catch(error=>{
+start().then(()=>{readyForUpdates=true;updater.publish();}).catch(error=>{
  console.error('Démarrage',error);
  toast('Impossible de démarrer le jeu. Recharge la page.');
 });

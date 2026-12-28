@@ -10,14 +10,30 @@ export const MISSIONS={
  outing:{name:'Prendre l’air',detail:'Fais sortir un compagnon au jardin. La sortie se débloque à '+XP_PER_LEVEL+' XP.',target:1,reward:{item:'ball-mint'}}
 };
 const rotation=[['play','wash'],['training','outing'],['wash','training'],['play','outing'],['training','play'],['wash','outing']];
-export const WHEEL_PRIZES=[{points:8},{item:'bandana'},{points:14},{item:'rug'},{points:20},{item:'garden-flowers'}];
-const itemPrizes=new Set([...Object.values(MISSIONS).map(mission=>mission.reward),...WHEEL_PRIZES].flatMap(reward=>reward.item?[reward.item]:[]));
+const LEGACY_WHEEL_PRIZES=[{points:8},{item:'bandana'},{points:14},{item:'rug'},{points:20},{item:'garden-flowers'}];
+const WHEEL_ITEMS=['bandana','garden-flowers','ball-berry','rug','garden-lavender','collar','plant','garden-birdbath','medallion','cushion','ball-mint'];
+const itemPrizes=new Set([...WHEEL_ITEMS,...Object.values(MISSIONS).flatMap(({reward})=>reward.item?[reward.item]:[])]);
 
 export function localDay(now=Date.now()){
  const date=new Date(now);
  return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/DAY;
 }
 export function dailyMissionIds(day){return ['care',...rotation[day%rotation.length]];}
+
+export function canClaimDaily(daily,id){
+ return Object.hasOwn(daily.progress,id)&&!daily.claimed.includes(id)&&daily.progress[id]>=MISSIONS[id].target;
+}
+
+export function wheelPrizes(day,spin){
+ // Keep the board that was shown when the result was first saved, including V15 results.
+ if(spin?.day>=day)return Array.isArray(spin.prizes)&&spin.prizes.length===6?spin.prizes:LEGACY_WHEEL_PRIZES;
+ const first=(day*2)%WHEEL_ITEMS.length;
+ return [
+  {points:8+day%5},{item:WHEEL_ITEMS[first]},
+  {points:14+day%6},{item:WHEEL_ITEMS[(first+3)%WHEEL_ITEMS.length]},
+  {points:20+day%8},{item:WHEEL_ITEMS[(first+7)%WHEEL_ITEMS.length]}
+ ];
+}
 export function normalizeDaily(input,family,now=Date.now()){
  const today=localDay(now),savedDay=input?.day;
  const day=Number.isSafeInteger(savedDay)&&savedDay>=today&&savedDay<4000000?savedDay:today;
@@ -60,7 +76,7 @@ function grantReward(house,reward){
 
 export function claimDaily(house,id,now=Date.now()){
  const daily=house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
- if(!Object.hasOwn(daily.progress,id)||daily.claimed.includes(id)||daily.progress[id]<MISSIONS[id].target)return null;
+ if(!canClaimDaily(daily,id))return null;
  daily.claimed.push(id);
  return grantReward(house,MISSIONS[id].reward);
 }
@@ -69,8 +85,9 @@ export function spinDaily(house,lastSpin,now=Date.now(),random=Math.random){
  const day=localDay(now);
  if(lastSpin?.day>=day)return null;
  house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
- const index=Math.floor(random()*WHEEL_PRIZES.length);
- return {day,index,reward:grantReward(house,WHEEL_PRIZES[index])};
+ const prizes=wheelPrizes(day);
+ const index=Math.floor(random()*prizes.length);
+ return {day,index,prizes,reward:grantReward(house,prizes[index])};
 }
 
 // Keep rewards earned in another tab when an ordinary game save writes an older snapshot.

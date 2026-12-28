@@ -1,0 +1,81 @@
+/* Missions quotidiennes */
+
+.top #dailyOpen { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--secondary-bg); }
+.top #dailyOpen.has-mission-reward { color: inherit; background: var(--secondary-bg); border-color: var(--line); box-shadow: 0 0 0 2px #d2a85c, 0 0 11px 2px #d2a85c62; animation: none; }
+.daily-dialog { width: min(94vw,480px); }
+.daily-reset { font-size: 13px; margin: 10px 0; }
+.daily-missions { display: grid; gap: 7px; list-style: none; padding: 0; margin: 0; }
+.daily-missions li { padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; }
+.daily-missions .mission-ready { border-color: #c49753; background: var(--surface-soft); }
+.mission-ready .mission-reward button { border-color: #b68b49; background: #f5d894; color: #422e19; }
+.daily-missions h3 { margin: 0; font-size: 14px; }
+.daily-missions p { margin: 4px 0 7px; font-size: 12px; }
+.mission-reward { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.mission-reward button { padding: 6px 10px; min-height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--accent-bg); color: var(--accent-text); font-weight: 700; }
+.mission-reward button:disabled { opacity: .63; }
+
+/* Roue des récompenses quotidiennes */
+
+.daily-wheel-section { margin-top: 16px; padding: 21px 12px 12px; border: 1px solid var(--line); border-radius: 22px; background: radial-gradient(ellipse at 50% 43%,var(--surface-soft),var(--paper) 76%); text-align: center; }
+.daily-wheel-section h3 { margin: 0; font: 700 clamp(23px,6vw,29px)/1.12 Georgia,serif; }
+.daily-wheel-section > p { margin: 8px auto 0; max-width: 33ch; font-size: 13px; line-height: 1.45; }
+.daily-wheel-stage {
+  position: relative;
+  isolation: isolate;
+  width: min(100%,310px);
+  aspect-ratio: 1;
+  margin: 24px auto 18px;
+  border-radius: 50%;
+  background: conic-gradient(from 21deg,#dfc79c,#a68154 25%,#ecd5ae 47%,#86653f 71%,#dfc79c);
+  box-shadow: 0 0 0 1px #503d2c, 0 10px 24px var(--dialog-shadow), inset 0 0 0 1px #f7e6bd;
+}
+.daily-wheel-stage::before {
+  content: '';
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  border: 1px solid #5b442e90;
+  background: repeating-conic-gradient(#4c322b 0deg 1deg,transparent 1deg 15deg);
+  mask: radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px),#000 calc(100% - 1px),transparent 100%);
+}
+.daily-wheel {
+  position: absolute;
+  inset: 4.8%;
+  overflow: hidden;
+  border: 2px solid #413324;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #e8d0a578, inset 0 0 14px #151e20a6;
+  background:
+    radial-gradient(circle at 44% 34%,#fff5d92b,transparent 58%,#11242973 100%),
+    repeating-conic-gradient(from -30deg,#dfbd7faf 0deg .45deg,transparent .45deg 59.55deg,#dfbd7faf 59.55deg 60deg),
+    conic-gradient(from -30deg,#335a56 0deg 60deg,#253f4c 60deg 120deg,#35564b 120deg 180deg,#294650 180deg 240deg,#375947 240deg 300deg,#2c484d 300deg);
+  transform: rotate(var(--wheel-angle,0deg));
+}
+.daily-wheel, .wheel-prize-preview { transition: transform 1.55s cubic-bezier(.16,.76,.17,1); }
+.daily-wheel.wheel-instant, .wheel-instant .wheel-prize-preview { transition: none; }
+.daily-wheel::after { content: ''; position: absolute; inset: 4%; border-radius: 50%; border: 1px solid #f3d09d65; background: none; box-shadow: none; pointer-events: none; }
+.has-result .daily-wheel::before { content: ''; position: absolute; inset: 0; background: conic-gradient(from -30deg,#e9c989 0deg .8deg,#af8449 .8deg 59.2deg,#e9c989 59.2deg 60deg,transparent 60deg); transform: rotate(var(--winner-angle)); }
+.daily-wheel-hub { position: absolute; z-index: 1; inset: 41.5%; display: grid; place-items: center; color: #f4dc9e; border: 2px solid #d6b17a; border-radius: 50%; background: radial-gradient(circle at 36% 25%,#3b5f56,#142f31 84%); box-shadow: 0 2px 6px #0e2225a6, inset 0 0 0 2px #182f30; pointer-events: none; }
+.daily-wheel-hub .ui-icon { width: 57%; height: 57%; }
+.wheel-segment { position: absolute; inset: 0; transform: rotate(var(--segment)); }
+.wheel-prize-preview { position: absolute; left: 50%; top: 21%; width: 24%; aspect-ratio: 1; display: grid; place-items: center; transform: translate(-50%,-50%) rotate(calc(0deg - var(--segment) - var(--wheel-angle,0deg))); border: 2px solid #c5a372; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 33% 24%,#fffdf2,#ecdec1 85%); box-shadow: 0 0 0 1px #172f32a6,0 3px 6px #152b30a8; color: #294441; font: 700 clamp(14px,4.6vw,22px)/1 Georgia,serif; font-variant-numeric: lining-nums tabular-nums; }
+.wheel-prize-preview img, .wheel-result-preview img { width: 100%; height: 100%; object-fit: cover; }
+.is-winner .wheel-prize-preview { border-color: #76552f; box-shadow: 0 0 0 2px #f9e1a6,0 4px 7px #5338217d; }
+.daily-wheel-pointer { position: absolute; z-index: 2; left: 50%; top: -9px; width: clamp(22px,7vw,31px); height: auto; aspect-ratio: 1; border: 0; transform: translateX(-50%); filter: drop-shadow(0 2px 2px #251d17ab); }
+.has-result .daily-wheel-pointer { filter: drop-shadow(0 2px 2px #251d17ab); }
+.daily-wheel-pointer::before { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg,#fcdf9f 12%,#b28550 49%,#eac58c 51%,#8d6338 100%); clip-path: polygon(50% 0,95% 27%,50% 100%,5% 27%); }
+.wheel-result { min-height: 0; }
+.wheel-result-card { display: grid; grid-template-columns: 46px minmax(0,1fr); align-items: center; gap: 10px; padding: 9px 11px; border: 1px solid #c5a37288; border-radius: 13px; background: var(--surface-soft); text-align: left; }
+.wheel-result-preview { display: grid; place-items: center; align-self: start; aspect-ratio: 1; overflow: hidden; border: 1px solid #c5a372; border-radius: 50%; background: #f8edd3; color: #294441; font: 700 16px Georgia,serif; }
+.wheel-result-caption { display: block; color: var(--muted); font-size: 11px; }
+#wheelResultPrize { font-size: 15px; }
+#wheelResultReward, .wheel-result-message { margin: 3px 0 0; color: var(--soft-text); font-size: 12px; }
+.wheel-result-message:empty { display: none; }
+.wheel-prizes { text-align: left; }
+.wheel-prizes ul { margin: 5px 0; padding-left: 18px; font-size: 13px; columns: 2; }
+#wheelSpin { width: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-wheel, .wheel-prize-preview { transition: none; }
+}
+
