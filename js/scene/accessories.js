@@ -10,6 +10,7 @@ const fits={
   body:['Chest',[0,-.040,-.009],[.119,.184,.146],0]
  },
  pony:{
+  neck:['Neck2',[0,.062,-.083],[.159,.184,.17],-.94],
   head:['Head',[0,-.195,.145],[.066,.101,.118],0],
   pad:['Spine',[0,.090,-.093],[.277,.245,.238],0],
   saddle:['Spine',[0,.146,-.082],[.249,.207,.214],0]
@@ -139,6 +140,34 @@ export function createAccessoryModel(id){
 
 function disposeAccessory(group){
  group.removeFromParent();group.traverse(object=>{object.geometry?.dispose();object.material?.dispose();});
+}
+
+const awardFit={
+ cat:{center:[0,-.047,.062],scale:.24},
+ dog:{center:[0,-.103,.122],scale:.45},
+ pony:{center:[0,-.13,.185],scale:.68}
+};
+
+export function attachContestRibbon(rig,ribbon,metal,edge){
+ const [bone,position,size,tilt]=fits[rig.species].neck;
+ const {center,scale}=awardFit[rig.species];
+ const anchor=rig.model.getObjectByName(bone);
+ const award=new T.Group();
+ award.name='contest-neck-award';
+ const loop=new T.Group();
+ loop.position.fromArray(position);loop.rotation.x=tilt;loop.scale.fromArray(size);
+ band(loop,metal,1.05,1.05,.37).name='contest-neck-band';
+ for(const depth of [-.173,.173])band(loop,edge,1.059,1.059,.028,0,0,depth);
+ award.add(loop);
+ ribbon.position.fromArray(center);ribbon.scale.setScalar(scale);award.add(ribbon);
+ const neckAccessory=rig.accessories?.get('neck');
+ const wasVisible=neckAccessory?.visible;
+ if(neckAccessory)neckAccessory.visible=false;
+ anchor.add(award);
+ return ()=>{
+  disposeAccessory(award);
+  if(neckAccessory)neckAccessory.visible=wasVisible;
+ };
 }
 
 export function syncAccessories(rig,pet){

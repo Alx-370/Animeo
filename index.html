@@ -4,9 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f2e9"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Animéo">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob: https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=photo">
-<link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=variables-vue">
+<link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=album">
 <link rel="stylesheet" href="./css/shop.css">
+<link rel="stylesheet" href="./css/kitchen.css?rev=recettes">
+<link rel="stylesheet" href="./css/contests.css?rev=passages">
 <title>Animéo • Marlex Studio</title>
 </head>
 <body>
@@ -81,16 +83,17 @@
 <div class="house-toolbar"><div class="family-select"><label for="familySelect">Mes animaux</label><select id="familySelect" aria-label="Choisir le compagnon à contrôler"></select></div><div class="shop-select"><span class="toolbar-label">Boutique</span><button id="shopOpen" class="shop-button" type="button" aria-label="Ouvrir la boutique"><strong class="points"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span id="wallet">0 pts</span></strong><span class="shop-chevron" aria-hidden="true">›</span></button></div></div><div class="pet-heading"><div><div class="eyebrow" id="petSubtitle"></div><h1 id="petTitle"></h1></div><div class="pet-header-tools"><div class="level" id="level"></div><button id="profileOpen" class="profile-button">Voir le profil ›</button></div></div>
  <div id="sceneFrame" class="scene-frame">
  <div id="scene" class="scene3d"><div id="sceneHost"></div></div>
- <div class="scene-overlay"><div class="scene-time"><span id="timeLabel"></span><span id="weatherLabel" hidden></span></div><span id="mood"></span></div>
+ <div class="scene-overlay"><div class="scene-time"><span id="timeLabel"></span><span id="weatherLabel" hidden></span></div><span id="mood"></span><span id="sceneContestLabel" hidden>Salle de concours</span><span id="sceneContestTurn" aria-live="polite" hidden></span></div>
  <div id="sceneLoading" class="scene-loading" role="status"><div><p id="sceneLoadingText">Préparation de sa maison 3D…</p><button id="sceneRetry" class="secondary" type="button" hidden>Réessayer</button></div></div>
   <div class="camera-controls"><button id="zoomIn" aria-label="Rapprocher la caméra"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-plus"></use></svg></button><button id="zoomOut" aria-label="Éloigner la caméra"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-minus"></use></svg></button><button id="cameraHome" title="Vue d’ensemble de la maison" aria-label="Vue d’ensemble de la maison" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-home"></use></svg></button><button id="photoCapture" type="button" aria-label="Prendre une photo" title="Prendre une photo"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-camera"></use></svg></button>
    <button id="fullscreenToggle" type="button" aria-label="Afficher la scène 3D en plein écran" title="Afficher la scène 3D en plein écran" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path id="fullscreenIcon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+   <button id="contestCancel" type="button" aria-label="Quitter l’épreuve" title="Quitter l’épreuve" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button>
   </div>
  <div class="scene-bottom"><p id="sceneStatus" aria-live="polite">Bienvenue à la maison</p><div id="reaction" class="reaction" aria-live="polite"></div></div>
  <div id="photoCaptureFlash" class="photo-capture-flash" aria-hidden="true"></div>
  <div class="photo-capture-feedback"><img id="photoCapturePreview" alt="" hidden><span id="photoCaptureStatus" role="status" aria-atomic="true"></span></div>
 </div>
- <p id="fullscreenStatus" class="gesture-hint" hidden>Le plein écran de la scène 3D est indisponible sur cet appareil.</p>
+ <p id="fullscreenStatus" class="gesture-hint" hidden>La vue agrandie remplit l’espace disponible. Les barres du navigateur peuvent rester visibles.</p>
 <div id="carePanel" class="care-panel" hidden><div class="care-top"><span id="careLabel"></span><strong id="carePercent"></strong></div><progress id="careProgress" max="100" value="0" aria-label="Progression de l’interaction"></progress><button id="careCancel" type="button">Annuler</button></div>
 <div id="cleanlinessPanel" class="cleanliness-panel" hidden>
  <div><strong id="cleanlinessCount"></strong><small id="cleanlinessStatus"></small></div>
@@ -110,7 +113,7 @@
  <p id="trainingResult" role="status"></p>
 </section>
 <p class="gesture-hint">Touche le sol ou ton animal · Glisse pour tourner la caméra</p>
-<div class="statusline"><span id="age"></span><span class="points"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span id="bond"></span></span></div>
+<div class="status-line"><span id="age"></span><span class="points"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span id="bond"></span></span></div>
 <div id="needs" class="needs" aria-label="Besoins du compagnon"></div><p id="sleepHint" class="muted" hidden></p>
 <div class="actions-title"><h2>Interagir</h2><button class="call-button" data-action="call">Appeler <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-call"></use></svg></button></div>
 <div class="actions"><button data-action="food"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-food"></use></svg>Nourrir</button><button data-action="water"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-water"></use></svg>Donner à boire</button><button data-action="play"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-play"></use></svg><span class="action-label" id="playLabel">Jouer</span></button><button data-action="love"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span class="action-label" id="loveLabel">Câliner</span></button><button data-action="sleep" id="sleepButton"><svg id="sleepIcon" class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-sleep"></use></svg><span class="action-label" id="sleepLabel">Repos</span></button><button data-action="wash"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-wash"></use></svg><span class="action-label" id="washLabel">Toilette</span></button></div>
@@ -122,6 +125,7 @@
  <button class="call-button" data-action="outingGroup" hidden>Sortie en groupe</button>
  <button class="call-button" id="trainingOpen" type="button">Dresser</button>
  <button class="call-button" id="contestOpen" type="button">Concours</button>
+ <button class="call-button" id="kitchenOpen" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-food"></use></svg>Ouvrir la cuisine</button>
 </div></div>
 <section class="health-panel" id="healthPanel" aria-labelledby="healthTitle">
  <div class="health-heading"><h2 id="healthTitle">Santé</h2><strong id="healthValue"></strong></div>
@@ -183,17 +187,34 @@
 <details class="dialog-fold" id="profileMemorials" hidden><summary><span>En souvenir</span></summary><div class="fold-content"><ul id="memorialList" class="profile-training"></ul></div></details>
 <details class="dialog-fold" id="localAgeTest" hidden><summary><span>Test de croissance local</span></summary><div class="fold-content"><p class="muted">Avancer l’âge de cette sauvegarde de 30 jours de jeu pour vérifier la taille du modèle. Disponible uniquement en développement local.</p><button id="advanceAge" class="secondary" type="button">+ 1 mois simulé</button></div></details>
 </dialog>
-<dialog id="contests" aria-labelledby="contestTitle">
+<dialog id="contests" class="contest-dialog" aria-labelledby="contestTitle">
  <form method="dialog" class="dialog-head"><h2 id="contestTitle">Concours</h2><button class="icon" aria-label="Fermer les concours"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
- <section>
-  <label for="contestEvent">Épreuve</label><select id="contestEvent"></select>
-  <p id="contestDescription"></p><p class="muted">Classement face à trois concurrents fictifs.</p><p id="contestSkills" class="muted"></p><p id="contestRecord" class="muted"></p>
-  <button id="contestEnter" type="button">Participer</button><p id="contestRequirement" class="muted"></p>
+ <section class="contest-entry" aria-labelledby="contestEventLabel">
+  <label for="contestEvent" id="contestEventLabel">Choisir une épreuve</label>
+  <select id="contestEvent"></select>
+  <p id="contestDescription"></p>
+  <p class="muted contest-field">Ton compagnon et les trois concurrents passent chacun leur tour.</p>
+  <h3 id="contestSkillsTitle">Compétences évaluées</h3>
+  <ul id="contestSkills" aria-labelledby="contestSkillsTitle"></ul>
+  <p id="contestRecord" class="contest-record"></p>
+  <button id="contestEnter" class="primary" type="button" aria-describedby="contestRequirement">Participer</button>
+  <p id="contestRequirement" class="muted contest-field"></p>
+ </section>
+ <section class="contest-podium-guide" aria-labelledby="contestPodiumTitle">
+  <h3 id="contestPodiumTitle">Rubans du podium</h3>
+  <ol id="contestPodium" class="contest-podium"></ol>
  </section>
  <section id="contestResult" hidden>
-  <h3 id="contestSummary" role="status"></h3>
+  <div class="contest-result-banner">
+   <div id="contestAward" hidden></div>
+   <div>
+    <h3 id="contestSummary" tabindex="-1"></h3>
+    <p id="contestResultScore"></p>
+    <p id="contestReward"></p>
+   </div>
+  </div>
+  <h3>Classement</h3>
   <ol id="contestRanking" class="contest-ranking" aria-label="Classement de l’épreuve"></ol>
-  <p id="contestReward" class="muted"></p>
  </section>
 </dialog>
 <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
@@ -209,9 +230,33 @@
  <section id="shopCatalog" class="shop-catalog" aria-labelledby="shopSectionTitle">
   <h3 id="shopSectionTitle"></h3>
   <div id="shopItems" class="shop-product-grid"></div>
-  <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopAdoption"></div></div>
+  <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopKitchen"></div><div id="shopAdoption"></div></div>
  </section>
  <details class="dialog-fold" id="localShopTest" hidden><summary>Test local</summary><div class="fold-content"><button class="secondary" id="testCoins" type="button">+ 100 points de test</button></div></details>
+</dialog>
+<dialog id="kitchenDialog" class="kitchen-dialog" aria-labelledby="kitchenTitle">
+ <form method="dialog" class="dialog-head">
+  <h2 id="kitchenTitle">Cuisine</h2>
+  <button class="icon" aria-label="Fermer la cuisine"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button>
+ </form>
+ <div class="kitchen-overview"><strong id="kitchenCompanion"></strong><span id="kitchenWallet" class="points"></span></div>
+ <div id="kitchenMenu">
+  <p class="muted kitchen-rules">Un plat par compagnon et par jour. Les points sont débités au moment de servir.</p>
+  <p id="kitchenBlock" class="kitchen-block" role="status" hidden></p>
+  <div id="kitchenRecipes" class="kitchen-recipes"></div>
+ </div>
+ <section id="kitchenStage" class="kitchen-stage" aria-labelledby="kitchenRecipeTitle" hidden>
+  <h3 id="kitchenRecipeTitle"></h3>
+  <ul id="kitchenRecipeEffects" class="kitchen-effects"></ul>
+  <img id="kitchenRecipeImage" class="kitchen-stage-image" width="320" height="320" alt="">
+  <p id="kitchenStep" aria-live="polite"></p>
+  <progress id="kitchenProgress" aria-label="Progression de la préparation" value="0"></progress>
+  <div id="kitchenIngredients" class="kitchen-ingredients" role="group" aria-label="Ingrédients disponibles"></div>
+  <button id="kitchenMix" class="primary" type="button" hidden>Mélanger</button>
+  <button id="kitchenServe" class="primary" type="button" hidden>Servir</button>
+  <button id="kitchenBack" class="secondary" type="button">Changer de recette</button>
+ </section>
+ <p id="kitchenStatus" class="muted" role="status" aria-atomic="true"></p>
 </dialog>
 <dialog id="dailyDialog" class="daily-dialog" aria-labelledby="dailyTitle">
  <form method="dialog" class="dialog-head">
@@ -35122,5 +35167,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?rev=photo"></script>
+<script type="module" src="./js/main.js?rev=rubans-portes"></script>
 </body></html>

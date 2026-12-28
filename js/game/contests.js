@@ -36,12 +36,14 @@ export function normalizeContests(species,data){
  return result;
 }
 
-export function contestBlock(pet){
+function participationBlock(pet,minimumEnergy){
  if(pet?.deceasedAt)return 'Ton compagnon ne peut plus participer aux concours.';
  if(pet?.health?.returnsAt||['serious','critical'].includes(pet?.health?.kind))return 'Une visite chez le vétérinaire est nécessaire avant le concours.';
- if(!pet||pet.resting||pet.needs.sleep<20)return 'Ton compagnon doit être réveillé et avoir au moins 20 % d’énergie.';
+ if(!pet||pet.resting||pet.needs.sleep<minimumEnergy)return 'Ton compagnon doit être réveillé et avoir au moins '+minimumEnergy+' % d’énergie.';
  return '';
 }
+
+export const contestBlock=pet=>participationBlock(pet,20);
 
 export function contestScore(pet,event,random=Math.random){
  const levels=normalizeSkills(pet.species,pet.profile?.skills);
@@ -53,21 +55,29 @@ export function contestScore(pet,event,random=Math.random){
  return Math.round(clamp(score+(random()-.5)*8,0,100)*10)/10;
 }
 
-export function enterContest(house,petId,eventId,random=Math.random){
- const pet=house.pets.find(item=>item.id===petId);
+export function prepareContest(pet,eventId,random=Math.random){
  const event=eventsFor(pet?.species).find(([id])=>id===eventId)?.[1];
  if(!event||contestBlock(pet))return null;
- const records=normalizeContests(pet.species,pet.profile?.contests),previous=records[eventId];
  const names=NAMES[pet.species].filter(name=>name.toLowerCase()!==pet.name.trim().toLowerCase());
- const ranking=[];
+ const entrants=[];
  for(const [min,max] of [[43,64],[56,76],[70,92]]){
   const [name]=names.splice(Math.floor(random()*names.length),1);
-  ranking.push({name,score:Math.round((min+random()*(max-min))*10)/10,player:false});
+  entrants.push({name,score:Math.round((min+random()*(max-min))*10)/10,player:false});
  }
  const score=contestScore(pet,event,random);
- ranking.push({name:pet.name,score,player:true});
- ranking.sort((a,b)=>b.score-a.score);
+ entrants.push({name:pet.name,score,player:true});
+ const ranking=[...entrants].sort((a,b)=>b.score-a.score);
  const place=ranking.findIndex(entry=>entry.player)+1,medal=medalFor(place);
+ return {petId:pet.id,eventId,entrants,ranking,place,score,medal};
+}
+
+export function recordContest(house,performance){
+ if(!performance)return null;
+ const {petId,eventId,place,score,medal}=performance;
+ const pet=house.pets.find(item=>item.id===petId);
+ const event=eventsFor(pet?.species).find(([id])=>id===eventId)?.[1];
+ if(!event||participationBlock(pet,CONTEST_ENERGY))return null;
+ const records=normalizeContests(pet.species,pet.profile?.contests),previous=records[eventId];
  const bonus=Math.max(0,(medal?.reward??0)-(medalFor(previous?.bestPlace)?.reward??0));
  records[eventId]={
   entries:Math.min(9999,(previous?.entries??0)+1),
@@ -80,5 +90,10 @@ export function enterContest(house,petId,eventId,random=Math.random){
  const earned=Math.min(bonus,1e9-house.wallet);
  house.wallet+=earned;
  pet.log=pet.name+' se classe '+(place===1?'en première position':'en '+place+'e position')+' dans l’épreuve « '+event.label+' ».';
- return {ranking,place,score,medal,earned};
+ return {ranking:performance.ranking,place,score,medal,earned};
+}
+
+export function enterContest(house,petId,eventId,random=Math.random){
+ const pet=house.pets.find(item=>item.id===petId);
+ return recordContest(house,prepareContest(pet,eventId,random));
 }

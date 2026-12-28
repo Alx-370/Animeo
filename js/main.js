@@ -1,17 +1,20 @@
 import {personalityOf} from './game/personality.js?v=13.17';
 import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
-import {mountPreferences} from './core/preferences.js?rev=scene-3d';
+import {mountPreferences} from './core/preferences.js?rev=vue-agrandie';
 import {read,write,writeGame} from './core/storage.js?v=13.17';
 import {mountDaily} from './core/daily-ui.js';
+import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderTrophies} from './core/contest-ui.js';
+import {mountKitchen} from './core/kitchen-ui.js';
+import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
 import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?v=13.17';
-import {mountPhotoAlbum} from './core/photo-album.js?rev=photo';
+import {mountPhotoAlbum} from './core/photo-album.js?rev=album';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
 import {levelProgress,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?v=13.17';
-import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSIONS,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
+import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
 import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?v=13.17';
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
-import {eventsFor,contestBlock,enterContest,medalFor,CONTEST_ENERGY} from './game/contests.js?v=13.17';
+import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,CONTEST_ENERGY} from './game/contests.js?v=13.17';
 import {collectWaste,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?v=13.17';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
@@ -28,7 +31,7 @@ function uiIcon(name){
  return svg;
 }
 let house=null,pet=null,species='cat',coat=defaultCoat(species),mane=maneFor().id,adding=false,adoptBusy=false,loadingWorld=false,installPrompt=null,toastTimer,reactionTimer,syncTimer,saveQueue=Promise.resolve(),started=false,world=null,worldVersion=0,lockedScroll=null;
-let lesson=null;
+let lesson=null,contestRunning=false;
 let theme='light';
 try{const saved=localStorage.getItem('compagnons-theme');if(['light','dark','system'].includes(saved))theme=saved;}catch{}
 const systemTheme=matchMedia('(prefers-color-scheme: dark)');
@@ -39,31 +42,36 @@ function toast(message){getById('toast').textContent=message;getById('toast').hi
 const audio=mountPreferences(getById,{toast,onFullscreenChange:portraitGuard});
 const mobileActions=getById('mobileActions'),mobileLayout=matchMedia('(max-width: 1024px), (max-width: 1440px) and (pointer: coarse)');
 const updateDialog=getById('updateDialog');
-const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),mobileActions,getById('rotateLock'),updateDialog];
+const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),getById('kitchenDialog'),mobileActions,getById('rotateLock'),updateDialog];
 function syncModalLock(){
  const active=dialogs.some(d=>d.open);world?.setPaused(active||getById('home').hidden);
- if(active&&lockedScroll===null){lockedScroll=window.scrollY;document.documentElement.classList.add('modal-open');document.body.classList.add('modal-open');document.body.style.top='-'+lockedScroll+'px';}
- else if(!active&&lockedScroll!==null){const y=lockedScroll;lockedScroll=null;document.documentElement.classList.remove('modal-open');document.body.classList.remove('modal-open');document.body.style.top='';window.scrollTo(0,y);}
+ const lockScroll=active||getById('sceneFrame').hasAttribute('data-expanded-scene');
+ if(lockScroll&&lockedScroll===null){lockedScroll=window.scrollY;document.documentElement.classList.add('modal-open');document.body.classList.add('modal-open');document.body.style.top='-'+lockedScroll+'px';}
+ else if(!lockScroll&&lockedScroll!==null){const y=lockedScroll;lockedScroll=null;document.documentElement.classList.remove('modal-open');document.body.classList.remove('modal-open');document.body.style.top='';window.scrollTo(0,y);}
 }
 function openModal(dialog){if(!dialog.open){dialog.showModal();syncModalLock();}}
 function closeModal(dialog){if(dialog.open)dialog.close();syncModalLock();}
 for(const dialog of dialogs)dialog.addEventListener('close',syncModalLock);
 const dailyUI=mountDaily({getHouse:()=>house,openModal,commit:commitDailyReward});
+const kitchenUI=mountKitchen({getHouse:()=>house,getPet:()=>pet,isOutside:()=>Boolean(world?.outside),openModal,servePrepared:serveKitchenInScene,toast});
 const albumUI=mountPhotoAlbum({openModal,closeModal,toast,async capture(){
  const scene=world;
  if(!scene?.ready||scene.contextLost||!house)return null;
- const date=Date.now(),place=scene.outside?'Jardin':'Salon';
+ const date=Date.now(),place=scene.contest?'Salle de concours':scene.outside?'Jardin':'Salon';
+ const runner=scene.contest?.current;
+ const contestants=scene.contest?.ceremony??(runner?[runner]:null);
  const visible=new Set(scene.rigs.filter(rig=>rig.root.visible&&!rig.away).map(rig=>rig.petId));
- const companions=house.pets.filter(companion=>visible.has(companion.id)).map(companion=>({
-  name:companion.name,age:formatAge(growth(companion,date).age)
- }));
+ const companions=contestants?contestants.map(({entry,rig})=>({name:entry.name,age:formatAge(rig.growth.age)})):
+  house.pets.filter(companion=>visible.has(companion.id)).map(companion=>({
+   name:companion.name,age:formatAge(growth(companion,date).age)
+  }));
  const photo=await scene.capturePhoto();
  return photo?{image:photo.image,entry:{date,place,companions,thumbnail:photo.thumbnail}}:null;
 }});
 
 let updateState=null,updatePromptTimer,readyForUpdates=false,editingSave=false;
 function activityInProgress(){
- return !readyForUpdates||editingSave||adoptBusy||loadingWorld||Boolean(lesson)||dailyUI.isBusy()||albumUI.isBusy()||
+ return !readyForUpdates||editingSave||adoptBusy||loadingWorld||Boolean(lesson)||contestRunning||dailyUI.isBusy()||albumUI.isBusy()||kitchenUI.isBusy()||
   !getById('adopt').hidden&&(getById('petName').value.trim()||document.activeElement?.closest('#adoptForm'))||
   world&&(world.action||world.drag||world.state==='waking'||world.social?.session||
    world.state==='travel'&&(world.arrival==='wakeExit'||world.area.target.visible)||
@@ -133,16 +141,17 @@ function portraitGuard(){
 function tryNativePortrait(){try{if(installed()&&screen.orientation?.lock)screen.orientation.lock('portrait').catch(()=>{});}catch{}}
 window.addEventListener('resize',portraitGuard);screen.orientation?.addEventListener?.('change',portraitGuard);
 function view(id){for(const key of ['install','adopt','home'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
+function mergeSavedRewards(snapshot,previous){mergeDaily(snapshot,previous);mergeKitchen(snapshot,previous);}
 function save(){
  const current=house;
  const job=saveQueue.catch(()=>{}).then(async()=>{
   const saved=await writeGame(previous=>{
    if(!current||house!==current)return null;
    const snapshot=structuredClone(current);
-   mergeDaily(snapshot,previous);
+   mergeSavedRewards(snapshot,previous);
    return {house:snapshot};
   });
-  if(saved&&house===current)mergeDaily(current,saved.house);
+  if(saved&&house===current)mergeSavedRewards(current,saved.house);
  });
  saveQueue=job;
  job.then(()=>{getById('saveStatus').textContent='Sauvegardé sur cet appareil';})
@@ -154,16 +163,51 @@ function commitDailyReward(id){
   const saved=await writeGame((previous,lastSpin)=>{
    if(!current||house!==current)return null;
    const snapshot=structuredClone(current);
-   mergeDaily(snapshot,previous);
+   mergeSavedRewards(snapshot,previous);
    const newSpin=id?null:spinDaily(snapshot,lastSpin);
    const reward=id?claimDaily(snapshot,id):newSpin?.reward;
    return {house:snapshot,newSpin,spin:newSpin??lastSpin,reward};
   });
   if(!saved||house!==current)return null;
+  mergeKitchen(current,saved.house);
   const {wallet,owned,daily}=saved.house;
   Object.assign(current,{wallet,owned,daily});
   render();
   return saved;
+ });
+ saveQueue=job;
+ return job;
+}
+async function serveKitchenInScene(preparation,recipe){
+ const blocked=kitchenBlock(house,pet,recipe);
+ if(blocked)throw new Error(blocked);
+ const scene=world;
+ if(!scene?.ready||scene.contextLost)throw new Error('Attends que la scène 3D soit prête pour servir le plat.');
+ if(scene.outside)throw new Error('Rentre au salon pour pouvoir servir le plat.');
+ closeModal(getById('kitchenDialog'));
+ const frame=getById('sceneFrame');
+ if(frame.dataset.fullscreen!=='true')frame.scrollIntoView({block:'center'});
+ if(!await scene.serveKitchenMeal(preparation.petId,recipe.id)){
+  throw new Error('Le repas a été interrompu. Tu peux réessayer.');
+ }
+ const result=await commitKitchenMeal(preparation);
+ void audio.effect();
+ feedback(result.message);
+}
+function commitKitchenMeal(preparation){
+ const current=house;
+ const job=saveQueue.catch(()=>{}).then(async()=>{
+  const saved=await writeGame(previous=>{
+   if(!current||house!==current)return null;
+   const snapshot=structuredClone(current);
+   mergeSavedRewards(snapshot,previous);
+   const meal=serveMeal(snapshot,preparation);
+   return {house:snapshot,meal};
+  });
+  if(!saved||house!==current)throw new Error('La partie a changé pendant la préparation.');
+  house=saved.house;pet=activePet(house);
+  render();queueSync();
+  return saved.meal;
  });
  saveQueue=job;
  return job;
@@ -181,6 +225,7 @@ function render(){
  if(getById('profile').open)renderProfile();if(getById('shop').open)renderShopBalance();
  if(getById('contests').open)renderContestEvent();
  dailyUI.refresh();
+ kitchenUI.refresh();
  if(!lesson&&!getById('trainingPanel').hidden)renderTrainingMenu();
  renderCleanliness();
 }
@@ -226,22 +271,27 @@ function renderTrainingMenu(){
  getById('trainingStart').disabled=Boolean(blocked)||!world?.ready||world.contextLost;
  getById('trainingProgressText').textContent=blocked||'Maîtrise actuelle : '+score+' %';
 }
-function contestRank(place){return place===1?'1re place':place+'e place';}
-const contestScoreFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
-function contestScoreLabel(score){return contestScoreFormat.format(score)+' / 100';}
+renderPodium(getById('contestPodium'));
 function renderContestEvent(){
  const id=getById('contestEvent').value;
  const event=eventsFor(pet.species).find(([key])=>key===id)?.[1];
  if(!event)return;
- const mastered=skillsFor(pet.species).filter(([key])=>Object.hasOwn(event.weights,key)).map(([key,skill])=>skill.label+' '+(pet.profile.skills[key]??0)+' %');
+ const mastered=skillsFor(pet.species).filter(([key])=>Object.hasOwn(event.weights,key)).map(([key,skill])=>skill.label+' '+(pet.profile.skills?.[key]??0)+' %');
  const record=pet.profile.contests?.[id],blocked=contestBlock(pet);
  getById('contestDescription').textContent=event.description;
- getById('contestSkills').textContent='Compétences évaluées · '+mastered.join(' · ');
+ const skills=getById('contestSkills'),signature=mastered.join('|');
+ if(skills.dataset.signature!==signature){
+  skills.dataset.signature=signature;
+  skills.replaceChildren(...mastered.map(label=>{
+   const skill=document.createElement('li');skill.textContent=label;return skill;
+  }));
+ }
  getById('contestRecord').textContent=record?'Meilleure place · '+contestRank(record.bestPlace)+' · Meilleur score · '+contestScoreLabel(record.bestScore):'Première participation';
- getById('contestEnter').disabled=Boolean(blocked);
+ getById('contestEnter').disabled=contestRunning||Boolean(blocked);
  getById('contestRequirement').textContent=blocked||'Coût de participation · '+CONTEST_ENERGY+' points d’énergie';
 }
 getById('contestOpen').addEventListener('click',()=>{
+ if(contestRunning)return;
  if(!pet||!world?.ready||world.contextLost||world.action||world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit'){toast('Termine d’abord l’activité en cours.');return;}
  const select=getById('contestEvent');select.replaceChildren();
  for(const [id,event] of eventsFor(pet.species)){
@@ -251,20 +301,57 @@ getById('contestOpen').addEventListener('click',()=>{
  getById('contestResult').hidden=true;renderContestEvent();openModal(getById('contests'));
 });
 getById('contestEvent').addEventListener('change',()=>{getById('contestResult').hidden=true;renderContestEvent();});
-getById('contestEnter').addEventListener('click',()=>{
- if(!pet||!house||!getById('contests').open)return;
+function commitContest(performance){
+ const current=house;
+ const job=saveQueue.catch(()=>{}).then(async()=>{
+  const saved=await writeGame(previous=>{
+   if(house!==current||current.activeId!==performance.petId)return null;
+   const snapshot=structuredClone(current);
+   mergeSavedRewards(snapshot,previous);
+   const result=recordContest(snapshot,performance);
+   return result?{house:snapshot,result}:null;
+  });
+  if(!saved||house!==current)return null;
+  house=saved.house;pet=activePet(house);
+  render();queueSync();
+  return saved.result;
+ });
+ saveQueue=job;
+ return job;
+}
+getById('contestCancel').addEventListener('click',()=>world?.finishContest(false));
+getById('contestEnter').addEventListener('click',async()=>{
+ const dialog=getById('contests'),scene=world;
+ if(contestRunning||!pet||!house||!dialog.open||!scene?.ready||scene.contextLost)return;
  updateHouse(house);
- const result=enterContest(house,pet.id,getById('contestEvent').value);
- if(!result){render();return;}
- const ranking=getById('contestRanking');ranking.replaceChildren();
- for(const entry of result.ranking){
-  const row=document.createElement('li'),player=document.createElement('span'),score=document.createElement('strong');
-  row.classList.toggle('contest-player',entry.player);player.textContent=entry.name+(entry.player?' · Ton compagnon':'');score.textContent=contestScoreLabel(entry.score);
-  row.append(player,score);ranking.append(row);
+ const performance=prepareContest(pet,getById('contestEvent').value);
+ if(!performance){renderContestEvent();return;}
+ contestRunning=true;
+ getById('contestResult').hidden=true;
+ closeModal(dialog);
+ const frame=getById('sceneFrame');
+ frame.dataset.contest='true';
+ getById('sceneContestLabel').hidden=false;
+ getById('sceneContestTurn').hidden=true;
+ getById('contestCancel').hidden=false;
+ if(frame.dataset.fullscreen!=='true')frame.scrollIntoView({block:'center'});
+ let result;
+ try{
+  if(await scene.playContest(performance)){
+   if(world===scene)result=await commitContest(performance);
+   if(!result)toast('Le résultat n’a pas pu être enregistré.');
+  }else if(world===scene)toast('Épreuve interrompue. Tu peux réessayer.');
+ }catch(error){console.error('Concours',error);toast('Le concours n’a pas pu être terminé.');}
+ finally{
+  contestRunning=false;
+  delete frame.dataset.contest;
+  getById('sceneContestLabel').hidden=true;
+  getById('sceneContestTurn').hidden=true;
+  getById('contestCancel').hidden=true;
  }
- getById('contestSummary').textContent=contestRank(result.place)+(result.medal?' · Trophée '+result.medal.label.toLowerCase():'');
- getById('contestReward').textContent=result.earned?'Récompense · +'+result.earned+' points':result.medal?'Les points sont attribués lors d’un nouveau meilleur podium.':'Le dressage améliore les chances d’atteindre le podium.';
- getById('contestResult').hidden=false;render();save();queueSync();
+ if(result&&world===scene&&!getById('home').hidden){
+  renderContestEvent();openModal(dialog);renderContestResult(dialog,result);
+ }
 });
 function setTrainingText(id,text){const node=getById(id);if(node.textContent!==text)node.textContent=text;}
 function renderTrainingRound(){
@@ -391,6 +478,8 @@ function renderHealth(){
 }
 function updateActionButtons(enabled){
  const away=isUnavailable(pet),outside=Boolean(world?.outside);
+ const kitchen=getById('kitchenOpen');
+ kitchen.disabled=!enabled||Boolean(lesson);
  getById('trainingOpen').disabled=!enabled||away||Boolean(lesson);
  getById('contestOpen').disabled=!enabled||away||Boolean(lesson);
  getById('familySelect').disabled=Boolean(lesson);
@@ -434,16 +523,7 @@ function renderProfile(){
  const names={food:'Repas',water:'Gamelles d’eau',play:'Parties de jeu',love:'Câlins',sleep:'Repos',wash:'Toilettes'};getById('profileCounts').replaceChildren();for(const [k,name] of Object.entries(names)){const box=document.createElement('div'),label=document.createElement('small'),n=document.createElement('strong');label.textContent=name;n.textContent=p.counts[k];box.append(label,n);getById('profileCounts').append(box);}getById('localAgeTest').hidden=!localDev;
  const training=getById('profileTraining');training.replaceChildren();
  for(const [id,skill] of skillsFor(pet.species)){const row=document.createElement('li');row.textContent=skill.label+' · '+(p.skills?.[id]??0)+' %';training.append(row);}
- const trophies=getById('profileTrophies');trophies.replaceChildren();
- for(const [id,event] of eventsFor(pet.species)){
-  const record=p.contests?.[id];if(!record)continue;
-  const row=document.createElement('li'),title=document.createElement('strong'),recordText=document.createElement('span'),medal=medalFor(record.bestPlace);
-  if(medal){const icon=document.createElement('span');icon.className='trophy-icon';icon.setAttribute('aria-hidden','true');icon.textContent=medal.icon;row.append(icon);}
-  title.textContent=event.label+(medal?' · '+medal.label:'');
-  recordText.textContent=contestRank(record.bestPlace)+' · Meilleur score '+contestScoreLabel(record.bestScore);
-  row.append(title,recordText);trophies.append(row);
- }
- trophies.hidden=!trophies.childElementCount;getById('profileTrophyEmpty').hidden=!trophies.hidden;
+ renderTrophies(getById('profileTrophies'),getById('profileTrophyEmpty'),pet);
  const health=healthValue(pet);
  getById('profileHealth').value=health;getById('profileHealthValue').textContent=Math.round(health)+' %';
  getById('profileHealthText').textContent=healthNotice(pet)||'En forme';
@@ -470,6 +550,13 @@ function loadWorld(){
  enableActions(false);careProgress(null);modeUI(null);sleepUI(pet.resting);sceneWaiting('Préparation de sa maison 3D…');
  const active=new AnimalScene(getById('sceneHost'),{
  select:id=>selectPet(id),
+ kitchen:openKitchen,
+  contestTurn:(entry,turn,count)=>{
+   const label=getById('sceneContestTurn');
+   label.textContent=turn+' / '+count+' · '+entry.name;
+   label.hidden=false;
+  },
+  contestPodium:()=>{getById('sceneContestTurn').hidden=true;},
  canAction:kind=>{if(kind==='play'&&pet?.needs.sleep<12){toast('Il a besoin de repos avant de jouer.');return false;}return true;},
   outing:(_outside,departed)=>{
    if(version!==worldVersion||!house)return;
@@ -518,7 +605,7 @@ function renderFamily(){
 }
 function selectPet(id){
  if(!house||id===house.activeId)return;if(!house.pets.some(p=>p.id===id))return;
- if(!world?.ready||!world.activate(id)){toast('Termine d’abord l’interaction en cours.');renderFamily();return;}
+ if(contestRunning||kitchenUI.isBusy()||!world?.ready||!world.activate(id)){toast('Termine d’abord l’interaction en cours.');renderFamily();return;}
  house.activeId=id;pet=activePet(house);updateHouse(house);render();save();queueSync();
 }
 getById('familySelect').addEventListener('change',()=>selectPet(getById('familySelect').value));
@@ -596,6 +683,17 @@ function startAdoption(add){
  renderAppearance();getById('adoptBack').hidden=!add;getById('adoptTitle').textContent=add?'Un nouveau compagnon':'Rencontre ton compagnon.';getById('adoptIntro').textContent=add?fee?'Adopte un animal qui vivra avec les autres ('+fee+' points).':'Adopte gratuitement un nouveau compagnon.':'Choisis un animal à accueillir chez toi.';getById('adoptSubmit').textContent=add&&fee?'Adopter · '+fee+' pts':'Adopter mon compagnon';view('adopt');window.scrollTo(0,0);
 }
 function idleForShop(garden=false){if(world?.outside&&!garden){toast('Rentre au salon avant de modifier la maison.');return false;}if(!world?.ready||world.contextLost||loadingWorld){toast('La propriété n’est pas encore prête.');return false;}if(world.action||world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit'){toast('Termine l’activité en cours avant d’ouvrir la boutique.');return false;}return true;}
+function openKitchen(){
+ if(!house||!pet||kitchenUI.isBusy())return;
+ if(getById('shop').open)closeModal(getById('shop'));
+ if(mobileActions.open)closeModal(mobileActions);
+ if(!world?.ready||world.contextLost||loadingWorld){toast('La scène se charge. Réessaie dans un instant.');return;}
+ if(lesson||world.action||world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit'){
+  toast('Termine l’activité en cours avant d’ouvrir la cuisine.');return;
+ }
+ kitchenUI.open();
+}
+getById('kitchenOpen').addEventListener('click',openKitchen);
 function renderShopBalance(){
  if(!house)return;
  const wallet=getById('shopWallet'),points=String(house.wallet);
@@ -716,6 +814,12 @@ function renderShop(){
   const expansion=shopRow('home',nextExpansion?.name??'Propriété agrandie',nextExpansion?.description??'Toutes les extensions sont déverrouillées.',nextExpansion?'Agrandir · '+nextExpansion.price+' pts':'Terminé',!nextExpansion||house.wallet<nextExpansion.price,()=>shopChange('expansion',false),{preview:'extension-'+Math.min(house.expansion+1,EXPANSIONS.length)});
   expansion.dataset.shopItem='expansion';
   getById('shopExpansion').replaceChildren(expansion);
+  const locked=house.expansion<KITCHEN_EXTENSION.expansion;
+  const kitchen=shopRow('food','Cuisine','Un nouvel espace dans la maison pour préparer des plats adaptés à tes compagnons.',
+   house.kitchen?'Ouvrir la cuisine':locked?'Requiert la Salle de jeux':'Construire · '+KITCHEN_EXTENSION.price+' pts',
+   !house.kitchen&&(locked||house.wallet<KITCHEN_EXTENSION.price),()=>house.kitchen?openKitchen():shopChange('kitchen',false),{owned:Boolean(house.kitchen),preview:'kitchen'});
+  kitchen.dataset.shopItem='kitchen';
+  getById('shopKitchen').replaceChildren(kitchen);
   const full=!availableAdoption(house),fee=adoptionFee(house);
   const adoption=shopRow('paw','Adopter un autre animal',full?'Maison pleine : achète une extension pour accueillir un autre animal.':'Choisis son espèce, sa couleur, son prénom, son âge et son sexe. Il vivra dans le même salon.',full?'Maison pleine':fee?'Adopter · '+fee+' pts':'Adopter gratuitement',full||house.wallet<fee,()=>{if(!idleForShop())return;closeModal(getById('shop'));startAdoption(true);});
   adoption.dataset.shopItem='adoption';

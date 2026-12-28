@@ -44,6 +44,7 @@ export const EXPANSIONS=[
  {name:'Prairie des jeux',description:'Agrandit le jardin à l’est et débloque le parcours d’agilité dans la boutique.',price:290}
 ];
 export const EXPANSION_COSTS=EXPANSIONS.map(expansion=>expansion.price);
+export const KITCHEN_EXTENSION={expansion:2,price:145};
 export const ITEMS=[
  {id:'bowls',section:'Soins',name:'Gamelles confort',description:'Faim et soif baissent 20 % moins vite. Gamelles en céramique claire.',price:30},
  {id:'bed',section:'Soins',name:'Panier douillet',description:'Récupération d’énergie +50 %. Un coussin moelleux pour chaque animal.',price:40},

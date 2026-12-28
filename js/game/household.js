@@ -19,6 +19,7 @@ import {
  isSpecies,
  ADOPTION_COST,
  EXPANSION_COSTS,
+ KITCHEN_EXTENSION,
  ITEMS,
  itemById,
  accessoryFits,
@@ -51,6 +52,7 @@ import {
  normalizeDaily,
  recordDaily
 } from './daily.js?v=13.17';
+import {normalizeKitchen} from './kitchen.js';
 
 export {
  atVet,
@@ -123,6 +125,7 @@ export function createHouse(pet) {
   activeId: pet.id,
   wallet: Math.min(1e9, pet.xp),
   expansion: 0,
+  kitchen: null,
   owned: [],
   equipped: [],
   waterLevel: 1,
@@ -277,6 +280,8 @@ export function normalizeHouse(input) {
   wallet: input.wallet,
 
   expansion: input.expansion,
+
+  kitchen: input.expansion>=KITCHEN_EXTENSION.expansion?normalizeKitchen(input.kitchen,ids):null,
 
   owned,
 
@@ -555,6 +560,15 @@ export function buy(
  const item = itemById(key);
 
  // Agrandissement du foyer.
+
+ if (key === 'kitchen') {
+  if (h.kitchen) throw new Error('La cuisine est déjà construite.');
+  if (h.expansion<KITCHEN_EXTENSION.expansion) throw new Error('Construis d’abord la Salle de jeux.');
+  if (h.wallet<KITCHEN_EXTENSION.price) throw new Error('Points insuffisants.');
+  h.wallet -= KITCHEN_EXTENSION.price;
+  h.kitchen = {spent:KITCHEN_EXTENSION.price,meals:{}};
+  return;
+ }
 
  if (key === 'expansion') {
   if (

@@ -1,38 +1,47 @@
 "use strict";
-const PREFIX='compagnons:'+self.registration.scope+':';
+const worker=/** @type {ServiceWorkerGlobalScope} */ (self);
+const registration=worker.registration;
+const PREFIX='compagnons:'+registration.scope+':';
 importScripts('./version.js');
 const VERSION=globalThis.ANIMEO_VERSION;
 const CACHE=PREFIX+'release-'+VERSION;
 const LEGACY_CACHE=PREFIX+'v12-install-welcome-v13-garden-expansions-adoption-layout';
-const SCOPE=new URL(self.registration.scope);
+const SCOPE=new URL(registration.scope);
 const INDEX=new URL('index.html',SCOPE);
 const VERSION_FILE=new URL('version.js',SCOPE);
 const READY=new URL('.animeo-release-ready',SCOPE);
-const ASSETS=['./index.html','./version.js','./js/core/updates.js','./js/core/preferences.js?rev=scene-3d','./js/core/audio.js','./assets/audio/jardin.wav','./assets/audio/confirmation.wav','./manifest.webmanifest','./css/app.css?rev=photo','./css/menu-palettes.css','./css/daily-rewards.css','./css/shop.css','./assets/install-welcome.jpg?v=12','./assets/shop/bowls.png','./assets/shop/bed.png','./assets/shop/toys.png','./assets/shop/ball-mint.png','./assets/shop/ball-berry.png','./assets/shop/garden-flowers.png','./assets/shop/garden-fountain.png','./assets/shop/garden-pergola.png','./assets/shop/litter-tray.png','./assets/shop/waste-picker.png','./assets/shop/stable-kit.png','./assets/shop/collar.png','./assets/shop/bandana.png','./assets/shop/medallion.png','./assets/shop/harness.png','./assets/shop/halter.png','./assets/shop/saddle-pad.png','./assets/shop/saddle.png','./assets/shop/groom.png','./assets/shop/rug.png','./assets/shop/plant.png','./assets/shop/cushion.png','./assets/shop/extension-1.png','./assets/shop/extension-2.png','./assets/shop/garden-kennel.png','./assets/shop/garden-tunnel.png','./assets/shop/garden-cat-tree.png','./assets/shop/garden-agility.png','./assets/shop/garden-birdbath.png','./assets/shop/garden-lavender.png','./assets/shop/extension-3.png','./assets/shop/extension-4.png','./assets/cat-adoption.jpg','./assets/cat-adoption-gray.jpg','./assets/cat-adoption-white.jpg','./assets/cat-adoption-ginger.jpg','./assets/cat-adoption-brown.jpg','./assets/dog-adoption.jpg','./assets/dog-adoption-cream.jpg','./assets/dog-adoption-darkgold.jpg','./assets/pony-adoption.jpg','./assets/pony-adoption-bay.jpg','./assets/pony-adoption-black.jpg','./assets/pony-adoption-gray.jpg','./assets/pony-adoption-palomino.jpg','./assets/pony-adoption-short.jpg','./assets/pony-adoption-tousled.jpg','./assets/pony-adoption-bay-short.jpg','./assets/pony-adoption-bay-tousled.jpg','./assets/pony-adoption-black-short.jpg','./assets/pony-adoption-black-tousled.jpg','./assets/pony-adoption-gray-short.jpg','./assets/pony-adoption-gray-tousled.jpg','./assets/pony-adoption-palomino-short.jpg','./assets/pony-adoption-palomino-tousled.jpg','./js/scene/model-download.js?v=13.17','./js/scene/model-metadata.js?v=13.17','./vendor/pako-inflate.js','./assets/icon.png','./assets/icon-192.png','./js/main.js?rev=photo','./js/config.js','./js/core/storage.js?v=13.17','./js/core/daily-ui.js','./js/game/daily.js?v=13.17','./js/core/photo-storage.js?v=13.17','./js/core/photo-album.js?rev=photo','./js/core/platform.js?v=13.17','./js/core/push.js?v=13.17','./js/game/pet.js?v=13.17','./js/game/profile.js?v=13.17','./js/game/personality.js?v=13.17','./js/game/training.js?v=13.17','./js/game/contests.js?v=13.17','./js/game/cleanliness.js?v=13.17','./js/game/health.js?v=13.17','./js/game/catalog.js?v=13.17','./js/game/household.js?v=13.17','./js/scene/animal-scene.js?v=13.17','./js/scene/cleaning.js?v=13.17','./js/scene/coat-dirt.js?v=13.17','./js/scene/accessories.js?v=13.17','./js/scene/room.js?v=13.17','./js/scene/animations.js?v=13.17','./js/scene/lighting.js?v=13.17','./js/scene/weather.js?v=13.17','./js/scene/scene-photo.js?v=13.17','./js/scene/care-effects.js?v=13.17','./js/scene/rig.js?v=13.17','./js/scene/navigation.js?v=13.17','./js/scene/animal-avoidance.js?v=13.17','./js/scene/social-play.js?v=13.17','./js/scene/grooming.js?v=13.17','./js/scene/ball.js?v=13.17','./js/scene/feeding.js?v=13.17','./vendor/three.module.js','./vendor/three.core.js','./vendor/addons/loaders/GLTFLoader.js','./vendor/addons/utils/BufferGeometryUtils.js','./vendor/addons/utils/SkeletonUtils.js','./vendor/addons/geometries/RoundedBoxGeometry.js'];
-self.addEventListener('install',event=>event.waitUntil((async()=>{
+const ASSETS=['./index.html','./version.js','./js/core/updates.js','./js/core/preferences.js?rev=vue-agrandie','./js/core/scene-display.js','./js/core/audio.js','./assets/audio/jardin.wav','./assets/audio/confirmation.wav','./manifest.webmanifest','./css/app.css?rev=variables-vue','./css/menu-palettes.css','./css/daily-rewards.css?rev=album','./css/shop.css','./css/kitchen.css?rev=recettes','./css/contests.css?rev=passages','./js/core/contest-ui.js','./js/scene/contest-arena.js','./js/scene/contest-podium.js','./js/core/kitchen-ui.js','./js/game/kitchen.js','./assets/shop/kitchen.png','./assets/kitchen/chicken.webp','./assets/kitchen/fish-broth.webp','./assets/kitchen/turkey.webp','./assets/kitchen/chicken-rice.webp','./assets/kitchen/hay-carrot.webp','./assets/kitchen/soaked-fibres.webp','./assets/install-welcome.jpg?v=12','./assets/shop/bowls.png','./assets/shop/bed.png','./assets/shop/toys.png','./assets/shop/ball-mint.png','./assets/shop/ball-berry.png','./assets/shop/garden-flowers.png','./assets/shop/garden-fountain.png','./assets/shop/garden-pergola.png','./assets/shop/litter-tray.png','./assets/shop/waste-picker.png','./assets/shop/stable-kit.png','./assets/shop/collar.png','./assets/shop/bandana.png','./assets/shop/medallion.png','./assets/shop/harness.png','./assets/shop/halter.png','./assets/shop/saddle-pad.png','./assets/shop/saddle.png','./assets/shop/groom.png','./assets/shop/rug.png','./assets/shop/plant.png','./assets/shop/cushion.png','./assets/shop/extension-1.png','./assets/shop/extension-2.png','./assets/shop/garden-kennel.png','./assets/shop/garden-tunnel.png','./assets/shop/garden-cat-tree.png','./assets/shop/garden-agility.png','./assets/shop/garden-birdbath.png','./assets/shop/garden-lavender.png','./assets/shop/extension-3.png','./assets/shop/extension-4.png','./assets/cat-adoption.jpg','./assets/cat-adoption-gray.jpg','./assets/cat-adoption-white.jpg','./assets/cat-adoption-ginger.jpg','./assets/cat-adoption-brown.jpg','./assets/dog-adoption.jpg','./assets/dog-adoption-cream.jpg','./assets/dog-adoption-darkgold.jpg','./assets/pony-adoption.jpg','./assets/pony-adoption-bay.jpg','./assets/pony-adoption-black.jpg','./assets/pony-adoption-gray.jpg','./assets/pony-adoption-palomino.jpg','./assets/pony-adoption-short.jpg','./assets/pony-adoption-tousled.jpg','./assets/pony-adoption-bay-short.jpg','./assets/pony-adoption-bay-tousled.jpg','./assets/pony-adoption-black-short.jpg','./assets/pony-adoption-black-tousled.jpg','./assets/pony-adoption-gray-short.jpg','./assets/pony-adoption-gray-tousled.jpg','./assets/pony-adoption-palomino-short.jpg','./assets/pony-adoption-palomino-tousled.jpg','./js/scene/model-download.js?v=13.17','./js/scene/model-metadata.js?v=13.17','./vendor/pako-inflate.js','./assets/icon.png','./assets/icon-192.png','./js/main.js?rev=rubans-portes','./js/config.js','./js/core/storage.js?v=13.17','./js/core/daily-ui.js','./js/game/daily.js?v=13.17','./js/core/photo-storage.js?v=13.17','./js/core/photo-album.js?rev=album','./js/core/platform.js?v=13.17','./js/core/push.js?v=13.17','./js/game/pet.js?v=13.17','./js/game/profile.js?v=13.17','./js/game/personality.js?v=13.17','./js/game/training.js?v=13.17','./js/game/contests.js?v=13.17','./js/game/cleanliness.js?v=13.17','./js/game/health.js?v=13.17','./js/game/catalog.js?v=13.17','./js/game/household.js?v=13.17','./js/scene/animal-scene.js?v=13.17','./js/scene/cleaning.js?v=13.17','./js/scene/coat-dirt.js?v=13.17','./js/scene/accessories.js?v=13.17','./js/scene/room.js?v=13.17','./js/scene/animations.js?v=13.17','./js/scene/lighting.js?v=13.17','./js/scene/weather.js?v=13.17','./js/scene/scene-photo.js?v=13.17','./js/scene/care-effects.js?v=13.17','./js/scene/rig.js?v=13.17','./js/scene/navigation.js?v=13.17','./js/scene/animal-avoidance.js?v=13.17','./js/scene/social-play.js?v=13.17','./js/scene/grooming.js?v=13.17','./js/scene/ball.js?v=13.17','./js/scene/feeding.js?v=13.17','./vendor/three.module.js','./vendor/three.core.js','./vendor/addons/loaders/GLTFLoader.js','./vendor/addons/utils/BufferGeometryUtils.js','./vendor/addons/utils/SkeletonUtils.js','./vendor/addons/geometries/RoundedBoxGeometry.js'];
+/** @param {Cache} cache */
+async function cacheRelease(cache){
+ for(let i=0;i<ASSETS.length;i+=4){
+  await cache.addAll(ASSETS.slice(i,i+4).map(path=>new Request(path,{cache:'reload'})));
+ }
+ const version=await cache.match(VERSION_FILE.href);
+ if((await version?.text())?.trim()!==("globalThis.ANIMEO_VERSION = '"+VERSION+"';")){
+  throw new Error('Publication incomplète.');
+ }
+ await cache.put(READY.href,new Response(VERSION));
+}
+
+worker.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  if(await cache.match(READY.href))return;
  try{
-  for(let i=0;i<ASSETS.length;i+=4){
-   await cache.addAll(ASSETS.slice(i,i+4).map(path=>new Request(path,{cache:'reload'})));
-  }
-  const version=await cache.match(VERSION_FILE.href);
-  if((await version?.text())?.trim()!==("globalThis.ANIMEO_VERSION = '"+VERSION+"';")){
-   throw new Error('Publication incomplète.');
-  }
-  await cache.put(READY.href,new Response(VERSION));
+  await cacheRelease(cache);
  }catch(error){
   await caches.delete(CACHE);
   throw error;
  }
 })()));
 
-self.addEventListener('message',event=>{
+worker.addEventListener('message',event=>{
+ // noinspection SpellCheckingInspection
  if(event.data?.type==='ANIMEO_VERSION'){
   event.ports[0]?.postMessage(VERSION);
  }
+ // noinspection SpellCheckingInspection
  if(event.data?.type==='ANIMEO_ACTIVATE'&&event.data.version===VERSION){
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(worker.skipWaiting());
  }
 });
 
@@ -50,13 +59,13 @@ function obsoleteCache(key){
  return false;
 }
 
-self.addEventListener('activate',event=>event.waitUntil((async()=>{
+worker.addEventListener('activate',event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
  await Promise.all(keys.filter(obsoleteCache).map(key=>caches.delete(key)));
- await self.clients.claim();
+ await worker.clients.claim();
 })()));
 
-self.addEventListener('fetch',event=>{
+worker.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=='GET'||url.origin!==SCOPE.origin||!url.href.startsWith(SCOPE.href))return;
  if(url.pathname===VERSION_FILE.pathname&&url.searchParams.has('latest'))return;
@@ -79,5 +88,5 @@ self.addEventListener('fetch',event=>{
   return await cache.match(request)||fetch(request);
  })());
 });
-self.addEventListener('push',event=>{let payload={};try{payload=event.data?.json()||{};}catch{}event.waitUntil(self.registration.showNotification('Animéo',{body:typeof payload.body==='string'?payload.body:'Ton compagnon a besoin de toi !',icon:'./assets/icon-192.png',badge:'./assets/icon-192.png',tag:'compagnons-care',data:{path:'./'}}));});
-self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const url=self.registration.scope;for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){if(client.url.startsWith(url))return client.focus();}return self.clients.openWindow(url);})());});
+worker.addEventListener('push',event=>{let payload={};try{payload=event.data?.json()||{};}catch{}event.waitUntil(registration.showNotification('Animéo',{body:typeof payload.body==='string'?payload.body:'Ton compagnon a besoin de toi !',icon:'./assets/icon-192.png',badge:'./assets/icon-192.png',tag:'compagnons-care',data:{path:'./'}}));});
+worker.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const url=SCOPE.href;for(const client of await worker.clients.matchAll({type:'window',includeUncontrolled:true})){if(client.url.startsWith(url))return client.focus();}return worker.clients.openWindow(url);})());});

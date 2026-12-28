@@ -35,7 +35,7 @@ button { cursor: pointer; color: inherit; }
 button:focus-visible, input:focus-visible { outline: 3px solid #9cc9ab; outline-offset: 3px; }
 [hidden] { display: none!important; }
 .shell { margin: 0 auto; }
-.top { display: flex; justify-content: space-between; align-items: center; }
+.top { --toolbar-notification-shadow: 0 0 0 2px #d2a85c, 0 0 11px 2px #d2a85c62; display: flex; justify-content: space-between; align-items: center; }
 .brand { display: flex; gap: 12px; align-items: center; }
 .brand strong { display: block; letter-spacing: -.03em; }
 .brand small { display: block; text-transform: uppercase; letter-spacing: .21em; font-weight: 600; }
@@ -55,7 +55,7 @@ p { line-height: 1.45; font-size: 14px; margin: 0 0 16px; }
 .scene-overlay span { line-height: 1.3; font-weight: 700; border-radius: 40px; box-shadow: 0 2px 6px #0001; }
 .reaction { position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--paper); border-radius: 30px; padding: 8px 14px; opacity: 0; transition: opacity .2s; font-weight: 650; font-size: 12px; }
 .reaction.show { opacity: 1; }
-.statusline { display: flex; justify-content: space-between; font-weight: 650; }
+.status-line { display: flex; justify-content: space-between; font-weight: 650; }
 .needs { display: grid; }
 .need { background: var(--paper); border: 1px solid var(--line); }
 .need-head { justify-content: space-between; font-weight: 700; }
@@ -125,7 +125,7 @@ dialog section { padding: 18px 0; border-bottom: 1px solid var(--line); }
 .scene-bottom p { display: inline-block; padding: 7px 13px; border-radius: 25px; margin: 0; font-size: 12px; font-weight: 650; box-shadow: 0 2px 8px #0001; }
 .scene-bottom .reaction { bottom: 42px; font-size: 11px; max-width: 90%; white-space: normal; width: max-content; box-shadow: 0 3px 12px #0002; }
 .gesture-hint { margin: 8px 0 0; font-size: 10px; text-align: center; }
-.statusline { padding: 9px 3px; font-size: 11px; }
+.status-line { padding: 9px 3px; font-size: 11px; }
 .needs { gap: 7px; }
 .need { border-radius: 12px; }
 .need-head { font-size: 10px; gap: 3px; }
@@ -246,7 +246,7 @@ p { color: var(--body-text); }
 .brand small, .muted, .journal small { color: var(--muted); }
 .level, .call-button, .profile-button { background: var(--accent-bg); color: var(--accent-text); }
 .hint { background: var(--surface-soft); color: var(--soft-text); }
-.need-head span:last-child, .statusline, .gesture-hint { color: var(--status-text); }
+.need-head span:last-child, .status-line, .gesture-hint { color: var(--status-text); }
 progress, progress::-webkit-progress-bar { background: var(--progress-bg); }
 input:not([type=checkbox]), select { background: var(--input-bg); color: var(--ink); border: 1px solid var(--input-border); }
 select { font: inherit; width: 100%; padding: 12px; border-radius: 12px; }
@@ -405,6 +405,17 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 
 .scene-frame { height: auto; aspect-ratio: 1/1; min-height: 0; max-height: none; isolation: isolate; }
 #sceneFrame[data-fullscreen=true] { width: 100%; height: 100%; max-width: none; max-height: none; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; }
+#sceneFrame[data-expanded-scene] {
+  --expanded-top: 0px;
+  --expanded-left: 0px;
+  --expanded-width: 100vw;
+  --expanded-height: 100vh;
+  position: fixed;
+  inset: var(--expanded-top) auto auto var(--expanded-left);
+  width: var(--expanded-width);
+  height: var(--expanded-height);
+  z-index: 20;
+}
 #sceneFrame[data-fullscreen=true] .scene-overlay { top: max(10px,env(safe-area-inset-top)); left: max(10px,env(safe-area-inset-left)); right: max(10px,env(safe-area-inset-right)); }
 #sceneFrame[data-fullscreen=true] .camera-controls { top: calc(max(10px,env(safe-area-inset-top)) + 40px); right: max(9px,env(safe-area-inset-right)); }
 #sceneFrame[data-fullscreen=true] .scene-bottom { bottom: max(9px,env(safe-area-inset-bottom)); }
@@ -451,16 +462,6 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 .training-zone { position: absolute; inset: 2px calc(100% - var(--target-end)) 2px var(--target-start); background: var(--green); border: 1px dashed var(--accent-text); border-radius: 4px; }
 .training-cursor { position: absolute; left: var(--cursor); top: 0; bottom: 0; width: 3px; background: var(--ink); transform: translateX(-50%); }
 .profile-training { margin: 0; padding-left: 1.15em; line-height: 1.75; }
-.profile-trophies { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
-.profile-trophies li { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px 8px; padding: 9px 10px; background: var(--surface-soft); border-radius: 10px; }
-.profile-trophies li:has(.trophy-icon) { grid-template-columns: auto minmax(0,1fr); }
-.profile-trophies .trophy-icon { grid-row: span 2; align-self: center; font-size: 24px; }
-.profile-trophies li > span:last-child { color: var(--muted); font-size: 12px; }
-.contest-ranking { padding: 0 0 0 24px; }
-.contest-ranking li { padding: 8px; border-bottom: 1px solid var(--line); }
-.contest-ranking li strong { float: inline-end; margin-inline-start: 5px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.contest-ranking .contest-player { background: var(--accent-bg); border-radius: 8px; color: var(--accent-text); }
-.contest-ranking li::after { content: ''; display: block; clear: both; }
 .cleanliness-panel { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 9px; padding: 9px 11px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .cleanliness-panel small { display: block; color: var(--muted); line-height: 1.35; }
 .cleanliness-panel.dirty { background: var(--danger-bg); border-color: var(--danger-ink); color: var(--danger-ink); }
@@ -500,6 +501,7 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 /* Album photo */
 
 .top #albumOpen { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--secondary-bg); }
+.top #albumOpen.has-new-photo { box-shadow: var(--toolbar-notification-shadow); }
 #albumOpen .ui-icon { width: 20px; height: 20px; }
 .album-dialog { width: min(94vw,560px); }
 .album-dialog [role=status] { margin: 0; }

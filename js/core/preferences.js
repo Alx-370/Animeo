@@ -1,4 +1,5 @@
 import {createGameAudio,normalizeAudio} from './audio.js';
+import {mountSceneDisplay} from './scene-display.js';
 
 export function mountPreferences(getById,{toast,onFullscreenChange}){
  const root=document.documentElement;
@@ -8,8 +9,6 @@ export function mountPreferences(getById,{toast,onFullscreenChange}){
  const mute=getById('audioMute');
  const music=getById('musicVolume');
  const effects=getById('effectsVolume');
- const fullscreen=getById('fullscreenToggle');
- const fullscreenStatus=getById('fullscreenStatus');
  const audioStatus=getById('audioStatus');
  const audio=createGameAudio({
   makeContext:()=>new Context(),
@@ -66,38 +65,6 @@ export function mountPreferences(getById,{toast,onFullscreenChange}){
   audioStatus.textContent='Ce navigateur ne permet pas de lire les sons du jeu.';
  }
 
- const fullscreenDocument=/** @type {Document & {
-  webkitExitFullscreen?: () => void,
-  webkitFullscreenEnabled?: boolean,
-  webkitFullscreenElement?: Element | null
- }} */ (document);
- const scene=/** @type {HTMLElement & {webkitRequestFullscreen?: () => void}} */ (getById('sceneFrame'));
- const fullscreenIcon=getById('fullscreenIcon');
- const enter=scene.requestFullscreen??scene.webkitRequestFullscreen;
- const leave=fullscreenDocument.exitFullscreen??fullscreenDocument.webkitExitFullscreen;
- let available=Boolean(enter&&leave&&(fullscreenDocument.fullscreenEnabled??fullscreenDocument.webkitFullscreenEnabled??true));
- const inFullscreen=()=>(fullscreenDocument.fullscreenElement??fullscreenDocument.webkitFullscreenElement)===scene;
- function renderFullscreen(){
-  const active=inFullscreen();
-  const label=active?'Quitter le plein écran de la scène 3D':'Afficher la scène 3D en plein écran';
-  scene.dataset.fullscreen=String(active);
-  fullscreen.hidden=!available;
-  fullscreen.title=label;
-  fullscreen.setAttribute('aria-label',label);
-  fullscreenIcon.setAttribute('d',active?'M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5':'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5');
-  fullscreenStatus.hidden=available;
- }
- renderFullscreen();
- const fullscreenChanged=()=>{renderFullscreen();onFullscreenChange();};
- document.addEventListener('fullscreenchange',fullscreenChanged);
- // noinspection SpellCheckingInspection
- document.addEventListener('webkitfullscreenchange',fullscreenChanged);
- fullscreen.addEventListener('click',async()=>{
-  try{if(inFullscreen())await leave.call(document);else await enter.call(scene);}
-  catch(error){
-   if(error?.name==='NotSupportedError'){available=false;renderFullscreen();}
-   else toast('Le navigateur n’a pas autorisé le passage en plein écran.');
-  }
- });
+ mountSceneDisplay(getById,{toast,onFullscreenChange});
  return audio;
 }

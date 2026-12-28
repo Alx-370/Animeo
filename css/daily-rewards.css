@@ -1,7 +1,7 @@
 /* Missions quotidiennes */
 
 .top #dailyOpen { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: var(--secondary-bg); }
-.top #dailyOpen.has-mission-reward { color: inherit; background: var(--secondary-bg); border-color: var(--line); box-shadow: 0 0 0 2px #d2a85c, 0 0 11px 2px #d2a85c62; animation: none; }
+.top #dailyOpen.has-mission-reward { color: inherit; background: var(--secondary-bg); border-color: var(--line); box-shadow: var(--toolbar-notification-shadow); animation: none; }
 .daily-dialog { width: min(94vw,480px); }
 .daily-reset { font-size: 13px; margin: 10px 0; }
 .daily-missions { display: grid; gap: 7px; list-style: none; padding: 0; margin: 0; }

@@ -25,6 +25,7 @@ export function mountPhotoAlbum({
                                  toast
                                 }) {
  const album = getById('photoAlbum');
+ const albumButton = getById('albumOpen');
  const viewer = getById('photoViewer');
  const gallery = getById('photoGallery');
 
@@ -270,6 +271,22 @@ export function mountPhotoAlbum({
 
  let capturePreviewUrl;
  let captureFeedbackTimer;
+ const albumNotificationKey = 'compagnons-album-new-photo';
+
+ function renderAlbumHighlight(pending) {
+  albumButton.classList.toggle('has-new-photo', pending);
+  albumButton.setAttribute('aria-label', pending ? 'Album photo, nouvelle photo' : 'Album photo');
+ }
+
+ function setAlbumHighlight(pending) {
+  renderAlbumHighlight(pending);
+  try {
+   if (pending) localStorage.setItem(albumNotificationKey, '1');
+   else localStorage.removeItem(albumNotificationKey);
+  } catch {}
+ }
+
+ try { renderAlbumHighlight(localStorage.getItem(albumNotificationKey) === '1'); } catch {}
 
  function clearCaptureFeedback() {
   if (capturePreviewUrl) URL.revokeObjectURL(capturePreviewUrl);
@@ -316,6 +333,8 @@ export function mountPhotoAlbum({
         photo.image
     );
 
+    if (!album.open) setAlbumHighlight(true);
+
     capturePreviewUrl = URL.createObjectURL(photo.entry.thumbnail);
     capturePreview.src = capturePreviewUrl;
     capturePreview.hidden = false;
@@ -344,10 +363,11 @@ export function mountPhotoAlbum({
  // OUVERTURE DE L'ALBUM
  // ==========================================
 
- getById('albumOpen').addEventListener(
+ albumButton.addEventListener(
      'click',
      async () => {
       openModal(album);
+      setAlbumHighlight(false);
 
       clearGallery();
 

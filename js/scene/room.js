@@ -66,9 +66,44 @@ function picture(x,y,w,h,parent,color){
 // CREATION DE LA MAISON
 // ==========================================
 
-export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[]}={}){
+export function createKitchenStation(){
+ const group=new T.Group();group.name='kitchenStation';
+ const sage='#78928a',wood='#c99564',cream='#eedfc7',brass='#dfb575';
+ rounded(2.42,.84,.69,.045,sage,0,.42,0,group);
+ rounded(2.50,.095,.77,.033,wood,0,.86,0,group);
+ for(const x of [-.80,0,.80]){
+  rounded(.72,.63,.055,.028,'#92a59a',x,.44,.355,group);
+  rounded(.19,.035,.038,.011,brass,x,.63,.392,group);
+ }
+ rounded(1.94,.075,.36,.025,wood,0,1.52,-.19,group);
+ for(const x of [-.79,.79])box(.065,.20,.09,wood,x,1.41,-.29,group);
+ for(const [x,color,h] of [[-.64,'#b67e64',.23],[-.29,'#7fa2a8',.29],[.08,'#d7ad72',.18]]){
+  cyl(.08,.084,h,color,x,1.56+h/2,-.18,group,20);
+  cyl(.086,.086,.036,cream,x,1.57+h,-.18,group,20);
+ }
+ const dish=bowl(-.69,.06,'#d1886d',group);dish.group.position.y=.905;
+ rounded(.61,.037,.39,.015,cream,.03,.927,.095,group);
+ rounded(.11,.038,.15,.02,cream,.385,.927,.095,group);
+ for(const x of [-.08,.05,.16])sphere(.045,.037,.051,'#d78549',x,.977,.085,group);
+ const pot=cyl(.15,.115,.22,'#bb886a',.78,1.02,-.025,group,20);
+ torus(.148,.013,cream,pot.position.x,1.12,pot.position.z,group);
+ for(let i=0;i<6;i++){
+  const angle=i*2.399;
+  const leaf=sphere(.046,.018,.13,i%2?'#709061':'#89a46f',.78+Math.cos(angle)*.081,1.20+i*.018,-.025+Math.sin(angle)*.066,group);
+  leaf.rotation.set(.34,angle,.21);
+ }
+ return group;
+}
+
+const MEAL_COLORS={
+ chicken:['#e9c79d','#f4e1ba'], 'fish-broth':['#e6b874','#f5e4bd'],
+ turkey:['#e9c49e','#dd873a'], 'chicken-rice':['#f2e0bd','#e3bc94'],
+ 'hay-carrot':['#a3ac60','#e58944'], 'soaked-fibres':['#8b914f','#e8a871']
+};
+
+export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],kitchen=false}={}){
  const group=new T.Group();scene.add(group);const has=id=>equipped.includes(id);
- const left=expansion>=1?2.8:0,right=expansion>=2?3.6:0,width=7.5+left+right,mid=(right-left)/2;
+ const left=(expansion>=1?2.8:0)+(kitchen?3.2:0),right=expansion>=2?3.6:0,width=7.5+left+right,mid=(right-left)/2;
  const floor=new T.Mesh(new T.BoxGeometry(width,.16,6.6),new T.MeshStandardMaterial({map:woodTexture(),roughness:.88}));floor.position.set(mid,-.085,-.05);floor.receiveShadow=true;group.add(floor);
  box(width+.05,.18,6.65,'rgb(162, 123, 86)',mid,-.24,-.05,group);
 
@@ -176,6 +211,24 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   if(count>=4)makeBed(6.08,1.10,-Math.PI/2);
  }
 
+ let kitchenStation=null,kitchenBowl=null;
+ if(kitchen){
+  const x=-8.12,z=-2.56;
+  const tiles=box(3.2,.012,6.51,'#d9ddd0',x,.005,-.05,group);tiles.name='kitchenTiles';
+  for(let i=0;i<7;i++)box(.014,.004,6.47,'#b9c3b4',x-1.6+i*.53,.013,-.05,group);
+  for(let i=0;i<12;i++)box(3.19,.004,.014,'#b9c3b4',x,.013,-3.22+i*.57,group);
+  kitchenStation=createKitchenStation();kitchenStation.position.set(x,0,z);group.add(kitchenStation);
+  const dish=bowl(x,-.78,'#f1dfbd',group);
+  dish.group.visible=false;
+  dish.showMeal=(id)=>{
+   const colors=MEAL_COLORS[id];
+   if(colors)dish.fill.children.forEach((piece,i)=>piece.material.color.set(colors[i%3===0?1:0]));
+   dish.group.visible=true;dish.setLevel(1);
+  };
+  kitchenBowl=dish;
+  extensionFurniture.push({id:kitchenStation.name,shape:'rect',minX:x-1.25,maxX:x+1.25,minZ:z-.385,maxZ:z+.385});
+ }
+
  // A small wall lamp: a visible shade that switches off at bedtime.
  box(.18,.22,.07,'rgb(157, 119, 81)',2.87,1.75,-3.02,group);
  const lampShade=new T.Mesh(new T.CylinderGeometry(.15,.26,.30,24,1,true),new T.MeshStandardMaterial({color:'rgb(245, 223, 186)',emissive:'rgb(255, 204, 137)',emissiveIntensity:.75,side:T.DoubleSide,roughness:.8}));lampShade.position.set(2.87,1.66,-2.88);group.add(lampShade);
@@ -271,6 +324,8 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   beds,
   furniture,
   extensionSurfaces,
+  kitchenStation,
+  kitchenBowl,
   visits,
   cushionSurface,
   rain,

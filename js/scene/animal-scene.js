@@ -15,16 +15,19 @@ import {clearSegment,floorPath,nearestFree} from './navigation.js?v=13.17';
 import {feedingTarget,applyFeedingPose,snapshotFeedingPose,restoreFeedingPose} from './feeding.js?v=13.17';
 import {OUTING_XP} from '../game/household.js?v=13.17';
 import {isDeceased,isUnavailable} from '../game/health.js?v=13.17';
-import {ballFor} from '../game/catalog.js?v=13.17';
+import {ballFor,COATS,coatFor,PONY_MANES} from '../game/catalog.js?v=13.17';
+import {createPet} from '../game/pet.js?v=13.17';
 import {WasteDisplay} from './cleaning.js?v=13.17';
 import {applyCoatDirt,coatDirtLevels} from './coat-dirt.js?v=13.17';
 import {syncAccessories} from './accessories.js?v=13.17';
+import {createContestArena} from './contest-arena.js';
 
 const clamp=T.MathUtils.clamp;
 const SESSION_THROWS=3;
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 
 const ACTIONS={food:['Vers la gamelle…','Bon appétit !',3.3,'eat'],water:['Vers son eau…','Il se désaltère…',3,'eat'],wash:['Il rejoint son tapis de toilette…','Brosse doucement son pelage',0,'idle'],love:['Un petit câlin','Caresse doucement son pelage',0,'happy'],sleep:['Il rejoint son panier…','Il s’installe…',1.45,'lie'],call:['Il vient vers toi…','Il est près de toi !',.8,'happy']};
+ACTIONS.kitchenMeal=['Direction la cuisine…','Il déguste son plat !',4.2,'eat'];
 
 const FURNITURE={
  carton:['Vers le carton…','Il se cache dans le carton.',6,'idle'],
@@ -74,14 +77,14 @@ export class AnimalScene {
   const hemi=new T.HemisphereLight('rgb(255, 247, 230)','rgb(154, 167, 149)',1.65);this.scene.add(hemi);
   const sun=new T.DirectionalLight('rgb(255, 230, 188)',2.2);sun.position.set(-4.2,6,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:5,bottom:-5,near:.5,far:16});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;this.scene.add(sun);
   const fill=new T.DirectionalLight('rgb(219, 232, 255)',.55);fill.position.set(3,3,-2);this.scene.add(fill);
-  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species)});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
+  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),kitchen:Boolean(house.kitchen)});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
   this.root=new T.Group();this.root.position.set(.1,.015,.7);this.root.rotation.y=.72;this.scene.add(this.root);
   this.ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));this.plane=new T.Plane(new T.Vector3(0,1,0),0);
   this.host.replaceChildren(this.canvas);
-  this.contextLost=false;this.onContextLost=e=>{e.preventDefault();this.contextLost=true;this.callbacks.contextLost?.();};this.onContextRestored=()=>{this.contextLost=false;this.resize(true);this.callbacks.contextRestored?.(this.ready);};
+  this.contextLost=false;this.onContextLost=e=>{e.preventDefault();this.contextLost=true;if(this.action==='kitchenMeal')this.finishAction(false);this.finishContest(false);this.callbacks.contextLost?.();};this.onContextRestored=()=>{this.contextLost=false;this.resize(true);this.callbacks.contextRestored?.(this.ready);};
   this.canvas.addEventListener('webglcontextlost',this.onContextLost);this.canvas.addEventListener('webglcontextrestored',this.onContextRestored);
   this.pointerDown=e=>{
-   if(this.paused||(e.button!==0&&e.pointerType==='mouse'))return;
+   if(this.paused||this.contest||(e.button!==0&&e.pointerType==='mouse'))return;
    const care=this.state==='care';this.drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false,care};this.canvas.setPointerCapture?.(e.pointerId);
   };
   this.pointerMove=e=>{
@@ -93,9 +96,9 @@ export class AnimalScene {
   };
   this.pointerUp=e=>{if(!this.drag||this.drag.id!==e.pointerId)return;const d=this.drag;this.drag=null;if(this.paused)return;if(d.care&&this.state==='care'){if(!d.moved){const p=this.hitPet(e);if(p)this.stroke(.21,p);}}else if(!d.moved)this.tap(e);};
   this.pointerCancel=()=>{this.drag=null;};
-  this.wheel=e=>{e.preventDefault();if(!this.paused)this.zoom(e.deltaY*.005);};
+  this.wheel=e=>{e.preventDefault();if(!this.paused&&!this.contest)this.zoom(e.deltaY*.005);};
   for(const [name,fn] of Object.entries({pointerdown:this.pointerDown,pointermove:this.pointerMove,pointerup:this.pointerUp,pointercancel:this.pointerCancel,wheel:this.wheel}))this.canvas.addEventListener(name,fn,{passive:false});
-  this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.host);this.resize();this.clock=performance.now();this.frame=requestAnimationFrame(t=>{try{this.tick(t);}catch(e){console.error('Animation 3D',e);this.callbacks.error?.(e);}});
+  this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.host);this.resize();this.clock=performance.now();this.scheduleFrame();
  }
 
  installRig(rig,pet,index){
@@ -120,7 +123,7 @@ export class AnimalScene {
  reconfigureRoom(house){
   if(this.disposed||!this.ready)throw new Error('La maison n’est pas encore prête.');
   this.social?.stop(this);const staging=new T.Group();let next;
-  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species)});}
+  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),kitchen:Boolean(house.kitchen)});}
   catch(e){this.disposeObject(staging);throw e;}
   const old=this.room,oldGarden=this.garden;
   let nextGarden,nextGardenBall;
@@ -249,6 +252,8 @@ export class AnimalScene {
  updateAvailability(rig,away,deceased=false){
   if(Boolean(rig.away)===away&&Boolean(rig.deceased)===deceased)return;
   const active=rig===this.activeRig;
+  if(active&&away)this.finishContest(false);
+  if(active&&away)this.settleKitchenMeal(false);
   if(active&&away&&this.action==='training'){this.endTraining();this.callbacks.trainingInterrupted?.();}
   if(away){rig.outside=false;rig.washProgress=undefined;if(active){this.stopBall();this.syncArea();this.effects.clearWash?.();restoreFeedingPose(rig);}}
   if(this.social?.participant(rig))this.social.stop(this);
@@ -337,7 +342,9 @@ export class AnimalScene {
  obstacles(rig=this.activeRig,serving=false,includePets=true){
   const area=this.areaFor(rig);
   const factor=rig?.growth?.factor||1,margin=(rig?.species==='pony'?.70:rig?.species==='dog'?.67:.371)*factor;
-  const bowls=area.outdoor?[]:['food','water'].map(key=>{const o=this.room[key],r=o.radius+factor*(rig?.species==='pony'?.31:rig?.species==='dog'?.28:.196);return {id:key,x:o.group.position.x,z:o.group.position.z,r:serving&&key===this.action&&this.feeding?Math.min(r,this.feeding.forward-.018):r};});
+  const servingBowl=serving?this.feedingBowl():null;
+  const bowlKeys=this.room.kitchenBowl?.group.visible?['food','water','kitchenBowl']:['food','water'];
+  const bowls=area.outdoor?[]:bowlKeys.map(key=>{const o=this.room[key],r=o.radius+factor*(rig?.species==='pony'?.31:rig?.species==='dog'?.28:.196);return {id:key,x:o.group.position.x,z:o.group.position.z,r:o===servingBowl&&this.feeding?Math.min(r,this.feeding.forward-.018):r};});
   const furniture=area.furniture.map(c=>c.shape==='rect'?{...c,minX:c.minX-margin,maxX:c.maxX+margin,minZ:c.minZ-margin,maxZ:c.maxZ+margin}:{...c,r:c.r+margin});
   return [...bowls,...furniture,...(includePets&&rig?this.petObstacles(rig):[])];
  }
@@ -350,7 +357,37 @@ export class AnimalScene {
 
  path(start,end,rig=this.activeRig,serving=false){return floorPath(start,end,this.obstacles(rig,serving),this.walkingBounds(rig)).map(p=>new T.Vector3(p.x,p.y??.015,p.z));}
 
- bowlPoint(bowl,kind){this.feeding=feedingTarget(this.activeRig,kind,kind==='water'?.103:.115,bowl.radius,bowl.inner);return new T.Vector3(bowl.group.position.x+this.feeding.forward,.015,bowl.group.position.z);}
+ feedingBowl(){
+  if(this.action==='kitchenMeal')return this.room.kitchenBowl;
+  return this.action==='food'||this.action==='water'?this.room[this.action]:null;
+ }
+
+ bowlPoint(bowl,kind,front=false){
+  this.feeding=feedingTarget(this.activeRig,kind,kind==='water'?.103:.115,bowl.radius,bowl.inner);
+  const {x,z}=bowl.group.position,offset=this.feeding.forward;
+  return new T.Vector3(x+(front?0:offset),.015,z+(front?offset:0));
+ }
+
+ serveKitchenMeal(petId,recipeId){
+  const bowl=this.room.kitchenBowl;
+  if(!bowl||!this.ready||this.disposed||this.contextLost||this.paused||this.outside||this.resting||
+     this.activeRig?.petId!==petId||this.activeRig.away||this.action||this.state==='waking'||
+     this.state==='travel'&&this.arrival==='wakeExit')return Promise.resolve(false);
+  if(this.social?.participant(this.activeRig))this.social.stop(this);
+  this.focusHome();this.action='kitchenMeal';bowl.showMeal(recipeId);
+  this.status(ACTIONS.kitchenMeal[0]);
+  return new Promise(resolve=>{
+   this.kitchenMealDone=resolve;
+   this.move(this.bowlPoint(bowl,'food',true),1.48,'action');
+  });
+ }
+
+ settleKitchenMeal(eaten){
+  if(!this.kitchenMealDone)return;
+  const resolve=this.kitchenMealDone;this.kitchenMealDone=null;
+  const bowl=this.room.kitchenBowl;bowl.setLevel(0);bowl.group.visible=false;
+  resolve(eaten);
+ }
 
  stepRig(rig,destination,speed,dt){
   const from=rig.root.position,dir=destination.clone().sub(from),distance=dir.length(),next=distance<.055?destination.clone():from.clone().addScaledVector(dir,Math.min(1,dt*speed/distance));
@@ -362,7 +399,7 @@ export class AnimalScene {
  }
 
  planActive(){
-  const serving=this.arrival==='action'&&['food','water'].includes(this.action);
+  const serving=this.arrival==='action'&&Boolean(this.feedingBowl());
   const target=this.arrival==='roam'?this.safePoint(this.goal.x,this.goal.z):this.goal;
   this.route=['bed','wakeExit'].includes(this.arrival)?[target.clone()]:this.path(this.root.position,target,this.activeRig,serving);
   this.destination=this.route.shift()||null;
@@ -389,7 +426,7 @@ export class AnimalScene {
     r.route=this.path(r.root.position,target,r);r.destination=r.route.shift()||null;if(r.destination)rigPlay(r,'walk');
    }
   }
-  if(this.blockedFor>12&&!['bed','wakeExit'].includes(this.arrival)){this.action=null;this.destination=null;this.route=[];this.state='idle';this.idleFor=3;this.area.target.visible=false;this.clearReport();this.callbacks.mode?.(null);this.play('idle');this.ballCarried=false;this.ballPickup=null;this.area.ball.position.y=this.area.ball.scale.x*.12;this.status('Il attend que le passage se libère.');}
+  if(this.blockedFor>12&&!['bed','wakeExit'].includes(this.arrival)){this.settleKitchenMeal(false);this.action=null;this.destination=null;this.route=[];this.state='idle';this.idleFor=3;this.area.target.visible=false;this.clearReport();this.callbacks.mode?.(null);this.play('idle');this.ballCarried=false;this.ballPickup=null;this.area.ball.position.y=this.area.ball.scale.x*.12;this.status('Il attend que le passage se libère.');}
  }
 
  walkTo(point){if(!this.ready||this.paused||this.activeRig?.away)return false;if(this.social?.participant(this.activeRig))this.social.stop(this);if(this.resting){this.beginWake(true,{point:point.clone()});return true;}if(this.action||this.state==='waking'||this.state==='travel'&&this.arrival==='wakeExit')return false;this.move(this.bounded(point.x,point.z),1.25,'roam',true);this.status(this.outside?'Il explore le jardin':'Il explore…');return true;}
@@ -437,6 +474,98 @@ export class AnimalScene {
  stopBall(){
   if(this.ballMotion||this.ballCarried||this.ballPickup)this.area.ball.position.y=.12*this.area.ball.scale.x;
   this.ballMotion=null;this.ballCarried=false;this.ballPickup=null;
+ }
+
+ playContest(performance){
+  const homeRig=this.activeRig;
+  if(!this.ready||this.paused||this.disposed||this.contextLost||!homeRig||homeRig.away||this.resting||
+     this.action||this.state==='waking'||this.state==='travel'&&this.arrival==='wakeExit')return Promise.resolve(false);
+  if(homeRig.petId!==performance.petId)return Promise.resolve(false);
+  if(this.social?.session)this.social.stop(this);
+  const previous={parent:homeRig.root.parent,position:homeRig.root.position.clone(),rotation:homeRig.root.rotation.clone()};
+  const arena=createContestArena(performance.eventId,label=>this.status(label));
+  if(!arena)return Promise.resolve(false);
+  this.action='contest';this.state='contest';this.drag=null;
+  this.area.target.visible=false;this.destination=null;this.route=[];
+  return new Promise(resolve=>{
+   const session={arena,homeRig,previous,resolve,entrants:performance.entrants,index:-1,current:null,
+    referenceGrowth:{...homeRig.growth},
+    winners:performance.ranking.slice(0,3),finalists:new Map(),ceremony:null};
+   this.contest=session;
+   void this.nextContestRun(session);
+  });
+ }
+
+ async nextContestRun(session){
+  if(this.contest!==session)return;
+  try{
+   const current=session.current;
+   session.current=null;
+   if(current){
+    if(session.winners.includes(current.entry)){
+     current.rig.root.removeFromParent();
+     session.finalists.set(current.entry,current);
+    }else this.releaseContestActor(session,current);
+   }
+   if(++session.index===session.entrants.length){
+    const finalists=session.winners.map(entry=>session.finalists.get(entry));
+    session.arena.showPodium(finalists);
+    session.ceremony=finalists;
+    this.callbacks.contestPodium?.();
+    this.status('Remise des rubans');
+    return;
+   }
+   const entry=session.entrants[session.index];
+   this.callbacks.contestTurn?.(entry,session.index+1,session.entrants.length);
+   const {homeRig,index}=session;
+   let actor=homeRig,template=null;
+   if(!entry.player){
+    this.status('Le concurrent entre en piste…');
+    const species=homeRig.species,homePet=this.pets.find(pet=>pet.id===homeRig.petId);
+    const selectedCoat=coatFor(species,homePet?.coat).id;
+    const coats=COATS[species].filter(coat=>coat.id!==selectedCoat);
+    const rival=createPet(entry.name,species);
+    rival.id='contest-rival-'+index;
+    rival.coat=coats[index%coats.length].id;
+    if(species==='pony')rival.mane=PONY_MANES[index].id;
+    template=await this.templates.get(species);
+    if(this.contest!==session)return;
+    actor=await makeRig(rival,this.templates);
+    if(this.contest!==session){this.releaseCompanion(actor,template);return;}
+    const proportions=session.referenceGrowth;
+    applyGrowth(actor,{...proportions,factor:proportions.factor*[.94,.97,1][index]},1);
+   }
+   session.current={entry,rig:actor,template};
+   session.arena.startRun(actor);
+  }catch(error){
+   if(this.contest!==session)return;
+   this.finishContest(false);
+   console.error('Concurrent 3D',error);
+  }
+ }
+
+ releaseContestActor(session,actor){
+  if(!actor.entry.player){this.releaseCompanion(actor.rig,actor.template);return;}
+  const {rig}=actor,{previous}=session;
+  previous.parent.add(rig.root);
+  rig.root.position.copy(previous.position);rig.root.rotation.copy(previous.rotation);
+  clearGrounding(rig);
+ }
+
+ finishContest(complete){
+  const session=this.contest;
+  if(!session)return;
+  this.contest=null;
+  const {arena,resolve}=session;
+  arena.removePodiumRibbons();
+  if(session.current)this.releaseContestActor(session,session.current);
+  for(const actor of session.finalists.values())this.releaseContestActor(session,actor);
+  arena.scene.traverse(object=>{if(object.isLight)object.shadow?.dispose();});
+  this.disposeObject(arena.scene);
+  this.action=null;this.state='idle';this.idleFor=3;this.firstView=true;
+  this.play('idle');
+  this.status(complete?'Épreuve terminée !':'Épreuve interrompue.');
+  resolve(complete);
  }
 
  startTraining(skill){
@@ -549,7 +678,7 @@ export class AnimalScene {
    if(this.state==='care'&&kind===this.action){this.stroke(.23);return true;}
    this.status('Un instant, il est occupé…');return false;
   }
-  if(kind!=='play'&&!Object.hasOwn(ACTIONS,kind)&&!furniture)return false;
+  if(kind==='kitchenMeal'||kind!=='play'&&!Object.hasOwn(ACTIONS,kind)&&!furniture)return false;
   this.overview=false;this.callbacks.overview?.(false);this.action=kind;this.destination=null;this.area.target.visible=false;
   if(kind==='play'){this.throwsDone=0;this.aimBall();return true;}
   if(furniture){
@@ -723,9 +852,10 @@ export class AnimalScene {
  beginTimed(){
   this.area.target.visible=false;
   if(this.action==='wash'){this.beginCare();return;}
-  this.state='interact';this.timer=ACTIONS[this.action][2];this.interactDuration=this.timer;this.status(ACTIONS[this.action][1]);this.play(['food','water'].includes(this.action)&&this.species!=='pony'?'idle':ACTIONS[this.action][3]);
-  this.turnTarget=this.action==='food'?this.room.food.group.position:this.action==='water'?this.room.water.group.position:this.action==='call'?this.camera.position:null;
-  if(this.turnTarget&&['food','water'].includes(this.action))this.root.rotation.y=Math.atan2(this.turnTarget.x-this.root.position.x,this.turnTarget.z-this.root.position.z);
+  const bowl=this.feedingBowl();
+  this.state='interact';this.timer=ACTIONS[this.action][2];this.interactDuration=this.timer;this.status(ACTIONS[this.action][1]);this.play(bowl&&this.species!=='pony'?'idle':ACTIONS[this.action][3]);
+  this.turnTarget=bowl?.group.position??(this.action==='call'?this.camera.position:null);
+  if(bowl)this.root.rotation.y=Math.atan2(this.turnTarget.x-this.root.position.x,this.turnTarget.z-this.root.position.z);
  }
 
  aimBall(){
@@ -781,13 +911,15 @@ export class AnimalScene {
   if(this.ballCarried){this.area.ball.position.copy(gripPosition(this.activeRig));}
  }
 
- finishAction(){
+ finishAction(completed=true){
   if(this.action==='play'&&++this.throwsDone<SESSION_THROWS){
    this.turnTarget=null;this.stopBall();this.aimBall();return;
   }
   const action=this.action;
   if(action==='wash'){this.washDirt(1);this.activeRig.washProgress=undefined;}
-  this.action=null;this.turnTarget=null;this.state='idle';this.idleFor=3;if(action==='food')this.room.food.setLevel(0);if(action==='water'){this.room.water.setLevel(0);this.callbacks.waterLevel?.(0);}this.area.target.visible=false;this.effects.clearWash();this.ballCarried=false;this.ballPickup=null;if(action==='love'){this.effects.burstHearts(this.headPoint().add(new T.Vector3(0,.15,0)));this.play(Math.random()<(this.activeRig.temperament?.reaction??.70)?'happy':'idle');}else this.play('idle');this.feeding=null;this.clearReport();this.callbacks.mode?.(null);this.status(action==='wash'?'Tout propre !':'Tout content !');if(action)this.callbacks.complete?.(action);
+  this.action=null;this.turnTarget=null;this.state='idle';this.idleFor=3;if(action==='food')this.room.food.setLevel(0);if(action==='water'){this.room.water.setLevel(0);this.callbacks.waterLevel?.(0);}this.area.target.visible=false;this.effects.clearWash();this.ballCarried=false;this.ballPickup=null;if(action==='love'){this.effects.burstHearts(this.headPoint().add(new T.Vector3(0,.15,0)));this.play(Math.random()<(this.activeRig.temperament?.reaction??.70)?'happy':'idle');}else this.play('idle');this.feeding=null;this.clearReport();this.callbacks.mode?.(null);
+  if(action==='kitchenMeal'){this.settleKitchenMeal(completed);this.status(completed?'Plat terminé !':'Repas interrompu.');}
+  else{this.status(action==='wash'?'Tout propre !':'Tout content !');if(action)this.callbacks.complete?.(action);}
  }
 
  cancelAction(){
@@ -829,6 +961,10 @@ export class AnimalScene {
    }
    if(closest){this.requestAction(closest.kind);return;}
    const point=this.ray.ray.intersectPlane(this.plane,new T.Vector3());if(point)this.walkTo(point);return;
+  }
+  if(this.room.kitchenStation&&this.ray.intersectObject(this.room.kitchenStation,true).length){
+   if(typeof this.callbacks.kitchen==='function')this.callbacks.kitchen();
+   return;
   }
   for(const [kind,furniture] of Object.entries(this.room.visits)){
    if((!furniture.species||furniture.species.includes(this.species))&&this.ray.intersectObject(furniture.object,true).length){this.requestAction(kind);return;}
@@ -900,16 +1036,16 @@ export class AnimalScene {
    }
   }
   if(!this.activeRig?.away)this.mixer?.update(dt);
-  if(this.state==='interact'&&this.feeding&&['food','water'].includes(this.action)){
+  const feedingBowl=this.state==='interact'&&this.feeding?this.feedingBowl():null;
+  if(feedingBowl){
    const elapsed=this.interactDuration-this.timer,blend=clamp(Math.min(elapsed/.34,this.timer/.38),0,1);
    if(this.species!=='pony'){clearGrounding(this.activeRig);snapshotFeedingPose(this.activeRig);applyFeedingPose(this.activeRig,this.feeding.weight,elapsed,this.action,blend,this.feeding.pitch);}
    const fraction=clamp(1-(elapsed-.25)/Math.max(.5,this.interactDuration-.6),0,1);
-   this.room[this.action].setLevel(fraction);
+   feedingBowl.setLevel(fraction);
   }
   if(this.activeRig){
    const inBed=this.resting||this.state==='waking'||(this.activeRig.bedJourney&&this.activeRig.bedJourney.phase!=='approach')||(this.state==='travel'&&this.arrival==='wakeExit');
-   const feeding=this.state==='interact'&&this.feeding&&['food','water'].includes(this.action);
-   if(inBed||feeding&&this.species!=='pony'||this.state==='training'&&(this.trainingMotion?.pose==='jump'||this.trainingPose==='lie')||this.state==='furniture'&&this.area.visits[this.action]?.hop)clearGrounding(this.activeRig);else if(!this.activeRig.away)groundRig(this.activeRig,this.area,dt);
+   if(inBed||feedingBowl&&this.species!=='pony'||this.state==='training'&&(this.trainingMotion?.pose==='jump'||this.trainingPose==='lie')||this.state==='furniture'&&this.area.visits[this.action]?.hop)clearGrounding(this.activeRig);else if(!this.activeRig.away)groundRig(this.activeRig,this.area,dt);
   }
   this.animateOthers(dt);this.updateBall(dt);
   this.root.updateMatrixWorld(true);
@@ -922,17 +1058,42 @@ export class AnimalScene {
  capturePhoto(){
   if(!this.ready||this.disposed||this.contextLost||!this.canvas.width||!this.canvas.height)return null;
   // Copy the fresh WebGL frame before the browser clears the drawing buffer.
-  this.renderer.render(this.scene,this.camera);
+  if(this.contest){
+   if(!this.contest.current&&!this.contest.ceremony)return null;
+   this.contest.arena.render(this.renderer,this.camera.aspect,0);
+  }
+  else this.renderer.render(this.scene,this.camera);
   return encodePhoto(this.canvas);
+ }
+
+ scheduleFrame(){
+  this.frame=requestAnimationFrame(time=>{
+   try{this.tick(time);}
+   catch(error){this.finishContest(false);console.error('Animation 3D',error);this.callbacks.error?.(error);}
+  });
  }
 
  tick(now){
   if(this.disposed)return;const dt=Math.min(.22,Math.max(0,(now-this.clock)/1000));this.clock=now;
+  if(this.contest){
+   if((this.contest.current||this.contest.ceremony)&&!this.paused&&!this.contextLost&&document.visibilityState==='visible'){
+    const session=this.contest,{arena}=session;
+    if(arena.advance(dt)){
+     if(session.ceremony)this.finishContest(true);
+     else void this.nextContestRun(session);
+    }
+    else arena.render(this.renderer,this.camera.aspect,dt);
+   }
+  }else this.tickHome(dt,now);
+  this.scheduleFrame();
+ }
+
+ tickHome(dt,now){
   if(this.ready&&!this.paused&&!this.contextLost&&document.visibilityState==='visible')this.animate(dt,now);
   const aspect=this.camera.aspect||1;
   const bedFocus=this.resting||Boolean(this.activeRig?.bedJourney&&this.activeRig.bedJourney.phase!=='approach');
   const width=this.area.width,mid=this.outside?this.garden.centerX:this.room.floor.position.x;
-  const mealFocus=this.state==='interact'&&['food','water'].includes(this.action),bowlFocus=mealFocus?this.room[this.action].group.position:null;
+  const bowlFocus=this.state==='interact'?this.feedingBowl()?.group.position:null,mealFocus=Boolean(bowlFocus);
   const groomingFocus=this.action==='wash'&&['care','rinse','dry','careFinish'].includes(this.state),overview=this.overview&&!groomingFocus;
   const wanted=groomingFocus?this.root.position.clone().add(new T.Vector3(0,(this.species==='dog'?.40:.24)*this.growth.factor,.10)):overview?new T.Vector3(mid,.25,-.2):mealFocus?new T.Vector3((this.root.position.x+bowlFocus.x)/2,.40,(this.root.position.z+bowlFocus.z)/2+.13):new T.Vector3(this.root.position.x*(bedFocus?.93:.9),bedFocus?.54:.64,this.root.position.z*(bedFocus?.89:.65)+(bedFocus?.16:.25));
   this.center.lerp(wanted,1-Math.exp(-dt*(mealFocus||groomingFocus?8:4.5)));
@@ -940,11 +1101,12 @@ export class AnimalScene {
   const desired=this.center.clone().add(this.cameraOffset.set(Math.sin(angle)*distance,distance*(overview?.84:.45),Math.cos(angle)*distance));
   this.camera.position.lerp(desired,this.firstView?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:5)));this.firstView=false;this.camera.lookAt(this.center);
   if(this.ready&&document.visibilityState==='visible'&&!this.paused&&!this.contextLost)this.renderer.render(this.scene,this.camera);
-  this.frame=requestAnimationFrame(t=>{try{this.tick(t);}catch(e){console.error('Animation 3D',e);this.callbacks.error?.(e);}});
  }
 
  dispose(){
   this.disposed=true;
+  this.finishContest(false);
+  this.settleKitchenMeal(false);
   cancelAnimationFrame(this.frame);
   this.observer.disconnect();
 
