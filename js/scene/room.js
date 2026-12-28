@@ -234,8 +234,8 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  rain.position.set(1.11,1.85,-3.004);rain.frustumCulled=false;rain.visible=false;group.add(rain);
 
  const visits={
-  carton:{species:'cat',object:carton,point:new T.Vector3(carton.position.x-1.24,.015,carton.position.z),inside:new T.Vector3(carton.position.x,.027,carton.position.z)},
-  cushion:{species:'dog',object:cushion,point:new T.Vector3(.16,.103,1.90)},
+  carton:{species:['cat'],object:carton,point:new T.Vector3(carton.position.x-1.24,.015,carton.position.z),inside:new T.Vector3(carton.position.x,.027,carton.position.z)},
+  cushion:{species:['dog'],object:cushion,point:new T.Vector3(.16,.103,1.90)},
   window:{object:sky,point:new T.Vector3(.18,.015,-.88),lookAt:sky.position}
  };
 
@@ -347,8 +347,83 @@ export function createGardenItem(id){
    sphere(.17,.085,.14,i%2?'#618449':'#809b58',-.77,.38+i*.108,-.45+Math.sin(i)*.08,group);
    if(i%3===0)sphere(.07,.061,.071,'#d28492',-.66,.41+i*.108,-.34,group);
   }
+ }else if(id==='garden-kennel'){
+  const wood='#b68460',trim='#e1bb8a';
+  box(1.34,.10,1.30,wood,0,.025,0,group);
+  box(1.34,.94,.10,wood,0,.51,-.60,group);
+  for(const x of [-.61,.61])box(.12,.94,1.20,wood,x,.51,0,group);
+  for(const x of [-.57,.57])box(.19,.89,.11,trim,x,.48,.60,group);
+  box(1.22,.14,.12,trim,0,.96,.60,group);
+  for(const sign of [-1,1]){
+   const roof=box(.87,.12,1.46,'#658779',sign*.34,1.18,0,group);
+   roof.rotation.z=-sign*.48;
+  }
+  rounded(1.07,.055,.95,.018,'#d9aa67',0,.085,-.06,group);
+ }else if(id==='garden-tunnel'){
+  const arch=new T.Shape();
+  arch.moveTo(-.65,0);arch.lineTo(-.65,.50);arch.absarc(0,.50,.65,Math.PI,0,true);
+  arch.lineTo(.65,0);arch.lineTo(.57,0);arch.lineTo(.57,.50);
+  arch.absarc(0,.50,.57,0,Math.PI,false);arch.lineTo(-.57,0);arch.closePath();
+  const shell=new T.Mesh(new T.ExtrudeGeometry(arch,{depth:1.9,bevelEnabled:false,curveSegments:20}),material('#709f91'));
+  shell.position.z=-.95;shell.castShadow=true;shell.receiveShadow=true;group.add(shell);
+  for(const z of [-.92,-.46,0,.46,.92]){
+   const rim=new T.Mesh(new T.TorusGeometry(.637,.025,8,24,Math.PI),material('#e2bf83'));
+   rim.position.set(0,.50,z);rim.castShadow=true;group.add(rim);
+  }
+  for(const x of [-.62,.62])box(.10,.10,1.90,'#507a6e',x,.05,0,group);
+ }else if(id==='garden-cat-tree'){
+  rounded(1.28,.13,1.48,.04,'#a37458',0,.065,-.14,group);
+  for(const [z,y,w,depth,color] of [[.64,.20,.63,.54,'#d6a466'],[.11,.48,.82,.59,'#a0ae83'],[-.48,.79,1.04,.71,'#7f9b8a']]){
+   cyl(.091,.11,y,'#b79669',0,y/2,z,group,12);
+   for(let h=.14;h<y-.05;h+=.067)torus(.095,.012,'#d9bc8f',0,h,z,group);
+   rounded(w,.10,depth,.032,color,0,y,z,group);
+  }
+  rounded(1.04,.10,.12,.035,'#658273',0,.88,-.80,group);
+ }else if(id==='garden-agility'){
+  for(let i=0;i<3;i++){
+   const z=2-i*2,pole=new T.Group();pole.name='slalom-'+i;group.add(pole);pole.position.z=z;
+   cyl(.19,.23,.09,'#c7ab7b',0,.045,0,pole,16);
+   cyl(.039,.052,.90,i%2?'#739a8e':'#c37a61',0,.47,0,pole,12);
+   for(const y of [.36,.66])cyl(.047,.048,.12,'#f1deb2',0,y,0,pole,12);
+   for(const offset of [-.19,0,.19]){
+    const disc=cyl(.067,.067,.012,'#e3ce9c',i%2?1.06:-1.06,.006,z+offset,group,16);
+    disc.castShadow=false;
+   }
+  }
+ }else if(id==='garden-birdbath'){
+  cyl(.18,.24,.10,'#879e9c',0,.05,0,group,24);
+  cyl(.105,.15,.43,'#a9b9ac',0,.30,0,group,24);
+  cyl(.37,.21,.15,'#6c9caa',0,.55,0,group,28);
+  cyl(.31,.28,.018,'#a8cdce',0,.633,0,group,28);
+  torus(.338,.031,'#89b1b8',0,.637,0,group);
+  torus(.19,.008,'#d0e0d6',0,.645,0,group);
+ }else if(id==='garden-lavender'){
+  cyl(.34,.26,.38,'#b97758',0,.19,0,group,24);
+  torus(.333,.033,'#d69270',0,.36,0,group);
+  cyl(.309,.309,.018,'#6d573f',0,.368,0,group,24);
+  for(let i=0;i<13;i++){
+   const angle=i*2.399,r=.08+.16*(i%4)/3,x=r*Math.cos(angle),z=r*Math.sin(angle),h=.21+i%5*.055;
+   cyl(.012,.017,h,'#78895a',x,.37+h/2,z,group,8);
+   for(let j=0;j<3;j++)sphere(.036-j*.005,.027,.039-j*.006,i%2?'#a189ad':'#8179a5',x,.35+h+j*.034,z,group);
+  }
  }
 
+ return group;
+}
+
+export function createGardenExpansion(level){
+ const group=new T.Group();
+ if(level===3){
+  cyl(.13,.21,1.25,'#a17951',0,.625,0,group,12);
+  for(const [x,y,z] of [[0,1.66,0],[-.43,1.42,.12],[.45,1.48,.12],[.2,1.48,-.37]]){
+   sphere(.64,.54,.60,'#8ba460',x,y,z,group);
+   for(const [dx,dy,dz] of [[-.17,-.16,.52],[.26,-.29,.34],[.51,-.05,.14]])sphere(.066,.065,.065,'#cb7457',x+dx,y+dy,z+dz,group);
+  }
+ }else if(level===4){
+  rounded(1.65,.13,.53,.035,'#c8986b',0,.39,0,group);
+  rounded(1.65,.33,.09,.028,'#b78257',0,.63,-.23,group);
+  for(const x of [-.61,.61])box(.12,.33,.42,'#937453',x,.165,0,group);
+ }
  return group;
 }
 
@@ -359,15 +434,18 @@ export function createGardenItem(id){
 export function createGarden(scene,{expansion=0,equipped=[]}={}){
  const group=new T.Group();scene.add(group);
 
- const furniture=[],roofs=[{minX:3.14,maxX:6.26,minZ:-4.65,maxZ:-1.99}];
+ const furniture=[],visits={},roofs=[{minX:3.14,maxX:6.26,minZ:-4.65,maxZ:-1.99}];
+ const bounds={minX:expansion>=3?-10.7:-5.65,maxX:expansion>=4?12.05:7,minZ:-4.6,maxZ:expansion>=3?5.05:3.7};
+ const centerX=(bounds.minX+bounds.maxX)/2;
+ const lawnWidth=19+(expansion>=3?5.05:0)+(expansion>=4?5.05:0);
 
  const barrier=(id,x,z,width,depth)=>furniture.push({id,shape:'rect',minX:x-width/2,maxX:x+width/2,minZ:z-depth/2,maxZ:z+depth/2});
 
  const wood='#a67751',rail='#c79d72',plaster='#e6d2aa';
 
- box(19,.14,16,'#828f55',.7,-.085,0,group);
+ box(lawnWidth,.14,16,'#828f55',centerX,-.085,0,group);
 
- const lawn=new T.PlaneGeometry(19,16,24,22);
+ const lawn=new T.PlaneGeometry(lawnWidth,16,Math.round(lawnWidth*1.25),22);
  const lawnColors=[],points=lawn.getAttribute('position');
 
  const shade=new T.Color(),lightGreen=new T.Color('#b6c488'),darkGreen=new T.Color('#80985b');
@@ -381,7 +459,7 @@ export function createGarden(scene,{expansion=0,equipped=[]}={}){
  lawn.setAttribute('color',new T.Float32BufferAttribute(lawnColors,3));
 
  const grass=new T.Mesh(lawn,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));
- grass.rotation.x=-Math.PI/2;grass.position.set(.7,-.013,0);grass.receiveShadow=true;group.add(grass);
+ grass.rotation.x=-Math.PI/2;grass.position.set(centerX,-.013,0);grass.receiveShadow=true;group.add(grass);
 
  const path=new T.Shape();
 
@@ -490,6 +568,20 @@ export function createGarden(scene,{expansion=0,equipped=[]}={}){
   barrier('practiceRail',-3.45,-2.42,1.65,.14);
  }
 
+ if(expansion>=3){
+  const tree=createGardenExpansion(3);tree.name='orchard-tree';tree.position.set(-9.18,0,-3.39);group.add(tree);
+  furniture.push({id:tree.name,x:tree.position.x,z:tree.position.z,r:.24});
+  visits[tree.name]={object:tree,point:new T.Vector3(-8.02,.015,-3.39),face:tree.position};
+  for(let i=0;i<5;i++)sphere(.70,.40,.52,'#829c5e',-8.65-i*1.10,.22,-5.62,group).castShadow=false;
+ }
+
+ if(expansion>=4){
+  const bench=createGardenExpansion(4);bench.name='meadow-bench';bench.position.set(10.98,0,-3.84);group.add(bench);
+  barrier(bench.name,bench.position.x,bench.position.z,1.65,.55);
+  visits[bench.name]={object:bench,point:new T.Vector3(10.98,.015,-2.68),face:bench.position};
+  for(let i=0;i<4;i++)sphere(.72,.42,.52,'#829c5e',9.80+i*1.09,.22,-5.62,group).castShadow=false;
+ }
+
  const sites=ITEMS.filter(item=>item.garden);
 
  for(let i=0;i<22;i++){
@@ -504,17 +596,33 @@ export function createGarden(scene,{expansion=0,equipped=[]}={}){
  // Accessoires achetés dans la boutique.
 
  for(const item of sites){
-  if(!equipped.includes(item.id))continue;
+  if(!equipped.includes(item.id)||expansion<(item.garden.expansion??0))continue;
 
   const {x,z}=item.garden,prop=createGardenItem(item.id);
 
   prop.position.set(x,0,z);group.add(prop);
+  prop.updateWorldMatrix(true,false);
 
-  const {min,max}=new T.Box3().setFromObject(prop);
-
-  furniture.push({id:item.id,shape:'rect',minX:min.x,maxX:max.x,minZ:min.z,maxZ:max.z});
+  const point=(dx,dz,y=.015)=>new T.Vector3(x+dx,y,z+dz);
+  const footprint=object=>{
+   const {min,max}=new T.Box3().setFromObject(object);
+   furniture.push({id:object===prop?item.id:item.id+'-'+object.name,shape:'rect',minX:min.x,maxX:max.x,minZ:min.z,maxZ:max.z});
+  };
+  if(item.id==='garden-agility'){
+   for(let i=0;i<3;i++)footprint(prop.getObjectByName('slalom-'+i));
+   visits[item.id]={species:['dog'],object:prop,point:point(-1.06,2.52),through:true,pose:'run',
+    steps:[point(-1.06,2),point(-1.06,1),point(1.06,1),point(1.06,0),point(1.06,-1),point(-1.06,-1),point(-1.06,-2),point(-1.06,-2.52)]};
+  }else footprint(prop);
 
   if(item.id==='garden-pergola')roofs.push({minX:x-.88,maxX:x+.88,minZ:z-.64,maxZ:z+.64});
+  if(item.id==='garden-kennel'){
+   roofs.push({minX:x-.68,maxX:x+.68,minZ:z-.72,maxZ:z+.72});
+   visits[item.id]={species:['dog'],object:prop,point:point(0,1.58),steps:[point(0,.64,.131),point(0,-.12,.131)],enterProp:true};
+  }
+  if(item.id==='garden-tunnel')visits[item.id]={species:['cat','dog'],object:prop,point:point(0,1.83),steps:[point(0,-1.83)],through:true,enterProp:true};
+  if(item.id==='garden-cat-tree')visits[item.id]={species:['cat'],object:prop,point:point(0,1.43),steps:[point(0,.64,.257),point(0,.11,.537),point(0,-.48,.847)],enterProp:true,pose:'run',hop:true};
+  if(item.id==='garden-birdbath')visits[item.id]={object:prop,point:point(0,-1.18),face:prop.position};
+  if(item.id==='garden-lavender')visits[item.id]={object:prop,point:point(0,1.17),face:prop.position};
  }
 
  const ball=createToyBall(equipped);ball.position.set(.8,.12,1.8);group.add(ball);
@@ -526,16 +634,13 @@ export function createGarden(scene,{expansion=0,equipped=[]}={}){
  return {
   group,
   outdoor:true,
-  width:13,
+  width:bounds.maxX-bounds.minX,
+  centerX,
   furniture,
+  visits,
   roofs,
   ball,
   target,
-  bounds:{
-   minX:-5.65,
-   maxX:7,
-   minZ:-4.6,
-   maxZ:3.7
-  }
+  bounds
  };
 }

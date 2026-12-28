@@ -12,6 +12,7 @@ export function createCareClips(model,species){
  function clip(name,duration,tracks){return new T.AnimationClip(name,duration,tracks.filter(Boolean));}
  const t=[0,.35,.75,1.1,1.5,1.9,2.2];
  const eat=clip('Care_Eat',2.2,[rotation('Neck1',[.96,1.06,1,1.07,1,1.06,.96],t),rotation('Neck2',[.62,.72,.63,.70,.63,.72,.62],t),rotation('Head',[-.27,-.23,-.27,-.22,-.27,-.22,-.27],t),rotation('Jaw',[.13,.36,.13,.34,.13,.35,.13],t)]);
+ const sniff=clip('Garden_Sniff',2.2,[rotation('Neck1',[.10,.36,.55,.49,.56,.40,.10],t),rotation('Neck2',[.06,.19,.32,.28,.33,.23,.06],t),rotation('Head',[-.03,-.05,-.10,-.04,-.11,-.06,-.03],t)]);
  const happy=clip('Care_Happy',2.2,[rotation('Tail1',[-.38,.35,-.4,.32,-.35,.35,-.38],t,Y),rotation('Tail2',[-.24,.22,-.24,.22,-.24,.22,-.24],t,Y),rotation('Head',[.02,.16,-.08,.12,-.08,.14,.02],t,Z),rotation('Neck2',[-.10,-.18,-.07,-.12,-.08,-.16,-.10],t)]);
  const paw=clip('Care_Paw',1.25,[
   rotation('Neck1',[.15,.42,.55,.42,.15],[0,.3,.55,.8,1.25]),
@@ -26,7 +27,7 @@ export function createCareClips(model,species){
   const lie=clip('Care_Lie',1.45,upright([0,.42,1.45],[0,.35,1]));
   const sleep=clip('Care_Sleep',3.6,upright([0,.9,1.8,2.7,3.6],[1,.98,1,1.02,1]));
   const rise=clip('Care_Rise',1.1,upright([0,.4,1.1],[1,.6,0]));
-  return [happy,shake,lie,sleep,rise];
+  return [happy,shake,lie,sleep,rise,sniff];
  }
  const held=clip('Care_Hold',1,[rotation('Jaw',[.22,.22],[0,1]),rotation('Neck1',[-.12,-.12],[0,1]),rotation('Neck2',[-.08,-.08],[0,1])]);
  // Fold the legs into a sphinx-style rest pose. Values are specific to these rigs.
@@ -46,5 +47,5 @@ export function createCareClips(model,species){
  const lie=clip('Care_Lie',1.45,poseTracks([0,.35,.85,1.45],[0,.18,.82,1]));
  const sleep=clip('Care_Sleep',3.6,poseTracks([0,.9,1.8,2.7,3.6],[1,1,1,1,1],true));
  const rise=clip('Care_Rise',1.1,poseTracks([0,.23,.7,1.1],[1,.85,.25,0]));
- return [eat,happy,paw,shake,held,lie,sleep,rise];
+ return [eat,happy,paw,shake,held,lie,sleep,rise,sniff];
 }

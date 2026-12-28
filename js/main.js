@@ -5,7 +5,7 @@ import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?v=13.
 import {mountPhotoAlbum} from './core/photo-album.js?v=13.17';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
 import {levelProgress,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?v=13.17';
-import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSION_COSTS,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
+import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSIONS,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
 import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?v=13.17';
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
@@ -566,7 +566,7 @@ function shopChange(id,owned){
  }
  const garden=Boolean(item?.garden);
  const cleaning=Boolean(item?.cleaning);
- if(!house||!idleForShop(garden||cleaning))return;
+ if(!house||!idleForShop(garden||cleaning||id==='expansion'&&house.expansion>=2))return;
  // Charge only after the new decoration/extension has been successfully built.
  try{const draft=structuredClone(house);if(owned)toggleItem(draft,id);else buy(draft,id);if(garden)world.reconfigureGarden(draft.equipped);else if(cleaning)world.equipped=draft.equipped;else world.reconfigureRoom(draft);house=draft;pet=activePet(house);render();save();queueSync();renderShop();toast(owned?'Équipement mis à jour.':'Achat effectué !');}
  catch(e){toast(e.message||'La modification n’a pas pu être appliquée. Aucun point dépensé.');}
@@ -619,8 +619,12 @@ function renderShop(){
   if(host.children[index]!==section)host.insertBefore(section,host.children[index]??null);
   const items=ITEMS.filter(item=>item.section===group).map(item=>{
    const owned=house.owned.includes(item.id);
+   const requiredExpansion=item.garden?.expansion??0;
    let label='Acheter · '+item.price+' pts',disabled=house.wallet<item.price;
-   if(owned&&item.accessory){
+   if(requiredExpansion>house.expansion){
+    label='Requiert « '+EXPANSIONS[requiredExpansion-1].name+' »';
+    disabled=true;
+   }else if(owned&&item.accessory){
     const compatible=accessoryFits(item,pet.species)&&!isDeceased(pet);
     const wearing=pet.profile.accessories?.[item.accessory.slot]===item.id;
     label=!compatible?'Possédé':wearing?'Retirer de '+pet.name:'Équiper '+pet.name;
@@ -641,8 +645,8 @@ function renderShop(){
   if(button?.disabled)row.closest('details').querySelector('summary').focus({preventScroll:true});
   else button?.focus({preventScroll:true});
  }
- const max=house.expansion>=EXPANSION_COSTS.length,cost=EXPANSION_COSTS[house.expansion];
- getById('shopExpansion').replaceChildren(shopRow('home',max?'Propriété agrandie':house.expansion===0?'Coin détente':'Salle de jeux',max?'Toutes les extensions sont déverrouillées.':house.expansion===0?'Bibliothèque, banc au jardin et place pour un troisième compagnon.':'Salle de jeux, barre d’exercice au jardin et place pour un quatrième compagnon.',max?'Terminé':'Agrandir · '+cost+' pts',max||house.wallet<cost,()=>shopChange('expansion',false),{preview:'extension-'+Math.min(house.expansion+1,EXPANSION_COSTS.length)}));
+ const nextExpansion=EXPANSIONS[house.expansion];
+ getById('shopExpansion').replaceChildren(shopRow('home',nextExpansion?.name??'Propriété agrandie',nextExpansion?.description??'Toutes les extensions sont déverrouillées.',nextExpansion?'Agrandir · '+nextExpansion.price+' pts':'Terminé',!nextExpansion||house.wallet<nextExpansion.price,()=>shopChange('expansion',false),{preview:'extension-'+Math.min(house.expansion+1,EXPANSIONS.length)}));
  const full=!availableAdoption(house),fee=adoptionFee(house);getById('shopAdoption').replaceChildren(shopRow('paw','Adopter un autre animal',full?'Maison pleine : achète une extension pour accueillir un autre animal.':'Choisis son espèce, sa couleur, son prénom, son âge et son sexe. Il vivra dans le même salon.',full?'Maison pleine':fee?'Adopter · '+fee+' pts':'Adopter gratuitement',full||house.wallet<fee,()=>{if(!idleForShop())return;closeModal(getById('shop'));startAdoption(true);}));
  getById('localShopTest').hidden=!localDev;
 }

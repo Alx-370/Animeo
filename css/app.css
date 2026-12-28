@@ -73,7 +73,7 @@ progress.low::-moz-progress-bar { background: #cf946c; }
 .journal p { margin-bottom: 5px; }
 .journal small, .muted { font-size: 12px; }
 .choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); margin: 22px 0; }
-.choice { min-width: 0; padding: 0 0 13px; border: 2px solid var(--line); overflow: hidden; background: var(--paper); border-radius: 18px; text-align: left; }
+.choice { display: flex; flex-direction: column; min-width: 0; padding: 0 0 13px; border: 2px solid var(--line); overflow: hidden; background: var(--paper); border-radius: 18px; text-align: left; }
 .choice.selected { border-color: var(--green); }
 .choice strong, .choice small { display: block; padding: 0 11px; }
 .choice strong { margin: 11px 0 4px; font-size: 15px; font-weight: 800; }

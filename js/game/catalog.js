@@ -37,7 +37,13 @@ export function portraitFor(species,coat,mane){
 export const SPECIES={cat:'Chat',dog:'Golden retriever',pony:'Poney Shetland'};
 export const isSpecies=species=>typeof species==='string'&&Object.hasOwn(SPECIES,species);
 export const ADOPTION_COST=55;
-export const EXPANSION_COSTS=[95,150];
+export const EXPANSIONS=[
+ {name:'Coin détente',description:'Bibliothèque, banc au jardin et place pour un troisième compagnon.',price:95},
+ {name:'Salle de jeux',description:'Salle de jeux, barre d’exercice au jardin et place pour un quatrième compagnon.',price:150},
+ {name:'Verger des compagnons',description:'Agrandit le jardin à l’ouest et débloque le tunnel et l’arbre à chat dans la boutique.',price:210},
+ {name:'Prairie des jeux',description:'Agrandit le jardin à l’est et débloque le parcours d’agilité dans la boutique.',price:290}
+];
+export const EXPANSION_COSTS=EXPANSIONS.map(expansion=>expansion.price);
 export const ITEMS=[
  {id:'bowls',section:'Soins',name:'Gamelles confort',description:'Faim et soif baissent 20 % moins vite. Gamelles en céramique claire.',price:30},
  {id:'bed',section:'Soins',name:'Panier douillet',description:'Récupération d’énergie +50 %. Un coussin moelleux pour chaque animal.',price:40},
@@ -51,6 +57,12 @@ export const ITEMS=[
  {id:'garden-flowers',section:'Jardin',name:'Jardinière fleurie',description:'Des marguerites et des fleurs roses dans un bac en bois.',price:25,garden:{x:-4.8,z:-.85,width:1.55,depth:.70}},
  {id:'garden-fountain',section:'Jardin',name:'Fontaine en pierre',description:'Une petite fontaine bleue bordée de pierre claire.',price:40,garden:{x:-2.15,z:3.35,width:1.27,depth:1.27}},
  {id:'garden-pergola',section:'Jardin',name:'Pergola fleurie',description:'Un coin ombragé avec une banquette et des fleurs grimpantes.',price:55,garden:{x:1.40,z:-3.60,width:1.90,depth:1.32}},
+ {id:'garden-kennel',section:'Jardin',name:'Niche en bois',description:'Touche la niche dans le jardin pour que ton chien s’y allonge à l’abri.',price:45,garden:{x:-.86,z:-3.76,width:1.52,depth:1.48}},
+ {id:'garden-tunnel',section:'Jardin',name:'Tunnel en toile',description:'Touche le tunnel pour que ton chat ou ton chien le traverse.',price:55,garden:{x:-7.9,z:-.95,width:1.32,depth:1.92,expansion:3}},
+ {id:'garden-cat-tree',section:'Jardin',name:'Arbre à chat',description:'Touche l’arbre à chat pour que ton chat grimpe et s’installe sur le perchoir.',price:65,garden:{x:-9.45,z:2.05,width:1.36,depth:1.82,expansion:3}},
+ {id:'garden-agility',section:'Jardin',name:'Parcours d’agilité',description:'Touche le parcours pour que ton chien slalome entre les piquets.',price:85,garden:{x:9.78,z:.25,width:2.60,depth:4.52,expansion:4}},
+ {id:'garden-birdbath',section:'Jardin',name:'Bain d’oiseaux',description:'Touche la vasque en céramique pour que ton compagnon observe l’eau.',price:30,garden:{x:-.55,z:3.25,width:.76,depth:.76}},
+ {id:'garden-lavender',section:'Jardin',name:'Pot de lavande',description:'Touche le pot en terre cuite pour que ton compagnon renifle la lavande.',price:22,garden:{x:-3.28,z:-.83,width:.74,depth:.74}},
  {id:'litter-tray',section:'Propreté',name:'Bac à litière',description:'Les chats utilisent le bac au salon. Les déjections qu’il contient augmentent moins le risque de maladie.',price:25,cleaning:true},
  {id:'waste-picker',section:'Propreté',name:'Pince ramasse-crottes',description:'Ramasse jusqu’à deux déjections de la même zone d’un seul geste.',price:30,cleaning:true},
  {id:'stable-kit',section:'Propreté',name:'Kit d’entretien de l’écurie',description:'Nettoie toute la litière de l’écurie en ramassant une déjection à l’intérieur.',price:45,cleaning:true},
@@ -69,6 +81,6 @@ export function normalizeAccessories(species,gear){
   .map(item=>[item.accessory.slot,item.id]));
 }
 export const ballFor=(equipped=[])=>ITEMS.find(item=>item.ball&&equipped.includes(item.id))?.ball??{body:'#d98752',stripe:'#f6d49a'};
-export const capacity=house=>2+house.expansion;
+export const capacity=house=>2+Math.min(house.expansion,2);
 export function decayMultiplier(key,upgrades=[]){return (key==='food'||key==='water')&&upgrades.includes('bowls') ? .8 : key==='play'&&upgrades.includes('toys') ? .75 : 1;}
 export const recoveryPerMinute=upgrades=>upgrades?.includes('bed')?1.5:1;

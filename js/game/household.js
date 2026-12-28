@@ -154,12 +154,11 @@ export function normalizeHouse(input) {
      input.version !== 2 ||
      !Array.isArray(input.pets) ||
      input.pets.length < 1 ||
-     input.pets.length > 4 ||
      !input.pets.every(validatePet) ||
      !coins(input.wallet) ||
      !Number.isInteger(input.expansion) ||
      input.expansion < 0 ||
-     input.expansion > 2 ||
+     input.expansion > EXPANSION_COSTS.length ||
      input.pets.length > capacity(input)
  ) {
   return null;
@@ -585,6 +584,10 @@ export function buy(
 
  if (!item) {
   throw new Error('Objet inconnu.');
+ }
+
+ if (h.expansion < (item.garden?.expansion ?? 0)) {
+  throw new Error('Agrandis d’abord le jardin.');
  }
 
  if (h.owned.includes(key)) {

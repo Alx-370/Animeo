@@ -25,6 +25,7 @@ const CLIPS = {
  paw: ['Care_Paw', 'Idle'],
  shake: ['Care_Shake', 'Idle'],
  sit: ['Sit', 'Idle'],
+ sniff: ['Garden_Sniff', 'Idle'],
  lie: ['Care_Lie'],
  sleep: ['Care_Sleep', 'Sit'],
  rise: ['Care_Rise'],
