@@ -364,7 +364,12 @@ export function createGardenItem(id){
   arch.moveTo(-.65,0);arch.lineTo(-.65,.50);arch.absarc(0,.50,.65,Math.PI,0,true);
   arch.lineTo(.65,0);arch.lineTo(.57,0);arch.lineTo(.57,.50);
   arch.absarc(0,.50,.57,0,Math.PI,false);arch.lineTo(-.57,0);arch.closePath();
-  const shell=new T.Mesh(new T.ExtrudeGeometry(arch,{depth:1.9,bevelEnabled:false,curveSegments:20}),material('#709f91'));
+  const extrudeOptions=/** @type {ConstructorParameters<typeof T.ExtrudeGeometry>[1]} */ ({
+   depth:1.9,
+   bevelEnabled:false,
+   curveSegments:20
+  });
+  const shell=new T.Mesh(new T.ExtrudeGeometry(arch,extrudeOptions),material('#709f91'));
   shell.position.z=-.95;shell.castShadow=true;shell.receiveShadow=true;group.add(shell);
   for(const z of [-.92,-.46,0,.46,.92]){
    const rim=new T.Mesh(new T.TorusGeometry(.637,.025,8,24,Math.PI),material('#e2bf83'));
