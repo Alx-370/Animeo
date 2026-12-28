@@ -1,135 +1,1120 @@
-import {createPet,validatePet,update,act,nextReminder,XP_PER_LEVEL} from './pet.js?v=12';
-import {ensureProfile,isAdoptionSex} from './profile.js?v=12';
-import {coatFor,ADOPTION_COST,EXPANSION_COSTS,ITEMS,itemById,capacity} from './catalog.js?v=12';
-const coins=n=>Number.isSafeInteger(n)&&n>=0&&n<=1e9;
-const HEALTH_CHECK_INTERVAL=24*3600000;
-export const OUTING_XP=XP_PER_LEVEL;
-export const VET_STAY=2*3600000;
-export const atVet=pet=>Boolean(pet?.health?.returnsAt);
 
-function normalizeHealth(pet){
- const health=pet.health;
- if(health?.kind!=='mild'&&health?.kind!=='serious'){delete pet.health;return;}
- const returnsAt=health.kind==="serious"&&Number.isSafeInteger(health.returnsAt)&&health.returnsAt>0?
-  Math.min(health.returnsAt,Date.now()+VET_STAY):0;
- pet.health={kind:health.kind,returnsAt};
- if(returnsAt){pet.resting=false;delete pet.sleepStartedAt;}
+import {
+ createPet,
+ validatePet,
+ update,
+ act,
+ nextReminder,
+ XP_PER_LEVEL
+} from './pet.js?v=13.17';
+
+import {
+ ensureProfile,
+ isAdoptionSex
+} from './profile.js?v=13.17';
+
+import {
+ coatFor,
+ maneFor,
+ isSpecies,
+ ADOPTION_COST,
+ EXPANSION_COSTS,
+ ITEMS,
+ itemById,
+ accessoryFits,
+ capacity
+} from './catalog.js?v=13.17';
+
+import {
+ normalizeCleanliness,
+ updateCleanliness,
+ wasteRisk
+} from './cleanliness.js?v=13.17';
+
+import {
+ advanceHealth,
+ atVet,
+ isDeceased,
+ isUnavailable,
+ normalizeHealth,
+ neglect,
+ startIllness,
+ vetTreatment,
+ healthValue
+} from './health.js?v=13.17';
+
+import {
+ drawPersonality
+} from './personality.js?v=13.17';
+
+import {
+ normalizeDaily,
+ recordDaily
+} from './daily.js?v=13.17';
+
+export {
+ atVet,
+ VET_STAY
+} from './health.js?v=13.17';
+
+// ==========================================
+// CONSTANTES
+// ==========================================
+
+const coins = n =>
+    Number.isSafeInteger(n) &&
+    n >= 0 &&
+    n <= 1e9;
+
+const HEALTH_CHECK_INTERVAL = 24 * 3600000;
+const MAX_FRIENDSHIP = 12;
+
+export const OUTING_XP = XP_PER_LEVEL;
+export const FRIENDSHIP_NAP_PLAYS = 3;
+
+// ==========================================
+// IDENTIFIANTS DES ANIMAUX
+// ==========================================
+
+function id() {
+ return globalThis.crypto?.randomUUID?.() ||
+     'pet-' +
+     Date.now() +
+     '-' +
+     Math.random().toString(36).slice(2, 12);
 }
 
-function id(){return globalThis.crypto?.randomUUID?.()||'pet-'+Date.now()+'-'+Math.random().toString(36).slice(2,12);}
-export function normalizePet(p){ensureProfile(p);normalizeHealth(p);p.coat=coatFor(p.species,p.coat).id;if(typeof p.id!=='string'||!p.id||p.id.length>80)p.id=id();return p;}
-export function createHouse(pet){normalizePet(pet);return {version:2,pets:[pet],activeId:pet.id,wallet:Math.min(1e9,pet.xp),expansion:0,owned:[],equipped:[],waterLevel:1,friendships:[],nextHealthCheck:Date.now()+HEALTH_CHECK_INTERVAL};}
-export function normalizeHouse(input){
- if(validatePet(input))return createHouse(input);
- if(!input||input.version!==2||!Array.isArray(input.pets)||input.pets.length<1||input.pets.length>4||!input.pets.every(validatePet)||!coins(input.wallet)||!Number.isInteger(input.expansion)||input.expansion<0||input.expansion>2||input.pets.length>capacity(input))return null;
- const ids=new Set();for(const p of input.pets){normalizePet(p);if(ids.has(p.id))p.id=id();ids.add(p.id);}
- const allowed=new Set(ITEMS.map(i=>i.id)),owned=[...new Set((Array.isArray(input.owned)?input.owned:[]).filter(i=>allowed.has(i)))];
- const equipped=[...new Set((Array.isArray(input.equipped)?input.equipped:owned).filter(i=>owned.includes(i)))];
- return {version:2,pets:input.pets,activeId:ids.has(input.activeId)?input.activeId:input.pets[0].id,wallet:input.wallet,expansion:input.expansion,owned,equipped,nextHealthCheck:Number.isSafeInteger(input.nextHealthCheck)&&input.nextHealthCheck>0?Math.min(input.nextHealthCheck,Date.now()+HEALTH_CHECK_INTERVAL):Date.now()+HEALTH_CHECK_INTERVAL,friendships:normalizeFriendships(input.friendships,ids),waterLevel:Number.isFinite(input.waterLevel)?Math.max(0,Math.min(1,input.waterLevel)):1};
-}
-export function activePet(h){return h?.pets.find(p=>p.id===h.activeId)||null;}
-export function updateHouse(h,now=Date.now(),random=Math.random){
- for(const pet of h.pets){
-  if(atVet(pet)){
-   if(now<pet.health.returnsAt){pet.last=Math.max(pet.last,now);continue;}
-   pet.last=Math.max(pet.last,pet.health.returnsAt);delete pet.health;
-   pet.log=pet.name+' est de retour du vétérinaire !';
-  }
-  update(pet,now,h.equipped);
+// ==========================================
+// NORMALISATION DES ANIMAUX
+// ==========================================
+
+export function normalizePet(p) {
+ ensureProfile(p);
+ normalizeHealth(p);
+
+ p.coat = coatFor(p.species, p.coat).id;
+
+ if (p.species === 'pony') {
+  p.mane = maneFor(p.mane).id;
  }
- h.nextHealthCheck??=now+HEALTH_CHECK_INTERVAL;
- if(now<h.nextHealthCheck)return h;
- h.nextHealthCheck=now+HEALTH_CHECK_INTERVAL;
- if(h.pets.some(p=>p.health)||random()>=.18)return h;
- const pet=h.pets[Math.floor(random()*h.pets.length)];
- pet.health={kind:random()<.25?'serious':'mild',returnsAt:0};
- pet.log=pet.name+' ne se sent pas bien et a besoin d’une visite chez le vétérinaire.';
+
+ if (
+     typeof p.id !== 'string' ||
+     !p.id ||
+     p.id.length > 80
+ ) {
+  p.id = id();
+ }
+
+ return p;
+}
+
+// ==========================================
+// CREATION DU FOYER
+// ==========================================
+
+export function createHouse(pet) {
+ normalizePet(pet);
+
+ return {
+  version: 2,
+  pets: [pet],
+  memorials: [],
+  activeId: pet.id,
+  wallet: Math.min(1e9, pet.xp),
+  expansion: 0,
+  owned: [],
+  equipped: [],
+  waterLevel: 1,
+  friendships: [],
+
+  daily: normalizeDaily(null, pet.id),
+
+  cleanliness: normalizeCleanliness(
+      [pet],
+      undefined
+  ),
+
+  nextHealthCheck:
+      Date.now() + HEALTH_CHECK_INTERVAL
+ };
+}
+
+// ==========================================
+// NORMALISATION DU FOYER
+// ==========================================
+
+export function normalizeHouse(input) {
+ if (validatePet(input)) {
+  return createHouse(input);
+ }
+
+ if (
+     !input ||
+     input.version !== 2 ||
+     !Array.isArray(input.pets) ||
+     input.pets.length < 1 ||
+     input.pets.length > 4 ||
+     !input.pets.every(validatePet) ||
+     !coins(input.wallet) ||
+     !Number.isInteger(input.expansion) ||
+     input.expansion < 0 ||
+     input.expansion > 2 ||
+     input.pets.length > capacity(input)
+ ) {
+  return null;
+ }
+
+ const ids = new Set();
+
+ for (const p of input.pets) {
+  normalizePet(p);
+
+  if (ids.has(p.id)) {
+   p.id = id();
+  }
+
+  ids.add(p.id);
+ }
+
+ const allowed = new Set(
+     ITEMS.map(i => i.id)
+ );
+
+ const owned = [
+  ...new Set(
+      (
+          Array.isArray(input.owned)
+              ? input.owned
+              : []
+      ).filter(i => allowed.has(i))
+  )
+ ];
+
+ const equipped = [
+  ...new Set(
+      (
+          Array.isArray(input.equipped)
+              ? input.equipped
+              : owned
+      ).filter(i =>
+          owned.includes(i) &&
+          !itemById(i)?.accessory
+      )
+  )
+ ];
+
+ // Vérification des accessoires équipés.
+
+ for (const pet of input.pets) {
+  for (
+      const [slot, key] of
+      Object.entries(pet.profile.accessories)
+      ) {
+   if (!owned.includes(key)) {
+    delete pet.profile.accessories[slot];
+   }
+  }
+ }
+
+ // Une seule balle peut être équipée.
+
+ const ball = equipped.find(
+     id => itemById(id)?.ball
+ );
+
+ if (ball) {
+  for (let i = equipped.length - 1; i >= 0; i--) {
+   if (
+       equipped[i] !== ball &&
+       itemById(equipped[i])?.ball
+   ) {
+    equipped.splice(i, 1);
+   }
+  }
+ }
+
+ // Gestion des anciens compagnons.
+
+ const memorials = [];
+ const archived = new Set(ids);
+
+ for (
+     const entry of
+     (
+         Array.isArray(input.memorials)
+             ? input.memorials
+             : []
+     )
+     ) {
+  if (
+      !validatePet(entry) ||
+      !isDeceased(entry) ||
+      typeof entry.id !== 'string' ||
+      archived.has(entry.id)
+  ) {
+   continue;
+  }
+
+  const companion = normalizePet(entry);
+
+  if (isDeceased(companion)) {
+   memorials.push(companion);
+   archived.add(companion.id);
+  }
+ }
+
+ return {
+  version: 2,
+
+  pets: input.pets,
+
+  memorials,
+
+  activeId: ids.has(input.activeId)
+      ? input.activeId
+      : input.pets[0].id,
+
+  wallet: input.wallet,
+
+  expansion: input.expansion,
+
+  owned,
+
+  equipped,
+
+  daily: normalizeDaily(
+      input.daily,
+      input.pets[0].id
+  ),
+
+  nextHealthCheck:
+      Number.isSafeInteger(input.nextHealthCheck) &&
+      input.nextHealthCheck > 0
+          ? Math.min(
+              input.nextHealthCheck,
+              Date.now() + HEALTH_CHECK_INTERVAL
+          )
+          : Date.now() + HEALTH_CHECK_INTERVAL,
+
+  friendships: normalizeFriendships(
+      input.friendships,
+      ids
+  ),
+
+  waterLevel: Number.isFinite(input.waterLevel)
+      ? Math.max(
+          0,
+          Math.min(1, input.waterLevel)
+      )
+      : 1,
+
+  cleanliness: normalizeCleanliness(
+      input.pets,
+      input.cleanliness
+  )
+ };
+}
+
+// ==========================================
+// ANIMAL ACTIF
+// ==========================================
+
+export function activePet(h) {
+ return h?.pets.find(
+     p => p.id === h.activeId
+ ) || null;
+}
+
+// ==========================================
+// ACTUALISATION DU FOYER
+// ==========================================
+
+export function updateHouse(
+    h,
+    now = Date.now(),
+    random = Math.random
+) {
+ updateCleanliness(h, now);
+
+ for (const pet of h.pets) {
+  if (isDeceased(pet)) {
+   continue;
+  }
+
+  const previous = pet.last;
+
+  const returnAt = atVet(pet)
+      ? pet.health.returnsAt
+      : 0;
+
+  if (!returnAt) {
+   update(pet, now, h.equipped);
+  }
+
+  advanceHealth(
+      pet,
+      now,
+      previous
+  );
+
+  if (isUnavailable(pet)) {
+   pet.last = Math.max(
+       pet.last,
+       now
+   );
+
+   continue;
+  }
+
+  if (returnAt) {
+   pet.last = Math.max(
+       pet.last,
+       returnAt
+   );
+
+   update(
+       pet,
+       now,
+       h.equipped
+   );
+  }
+ }
+
+ h.nextHealthCheck ??=
+     now + HEALTH_CHECK_INTERVAL;
+
+ if (now < h.nextHealthCheck) {
+  return h;
+ }
+
+ h.nextHealthCheck =
+     now + HEALTH_CHECK_INTERVAL;
+
+ const living = h.pets.filter(
+     p => !isDeceased(p)
+ );
+
+ const pressure = Math.max(
+     0,
+     ...living.map(neglect)
+ );
+
+ if (
+     !living.length ||
+     living.some(p => p.health) ||
+     random() >= Math.min(
+         .80,
+         wasteRisk(h, now) + .24 * pressure
+     )
+ ) {
+  return h;
+ }
+
+ const pet = living[
+     Math.floor(random() * living.length)
+     ];
+
+ startIllness(
+     pet,
+     random() < .25 ? 'serious' : 'mild',
+     now
+ );
+
  return h;
 }
 
-export function visitVet(h,id,now=Date.now()){
- const pet=h.pets.find(p=>p.id===id);
- if(!pet?.health||atVet(pet))return false;
- update(pet,now,h.equipped);
- if(pet.health.kind==='mild'){
-  delete pet.health;pet.log=pet.name+' va mieux après sa visite chez le vétérinaire.';
- }else{
-  pet.resting=false;delete pet.sleepStartedAt;pet.health.returnsAt=now+VET_STAY;
-  pet.log=pet.name+' reste en observation chez le vétérinaire.';
+// ==========================================
+// VETERINAIRE
+// ==========================================
+
+export function visitVet(
+    h,
+    id,
+    now = Date.now()
+) {
+ const pet = h.pets.find(
+     x => x.id === id
+ );
+
+ if (!pet || isUnavailable(pet)) {
+  return false;
  }
+
+ advanceHealth(pet, now);
+
+ if (!vetTreatment(pet, now)) {
+  return false;
+ }
+
+ update(
+     pet,
+     now,
+     h.equipped
+ );
+
+ updateCleanliness(h, now);
+
  return true;
 }
-export function care(h,id,key,now=Date.now()){
- const p=h.pets.find(x=>x.id===id);if(!p||atVet(p))throw new Error('Animal absent.');
- update(p,now,h.equipped);const before=p.needs[key],message=act(p,key,now,h.equipped);
- // Coins are awarded only for a meaningful completed care action, not repeated taps on full gauges.
- const gain=key==='sleep'?0:Math.max(0,p.needs[key]-before),earned=gain>=2?Math.min(9,Math.ceil(gain/4)):0;
- h.wallet=Math.min(1e9,h.wallet+earned);return {message,earned};
-}
-export function buy(h,key,now=Date.now()){
- updateHouse(h,now);
- const item=itemById(key);
- if(key==='expansion'){
-  if(h.expansion>=EXPANSION_COSTS.length)throw new Error('Maison déjà agrandie au maximum.');
-  const price=EXPANSION_COSTS[h.expansion];if(h.wallet<price)throw new Error('Points insuffisants.');
-  h.wallet-=price;h.expansion++;return;
+
+// ==========================================
+// SOINS ET POINTS D'AFFECTION
+// ==========================================
+
+export function care(
+    h,
+    id,
+    key,
+    now = Date.now()
+) {
+ const p = h.pets.find(
+     x => x.id === id
+ );
+
+ if (!p || isUnavailable(p)) {
+  throw new Error('Animal absent.');
  }
- if(!item)throw new Error('Objet inconnu.');if(h.owned.includes(key))throw new Error('Objet déjà acheté.');if(h.wallet<item.price)throw new Error('Points insuffisants.');
- h.wallet-=item.price;h.owned.push(key);h.equipped.push(key);
-}
-export function toggleItem(h,key,now=Date.now()){
- if(!h.owned.includes(key))throw new Error('Objet non acheté.');
- updateHouse(h,now);
- if(h.equipped.includes(key))h.equipped=h.equipped.filter(x=>x!==key);else h.equipped.push(key);
-}
-export function adopt(h,{name,species,coat,adoptionMonths,sex},now=Date.now()){
- if(h.pets.length>=capacity(h))throw new Error('Plus de place : agrandis ta maison.');
- if(h.wallet<ADOPTION_COST)throw new Error('Points insuffisants.');
- if(!['cat','dog'].includes(species)||typeof name!=='string'||!name.trim()||name.trim().length>24)throw new Error('Animal invalide.');
- if(!isAdoptionSex(sex))throw new Error('Choisis le sexe de ton animal.');
- const p=normalizePet(createPet(name.trim(),species,now,{adoptionMonths,sex}));p.coat=coatFor(species,coat).id;
- h.wallet-=ADOPTION_COST;h.pets.push(p);h.activeId=p.id;return p;
-}
-export function householdReminder(h,quiet=true,now=Date.now()){
- return h.pets.map(p=>nextReminder(p,quiet,Math.max(now,p.health?.returnsAt||0),h.equipped)).sort((a,b)=>a.dueAt-b.dueAt)[0];
+
+ update(p, now, h.equipped);
+
+ const before = p.needs[key];
+
+ const message = act(
+     p,
+     key,
+     now,
+     h.equipped
+ );
+
+ // Récompense uniquement les soins utiles.
+ // Empêche de gagner des points en répétant
+ // une action sur une jauge déjà pleine.
+
+ const gain = key === 'sleep'
+     ? 0
+     : Math.max(
+         0,
+         p.needs[key] - before
+     );
+
+ const earned = gain >= 2
+     ? Math.min(
+         9,
+         Math.ceil(gain / 4)
+     )
+     : 0;
+
+ h.wallet = Math.min(
+     1e9,
+     h.wallet + earned
+ );
+
+ // Progression des missions quotidiennes.
+
+ if (key === 'play' || key === 'wash') {
+  recordDaily(h, key, now);
+
+ } else if (
+     earned &&
+     ['food', 'water', 'love'].includes(key)
+ ) {
+  recordDaily(h, 'care', now);
+ }
+
+ return {
+  message,
+  earned
+ };
 }
 
-const MAX_FRIENDSHIP=12;
-export const FRIENDSHIP_NAP_PLAYS=3;
+// ==========================================
+// EQUIPEMENT DES OBJETS
+// ==========================================
 
-function normalizeFriendships(entries,ids){
- const friendships=[];
- if(!Array.isArray(entries))return friendships;
- for(const entry of entries){
-  const pair=entry?.pets;
-  if(!Array.isArray(pair)||pair.length!==2||pair[0]===pair[1]||!pair.every(id=>ids.has(id))||!Number.isSafeInteger(entry.plays)||entry.plays<1)continue;
-  const plays=Math.min(MAX_FRIENDSHIP,entry.plays),existing=friendshipBetween(friendships,...pair);
-  if(existing)existing.plays=Math.max(existing.plays,plays);
-  else friendships.push({pets:[...pair].sort(),plays});
+function equipItem(h, key) {
+ if (itemById(key)?.ball) {
+  h.equipped = h.equipped.filter(
+      id => !itemById(id)?.ball
+  );
  }
+
+ h.equipped.push(key);
+}
+
+// ==========================================
+// BOUTIQUE ET AGRANDISSEMENTS
+// ==========================================
+
+export function buy(
+    h,
+    key,
+    now = Date.now()
+) {
+ updateHouse(h, now);
+
+ const item = itemById(key);
+
+ // Agrandissement du foyer.
+
+ if (key === 'expansion') {
+  if (
+      h.expansion >= EXPANSION_COSTS.length
+  ) {
+   throw new Error(
+       'Maison déjà agrandie au maximum.'
+   );
+  }
+
+  const price =
+      EXPANSION_COSTS[h.expansion];
+
+  if (h.wallet < price) {
+   throw new Error(
+       'Points insuffisants.'
+   );
+  }
+
+  h.wallet -= price;
+  h.expansion++;
+
+  return;
+ }
+
+ // Achat d'un objet.
+
+ if (!item) {
+  throw new Error('Objet inconnu.');
+ }
+
+ if (h.owned.includes(key)) {
+  throw new Error('Objet déjà acheté.');
+ }
+
+ if (h.wallet < item.price) {
+  throw new Error('Points insuffisants.');
+ }
+
+ h.wallet -= item.price;
+
+ h.owned.push(key);
+
+ if (!item.accessory) {
+  equipItem(h, key);
+ }
+}
+
+// ==========================================
+// ACTIVER OU DESACTIVER UN OBJET
+// ==========================================
+
+export function toggleItem(
+    h,
+    key,
+    now = Date.now()
+) {
+ if (!h.owned.includes(key)) {
+  throw new Error('Objet non acheté.');
+ }
+
+ if (itemById(key)?.accessory) {
+  throw new Error(
+      'Équipe cet accessoire sur un compagnon.'
+  );
+ }
+
+ updateHouse(h, now);
+
+ if (h.equipped.includes(key)) {
+  h.equipped = h.equipped.filter(
+      x => x !== key
+  );
+
+ } else {
+  equipItem(h, key);
+ }
+}
+
+// ==========================================
+// ACCESSOIRES DES ANIMAUX
+// ==========================================
+
+export function toggleAccessory(
+    h,
+    petId,
+    key
+) {
+ const companion = h.pets.find(
+     pet => pet.id === petId
+ );
+
+ const item = itemById(key);
+
+ if (
+     !companion ||
+     isDeceased(companion)
+ ) {
+  throw new Error(
+      'Ce compagnon ne peut pas porter d’accessoires.'
+  );
+ }
+
+ if (!h.owned.includes(key)) {
+  throw new Error(
+      'Accessoire non acheté.'
+  );
+ }
+
+ if (!accessoryFits(item, companion.species)) {
+  throw new Error(
+      'Cet accessoire ne convient pas à cette espèce.'
+  );
+ }
+
+ ensureProfile(companion);
+
+ const equipment =
+     companion.profile.accessories;
+
+ const slot = item.accessory.slot;
+
+ if (equipment[slot] === key) {
+  delete equipment[slot];
+
+  return false;
+ }
+
+ equipment[slot] = key;
+
+ return true;
+}
+
+// ==========================================
+// DISPONIBILITE DES ADOPTIONS
+// ==========================================
+
+export const availableAdoption = h =>
+    h.pets.filter(
+        p => !isDeceased(p)
+    ).length < capacity(h);
+
+export const adoptionFee = h =>
+    h.pets.every(isDeceased)
+        ? 0
+        : ADOPTION_COST;
+
+// ==========================================
+// ADOPTION D'UN NOUVEL ANIMAL
+// ==========================================
+
+export function adopt(
+    h,
+    {
+     name,
+     species,
+     coat,
+     mane,
+     adoptionMonths,
+     sex
+    },
+    now = Date.now()
+) {
+ const replacement =
+     h.pets.findIndex(isDeceased);
+
+ const fee = adoptionFee(h);
+
+ if (!availableAdoption(h)) {
+  throw new Error(
+      'Plus de place : agrandis ta maison.'
+  );
+ }
+
+ if (h.wallet < fee) {
+  throw new Error(
+      'Points insuffisants.'
+  );
+ }
+
+ if (
+     !isSpecies(species) ||
+     typeof name !== 'string' ||
+     !name.trim() ||
+     name.trim().length > 24
+ ) {
+  throw new Error('Animal invalide.');
+ }
+
+ if (!isAdoptionSex(sex)) {
+  throw new Error(
+      'Choisis le sexe de ton animal.'
+  );
+ }
+
+ const p = createPet(
+     name.trim(),
+     species,
+     now,
+     {
+      adoptionMonths,
+      sex
+     }
+ );
+
+ // Diversification des personnalités.
+
+ const used = h.pets
+     .filter(pet =>
+         pet.species === species &&
+         !isDeceased(pet)
+     )
+     .map(pet =>
+         pet.profile?.personality
+     );
+
+ if (used.includes(p.profile.personality)) {
+  p.profile.personality =
+      drawPersonality(used);
+ }
+
+ p.coat = coat;
+
+ if (species === 'pony') {
+  p.mane = mane;
+ }
+
+ normalizePet(p);
+
+ // Ajout ou remplacement d'un compagnon.
+
+ if (replacement < 0) {
+  h.pets.push(p);
+
+ } else {
+  const deceased = h.pets[replacement];
+
+  (h.memorials ??= []).push(deceased);
+
+  h.pets[replacement] = p;
+
+  h.friendships = h.friendships.filter(
+      bond => !bond.pets.includes(deceased.id)
+  );
+
+  h.cleanliness = normalizeCleanliness(
+      h.pets,
+      h.cleanliness,
+      now
+  );
+ }
+
+ h.wallet -= fee;
+ h.activeId = p.id;
+
+ return p;
+}
+
+// ==========================================
+// HORAIRES SILENCIEUX
+// ==========================================
+
+function respectQuietHours(dueAt, quiet) {
+ if (!quiet) {
+  return dueAt;
+ }
+
+ const date = new Date(dueAt);
+
+ if (date.getHours() >= 22) {
+  date.setDate(
+      date.getDate() + 1
+  );
+ }
+
+ if (
+     date.getHours() >= 22 ||
+     date.getHours() < 8
+ ) {
+  date.setHours(8, 0, 0, 0);
+ }
+
+ return date.getTime();
+}
+
+// ==========================================
+// RAPPELS ET NOTIFICATIONS
+// ==========================================
+
+export function householdReminder(
+    h,
+    quiet = true,
+    now = Date.now()
+) {
+ const living = h.pets.filter(
+     p => !isDeceased(p)
+ );
+
+ const reminders = [];
+
+ for (const pet of living) {
+  // Retour du vétérinaire.
+
+  if (atVet(pet)) {
+   reminders.push({
+    kind: 'vetBack',
+
+    dueAt: respectQuietHours(
+        Math.max(
+            now + 60000,
+            pet.health.returnsAt
+        ),
+        quiet
+    )
+   });
+
+   continue;
+  }
+
+  // Problèmes de santé prioritaires.
+
+  if (
+      pet.health ||
+      healthValue(pet) < 45
+  ) {
+   reminders.push({
+    kind: pet.health?.kind === 'critical'
+        ? 'urgent'
+        : 'health',
+
+    dueAt: respectQuietHours(
+        now + 5 * 60000,
+        quiet
+    )
+   });
+
+  } else {
+   reminders.push(
+       nextReminder(
+           pet,
+           quiet,
+           now,
+           h.equipped
+       )
+   );
+  }
+ }
+
+ const priorities = {
+  urgent: 3,
+  health: 2,
+  vetBack: 1
+ };
+
+ return reminders.sort(
+     (a, b) =>
+         (priorities[b.kind] ?? 0) -
+         (priorities[a.kind] ?? 0) ||
+         a.dueAt - b.dueAt
+ )[0] ?? null;
+}
+
+// ==========================================
+// NORMALISATION DES AMITIES
+// ==========================================
+
+function normalizeFriendships(entries, ids) {
+ const friendships = [];
+
+ if (!Array.isArray(entries)) {
+  return friendships;
+ }
+
+ for (const entry of entries) {
+  const pair = entry?.pets;
+
+  if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      pair[0] === pair[1] ||
+      !pair.every(id => ids.has(id)) ||
+      !Number.isSafeInteger(entry.plays) ||
+      entry.plays < 1
+  ) {
+   continue;
+  }
+
+  const plays = Math.min(
+      MAX_FRIENDSHIP,
+      entry.plays
+  );
+
+  const existing = friendshipBetween(
+      friendships,
+      ...pair
+  );
+
+  if (existing) {
+   existing.plays = Math.max(
+       existing.plays,
+       plays
+   );
+
+  } else {
+   friendships.push({
+    pets: [...pair].sort(),
+    plays
+   });
+  }
+ }
+
  return friendships;
 }
 
-export function friendshipBetween(friendships,a,b){
- return friendships?.find(({pets})=>pets[0]===a&&pets[1]===b||pets[0]===b&&pets[1]===a);
+// ==========================================
+// RECHERCHE D'UNE AMITIE
+// ==========================================
+
+export function friendshipBetween(
+    friendships,
+    a,
+    b
+) {
+ return friendships?.find(
+     ({ pets }) =>
+         (
+             pets[0] === a &&
+             pets[1] === b
+         ) ||
+         (
+             pets[0] === b &&
+             pets[1] === a
+         )
+ );
 }
 
-export function friendshipLabel(plays){
- if(plays>=7)return "Inséparables";
- if(plays>=FRIENDSHIP_NAP_PLAYS)return "Amis";
- return "Font connaissance";
+// ==========================================
+// NIVEAUX D'AMITIE
+// ==========================================
+
+export function friendshipLabel(plays) {
+ if (plays >= 7) {
+  return 'Inséparables';
+ }
+
+ if (plays >= FRIENDSHIP_NAP_PLAYS) {
+  return 'Amis';
+ }
+
+ return 'Font connaissance';
 }
 
-export function canSocialPlay(p){return !!p&&!p.health&&!p.resting&&p.needs.sleep>=25&&p.needs.food>=25&&p.needs.water>=25;}
-export function socialPlay(h,ids,now=Date.now()){
- if(!h||!Array.isArray(ids)||ids.length!==2||ids[0]===ids[1])return false;
- const pair=ids.map(id=>h.pets.find(p=>p.id===id));
- for(const p of pair)if(p&&!atVet(p))update(p,now,h.equipped);
- if(!pair.every(canSocialPlay))return false;
- if(pair.every(p=>p.needs.play>=98))return false;
- const friendships=h.friendships??(h.friendships=[]),existing=friendshipBetween(friendships,...ids);
- if(existing)existing.plays=Math.min(MAX_FRIENDSHIP,existing.plays+1);
- else friendships.push({pets:[...ids].sort(),plays:1});
- for(let i=0;i<2;i++){const p=pair[i],other=pair[1-i];p.needs.play=Math.min(100,p.needs.play+6);p.needs.sleep=Math.max(0,p.needs.sleep-2);p.log=p.name+' a joué avec '+other.name+' !';}
+// ==========================================
+// DISPONIBILITE DES JEUX SOCIAUX
+// ==========================================
+
+export function canSocialPlay(p) {
+ return (
+     !!p &&
+     !isDeceased(p) &&
+     !p.health &&
+     !p.resting &&
+     p.needs.sleep >= 25 &&
+     p.needs.food >= 25 &&
+     p.needs.water >= 25
+ );
+}
+
+// ==========================================
+// INTERACTIONS ENTRE LES ANIMAUX
+// ==========================================
+
+export function socialPlay(
+    h,
+    ids,
+    now = Date.now()
+) {
+ if (
+     !h ||
+     !Array.isArray(ids) ||
+     ids.length !== 2 ||
+     ids[0] === ids[1]
+ ) {
+  return false;
+ }
+
+ const pair = ids.map(
+     id => h.pets.find(p => p.id === id)
+ );
+
+ // Actualisation des besoins.
+
+ for (const p of pair) {
+  if (p && !isUnavailable(p)) {
+   update(
+       p,
+       now,
+       h.equipped
+   );
+  }
+ }
+
+ if (!pair.every(canSocialPlay)) {
+  return false;
+ }
+
+ if (
+     pair.every(
+         p => p.needs.play >= 98
+     )
+ ) {
+  return false;
+ }
+
+ // Progression de l'amitié.
+
+ const friendships =
+     h.friendships ?? (h.friendships = []);
+
+ const existing = friendshipBetween(
+     friendships,
+     ...ids
+ );
+
+ if (existing) {
+  existing.plays = Math.min(
+      MAX_FRIENDSHIP,
+      existing.plays + 1
+  );
+
+ } else {
+  friendships.push({
+   pets: [...ids].sort(),
+   plays: 1
+  });
+ }
+
+ // Mise à jour des besoins des compagnons.
+
+ for (let i = 0; i < 2; i++) {
+  const p = pair[i];
+  const other = pair[1 - i];
+
+  p.needs.play = Math.min(
+      100,
+      p.needs.play + 6
+  );
+
+  p.needs.sleep = Math.max(
+      0,
+      p.needs.sleep - 2
+  );
+
+  p.log =
+      p.name +
+      ' a joué avec ' +
+      other.name +
+      ' !';
+ }
+
  return true;
 }

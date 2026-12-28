@@ -1,7 +1,7 @@
-import {segmentDistance} from './navigation.js?v=12';
+import {segmentDistance} from './navigation.js?v=13.17';
 export const PET_GAP=.035;
 // Conservative circular footprint: body and head, with flexible tails.
-export function petRadius(rig){return (rig.species==='dog'?.78:.46)*Math.max(.35,rig.growth?.factor??1);}
+export function petRadius(rig){return (rig.species==='pony'?.83:rig.species==='dog'?.78:.46)*Math.max(.35,rig.growth?.factor??1);}
 export function petObstacles(rig,rigs,extra=0){
  return rigs.filter(other=>other!==rig).map(other=>({id:'pet:'+other.petId,x:other.root.position.x,z:other.root.position.z,r:petRadius(rig)+petRadius(other)+PET_GAP+extra,rig:other}));
 }

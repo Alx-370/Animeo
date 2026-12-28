@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three.module.js';
 
-// Both GLB animals share the same named quadruped skeleton, local +Z forward.
+// The animal rigs share several named bones and face local +Z.
 export function createCareClips(model,species){
  const X=new T.Vector3(1,0,0),Y=new T.Vector3(0,1,0),Z=new T.Vector3(0,0,1);
  function rotation(name,angles,times,axis=X){
@@ -20,6 +20,14 @@ export function createCareClips(model,species){
   rotation('Front_Pastern_L',[0,-.08,.35,.04,0],[0,.3,.55,.8,1.25]),
   rotation('Tail1',[-.18,.25,-.2,.25,-.18],[0,.3,.55,.8,1.25],Y)]);
  const shake=clip('Care_Shake',1.2,[rotation('Head',[0,.24,-.24,.24,-.2,0],[0,.2,.4,.6,.8,1.2],Y),rotation('Neck2',[0,.12,-.12,.12,-.1,0],[0,.2,.4,.6,.8,1.2],Y),rotation('Tail1',[0,.35,-.35,.35,-.35,0],[0,.2,.4,.6,.8,1.2],Y),rotation('Chest',[0,.08,-.08,.08,-.08,0],[0,.2,.4,.6,.8,1.2],Z)]);
+ if(species==='pony'){
+  const rest=[['Neck1',.13],['Neck2',.14],['Neck3',.09],['Head',-.13]];
+  const upright=(times,weights)=>rest.map(([name,angle])=>rotation(name,weights.map(weight=>weight*angle),times));
+  const lie=clip('Care_Lie',1.45,upright([0,.42,1.45],[0,.35,1]));
+  const sleep=clip('Care_Sleep',3.6,upright([0,.9,1.8,2.7,3.6],[1,.98,1,1.02,1]));
+  const rise=clip('Care_Rise',1.1,upright([0,.4,1.1],[1,.6,0]));
+  return [happy,shake,lie,sleep,rise];
+ }
  const held=clip('Care_Hold',1,[rotation('Jaw',[.22,.22],[0,1]),rotation('Neck1',[-.12,-.12],[0,1]),rotation('Neck2',[-.08,-.08],[0,1])]);
  // Fold the legs into a sphinx-style rest pose. Values are specific to these rigs.
  const dog=species==='dog',drop=dog?.285:.126;

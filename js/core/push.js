@@ -1,8 +1,8 @@
 import {PUSH_API,VAPID_PUBLIC_KEY} from '../config.js';
-import {pushSupported} from './platform.js?v=12';
-import {read,write} from './storage.js';
-import {nextReminder} from '../game/pet.js?v=12';
-import {householdReminder} from '../game/household.js?v=12';
+import {pushSupported} from './platform.js?v=13.17';
+import {read,write} from './storage.js?v=13.17';
+import {nextReminder} from '../game/pet.js?v=13.17';
+import {householdReminder} from '../game/household.js?v=13.17';
 export const configured=Boolean(PUSH_API&&VAPID_PUBLIC_KEY);
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
 let chain=Promise.resolve();
@@ -26,7 +26,9 @@ export function sync(pet,override=null){
  const options=await read('push');if(!options?.enabled||!configured||!pushSupported())return;
  const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
  if(!sub||Notification.permission!=='granted')throw new Error('Réactive les rappels dans les paramètres.');
- await request('PUT',options,{subscription:sub.toJSON(),...(override||(snapshot.version===2?householdReminder(snapshot,options.quiet):nextReminder(snapshot,options.quiet)))});
+ const reminder=override||(snapshot.version===2?householdReminder(snapshot,options.quiet):nextReminder(snapshot,options.quiet));
+ if(reminder)await request('PUT',options,{subscription:sub.toJSON(),...reminder});
+ else await request('DELETE',options);
  await write('push',{...options,pending:false});
  });chain=job;return job;
 }

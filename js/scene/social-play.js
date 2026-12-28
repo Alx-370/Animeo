@@ -1,16 +1,17 @@
 import * as T from '../../vendor/three.module.js';
-import {clearSegment,pointBlocked} from './navigation.js?v=12';
-import {petRadius,PET_GAP} from './animal-avoidance.js?v=12';
-import {rigPlay} from './rig.js?v=12';
-import {canSocialPlay,friendshipBetween,FRIENDSHIP_NAP_PLAYS} from '../game/household.js?v=12';
+import {clearSegment,pointBlocked} from './navigation.js?v=13.17';
+import {petRadius,PET_GAP} from './animal-avoidance.js?v=13.17';
+import {rigPlay} from './rig.js?v=13.17';
+import {canSocialPlay,friendshipBetween,FRIENDSHIP_NAP_PLAYS} from '../game/household.js?v=13.17';
+import {personalityOf} from '../game/personality.js?v=13.17';
 const toward=(rig,p,dt)=>{const a=Math.atan2(p.x-rig.root.position.x,p.z-rig.root.position.z),d=a-rig.root.rotation.y;rig.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*9);};
 function within(p,b){return p.x>=b.minX&&p.x<=b.maxX&&p.z>=b.minZ&&p.z<=b.maxZ;}
 function openPoint(p,obs,b){return within(p,b)&&!obs.some(o=>pointBlocked(p,o));}
 export function findPlayPlan(world,a,b,nap=false){
- const gap=petRadius(a)+petRadius(b)+PET_GAP,rad=nap?gap*.5+.07:Math.max(.56,gap*.64+.12),bounds=world.room.bounds;
- const centers=[[0,.60],[-.65,.55],[.75,.65],[0,1.15],[-1.2,.30]];
- if(world.expansion>=1)centers.push([-4.55,-.28]);
- if(world.expansion>=2)centers.push([4.90,-.55],[5.00,-.05]);
+ const gap=petRadius(a)+petRadius(b)+PET_GAP,rad=nap?gap*.5+.07:Math.max(.56,gap*.64+.12),bounds=world.walkingBounds(a);
+ const centers=a.outside?[[0,1],[-1.7,-.85],[.9,-1.7],[4.4,.15]]:[[0,.60],[-.65,.55],[.75,.65],[0,1.15],[-1.2,.30]];
+ if(!a.outside&&world.expansion>=1)centers.push([-4.55,-.28]);
+ if(!a.outside&&world.expansion>=2)centers.push([4.90,-.55],[5.00,-.05]);
  const obstacles=rig=>world.obstacles(rig,false,false).concat(world.petObstacles(rig).filter(c=>c.rig!==a&&c.rig!==b));
  const obs=[obstacles(a),obstacles(b)];
  let fallback=null;
@@ -33,7 +34,7 @@ export function findPlayPlan(world,a,b,nap=false){
 export class SocialPlay {
  constructor(random=Math.random){this.random=random;this.cooldown=8+random()*5;this.session=null;}
  eligible(world,rig){
-  if(rig.away||rig.resting||rig.waking||rig.bedJourney||rig.social)return false;
+  if(rig.away||rig.resting||rig.waking||rig.bedJourney||rig.social||Boolean(rig.outside)!==Boolean(world.outside))return false;
   if(rig===world.activeRig&&(world.action||world.state!=='idle'||world.resting))return false;
   return canSocialPlay(world.pets.find(p=>p.id===rig.petId));
  }
@@ -48,13 +49,18 @@ export class SocialPlay {
    const plays=friendshipBetween(world.friendships,...pair.map(r=>r.petId))?.plays??0;
    const canPlay=pets.some(p=>p.needs.play<98);
    const canNap=plays>=FRIENDSHIP_NAP_PLAYS&&pets.every(p=>p.needs.sleep<=70);
-   if(canPlay||canNap)pairs.push({pair,plays,canPlay,canNap,distance:pair[0].root.position.distanceTo(pair[1].root.position)});
+   const traits=pets.map(personalityOf);
+   const play=(traits[0].play+traits[1].play)/2;
+   const rest=(traits[0].rest+traits[1].rest)/2;
+   const repeat=pair.every(rig=>this.lastPair?.includes(rig.petId));
+   const score=pair[0].root.position.distanceTo(pair[1].root.position)/play-Math.min(plays,7)*.30+(repeat?.85:0);
+   if(canPlay||canNap)pairs.push({pair,canPlay,canNap,score,rest,play});
   }
-  pairs.sort((a,b)=>(a.distance-Math.min(a.plays,7)*.30)-(b.distance-Math.min(b.plays,7)*.30));
-  for(const {pair,canPlay,canNap} of pairs){
-   const nap=canNap&&(!canPlay||this.random()<.35);
+  pairs.sort((a,b)=>a.score-b.score);
+  for(const {pair,canPlay,canNap,rest,play} of pairs){
+   const nap=canNap&&(!canPlay||this.random()<.35+rest);
    const plan=findPlayPlan(world,...pair,nap);if(!plan)continue;
-   this.session={pair,plan,nap,phase:'meet',routes:plan.routes.map(r=>r.slice()),timer:0,blocked:0,step:0};
+   this.session={pair,plan,nap,play,phase:'meet',routes:plan.routes.map(r=>r.slice()),timer:0,blocked:0,step:0};
    for(const rig of pair){rig.social=true;rig.destination=null;rig.route=[];rigPlay(rig,'walk');if(rig===world.activeRig){world.state='social';world.destination=null;world.route=[];world.anim=rig.anim;}}
    this.describe(world,nap?'se retrouvent pour une sieste':'se retrouvent pour jouer');return true;
   }
@@ -63,7 +69,8 @@ export class SocialPlay {
  describe(world,verb){if(!this.session||!this.participant(world.activeRig))return;const names=this.session.pair.map(r=>world.pets.find(p=>p.id===r.petId)?.name||'Compagnon');world.status(names.join(' et ')+' '+verb+' !');}
  pose(world,rig,state){rigPlay(rig,state);if(rig===world.activeRig)world.anim=rig.anim;}
  stop(world,completed=false){
-  const s=this.session;if(!s)return;this.session=null;this.cooldown=24+this.random()*20;
+  const s=this.session;if(!s)return;this.session=null;this.cooldown=(24+this.random()*20)/s.play;
+  if(completed)this.lastPair=s.pair.map(rig=>rig.petId);
   for(const rig of s.pair){rig.social=false;rig.destination=null;rig.route=[];rig.idleFor=3+this.random()*3;this.pose(world,rig,rig.resting?'sleep':'idle');if(rig===world.activeRig&&world.state==='social'){world.state='idle';world.idleFor=3.5;world.status(completed?(s.nap?'Ils se réveillent ensemble.':'Ils se sont bien amusés !'):'Petite balade');}}
   if(completed&&!s.nap)world.callbacks.socialComplete?.(s.pair.map(r=>r.petId));
  }

@@ -1,0 +1,447 @@
+
+import { read } from './storage.js?v=13.17';
+
+import {
+ MISSIONS,
+ WHEEL_PRIZES,
+ normalizeDaily,
+ dailyMissionIds,
+ localDay,
+ rewardLabel
+} from '../game/daily.js?v=13.17';
+
+const getById = id => document.getElementById(id);
+
+const dayLabel = new Intl.DateTimeFormat('fr-FR', {
+ day: 'numeric',
+ month: 'long',
+ year: 'numeric',
+ timeZone: 'UTC'
+});
+
+function prizePreview(prize) {
+ if (prize.item) {
+  const image = document.createElement('img');
+
+  image.src = './assets/shop/' + prize.item + '.png';
+  image.alt = '';
+  image.width = 320;
+  image.height = 320;
+  image.decoding = 'async';
+
+  return image;
+ }
+
+ const points = document.createElement('span');
+
+ points.textContent = '+' + prize.points;
+ points.setAttribute('aria-hidden', 'true');
+
+ return points;
+}
+
+export function mountDaily({ getHouse, openModal, commit }) {
+ const dialog = getById('dailyDialog');
+ const list = getById('dailyMissions');
+ const wheel = getById('dailyWheel');
+
+ const stage = getById('dailyWheelStage');
+ const resultCard = getById('wheelResultCard');
+ const resultMessage = getById('wheelResultMessage');
+
+ const spinButton = getById('wheelSpin');
+ const status = getById('dailyStatus');
+
+ const step = 360 / WHEEL_PRIZES.length;
+
+ let lastSpin;
+ let loading = false;
+ let working = false;
+ let spinning = false;
+ let rotation = 0;
+ let signature = '';
+ let shownPrize = null;
+
+ // ==========================================
+ // CONSTRUCTION DE LA ROUE
+ // ==========================================
+
+ const segments = WHEEL_PRIZES.map((reward, i) => {
+  const segment = document.createElement('div');
+  const preview = document.createElement('div');
+  const row = document.createElement('li');
+
+  segment.className = 'wheel-segment';
+  preview.className = 'wheel-prize-preview';
+
+  segment.style.setProperty(
+      '--segment',
+      i * step + 'deg'
+  );
+
+  preview.append(prizePreview(reward));
+  segment.append(preview);
+  wheel.append(segment);
+
+  row.textContent = rewardLabel(reward);
+
+  getById('wheelPrizeList').append(row);
+
+  return segment;
+ });
+
+ // ==========================================
+ // ROTATION DE LA ROUE
+ // ==========================================
+
+ function setWheelAngle(angle, instant = false) {
+  rotation = angle;
+
+  if (instant) {
+   wheel.classList.add('wheel-instant');
+  }
+
+  wheel.style.setProperty(
+      '--wheel-angle',
+      angle + 'deg'
+  );
+
+  if (instant) {
+   wheel.getBoundingClientRect();
+   wheel.classList.remove('wheel-instant');
+  }
+ }
+
+ // ==========================================
+ // AFFICHAGE DU RESULTAT
+ // ==========================================
+
+ function showResult(win) {
+  if (
+      win &&
+      shownPrize?.day === win.day &&
+      shownPrize?.index === win.index
+  ) {
+   return;
+  }
+
+  segments[shownPrize?.index]
+      ?.classList.remove('is-winner');
+
+  shownPrize = win;
+
+  stage.classList.toggle(
+      'has-result',
+      Boolean(win)
+  );
+
+  resultCard.hidden = !win;
+
+  if (!win) {
+   return;
+  }
+
+  const prize = WHEEL_PRIZES[win.index];
+  const reward = win.reward;
+
+  segments[win.index]
+      .classList.add('is-winner');
+
+  wheel.style.setProperty(
+      '--winner-angle',
+      win.index * step + 'deg'
+  );
+
+  getById('wheelResultPreview')
+      .replaceChildren(prizePreview(prize));
+
+  getById('wheelResultPrize').textContent =
+      rewardLabel(prize);
+
+  const detail = getById('wheelResultReward');
+
+  detail.hidden = !reward.duplicate;
+
+  detail.textContent = reward.duplicate
+      ? 'Déjà possédé · ' +
+      reward.points +
+      ' pts d’affection reçus'
+      : '';
+ }
+
+ // ==========================================
+ // ACTUALISATION DES MISSIONS
+ // ==========================================
+
+ function refresh() {
+  const house = getHouse();
+
+  if (!dialog.open || !house) {
+   return;
+  }
+
+  house.daily = normalizeDaily(
+      house.daily,
+      house.pets[0].id
+  );
+
+  const daily = house.daily;
+
+  const nextSignature = JSON.stringify([
+   daily.day,
+   daily.progress,
+   daily.claimed,
+   working
+  ]);
+
+  if (signature !== nextSignature) {
+   signature = nextSignature;
+
+   const focused =
+       document.activeElement?.dataset.mission;
+
+   const cards = dailyMissionIds(daily.day)
+       .map(id => {
+        const mission = MISSIONS[id];
+        const current = daily.progress[id];
+        const claimed = daily.claimed.includes(id);
+
+        const card = document.createElement('li');
+        const heading = document.createElement('h3');
+        const detail = document.createElement('p');
+        const label = document.createElement('span');
+        const row = document.createElement('div');
+        const button = document.createElement('button');
+
+        heading.textContent = mission.name;
+        detail.textContent = mission.detail;
+
+        label.textContent =
+            current +
+            ' / ' +
+            mission.target +
+            ' · ' +
+            rewardLabel(mission.reward);
+
+        row.className = 'mission-reward';
+        label.className = 'muted';
+
+        button.type = 'button';
+        button.dataset.mission = id;
+
+        button.textContent = claimed
+            ? 'Reçu'
+            : 'Recevoir';
+
+        button.disabled =
+            working ||
+            claimed ||
+            current < mission.target;
+
+        button.addEventListener(
+            'click',
+            () => award(id)
+        );
+
+        row.append(label, button);
+        card.append(heading, detail, row);
+
+        return card;
+       });
+
+   list.replaceChildren(...cards);
+
+   if (focused) {
+    list.querySelector(
+        '[data-mission="' +
+        focused +
+        '"]:not(:disabled)'
+    )?.focus({
+     preventScroll: true
+    });
+   }
+  }
+
+  // ======================================
+  // ETAT DE LA ROUE QUOTIDIENNE
+  // ======================================
+
+  const today = localDay();
+  const used = lastSpin?.day >= today;
+
+  const visibleWin =
+      used && !loading && !spinning
+          ? lastSpin
+          : null;
+
+  if (visibleWin) {
+   const target = -visibleWin.index * step;
+
+   if ((rotation - target) % 360 !== 0) {
+    setWheelAngle(target, true);
+   }
+  }
+
+  showResult(visibleWin);
+
+  spinButton.disabled =
+      loading ||
+      working ||
+      spinning ||
+      !lastSpin ||
+      used;
+
+  spinButton.textContent =
+      used && !spinning
+          ? 'Tour utilisé'
+          : 'Tourner gratuitement';
+
+  // ======================================
+  // MESSAGES DE DISPONIBILITE
+  // ======================================
+
+  let message = '';
+
+  if (spinning) {
+   message = 'La roue tourne…';
+
+  } else if (used) {
+   message = lastSpin.day === today
+       ? 'Prochain tour à minuit.'
+       : 'Prochain tour le ' +
+       dayLabel.format(
+           (lastSpin.day + 1) * 86400000
+       ) +
+       '.';
+
+  } else if (loading) {
+   message = 'Vérification du tour disponible…';
+
+  } else if (!lastSpin) {
+   message =
+       'Impossible de vérifier le tour. ' +
+       'Rouvre les missions pour réessayer.';
+  }
+
+  if (resultMessage.textContent !== message) {
+   resultMessage.textContent = message;
+  }
+ }
+
+ // ==========================================
+ // ATTRIBUTION DES RECOMPENSES
+ // ==========================================
+
+ async function award(id) {
+  if (working || spinning) {
+   return;
+  }
+
+  working = true;
+  status.textContent = '';
+
+  refresh();
+
+  try {
+   const update = await commit(id);
+
+   if (!update) {
+    return;
+   }
+
+   lastSpin = update.spin ?? { day: -1 };
+
+   if (id) {
+    status.textContent = update.reward
+        ? 'Récompense reçue · ' +
+        rewardLabel(update.reward)
+        : 'Cette récompense a déjà été reçue ' +
+        'ou la mission est encore en cours.';
+
+   } else if (update.reward) {
+    const target = -lastSpin.index * step;
+
+    const shown =
+        ((rotation % 360) + 360) % 360;
+
+    setWheelAngle(
+        rotation +
+        1080 +
+        ((target - shown) % 360 + 360) % 360
+    );
+
+    spinning = true;
+
+    const reduced = matchMedia(
+        '(prefers-reduced-motion: reduce)'
+    ).matches;
+
+    setTimeout(() => {
+     spinning = false;
+     refresh();
+    }, reduced ? 0 : 1600);
+   }
+
+  } catch {
+   status.textContent =
+       'Impossible d’enregistrer la récompense. ' +
+       'Réessaie dans un instant.';
+
+  } finally {
+   working = false;
+   refresh();
+  }
+ }
+
+ // ==========================================
+ // OUVERTURE DES MISSIONS QUOTIDIENNES
+ // ==========================================
+
+ getById('dailyOpen').addEventListener(
+     'click',
+     async () => {
+      if (!getHouse()) {
+       return;
+      }
+
+      openModal(dialog);
+
+      status.textContent = '';
+      loading = true;
+
+      refresh();
+
+      try {
+       lastSpin = await read('daily-wheel') ?? {
+        day: -1
+       };
+
+      } catch {
+       lastSpin = undefined;
+
+      } finally {
+       loading = false;
+
+       if (
+           !spinning &&
+           lastSpin?.day < localDay()
+       ) {
+        setWheelAngle(0, true);
+       }
+
+       refresh();
+      }
+     }
+ );
+
+ // ==========================================
+ // EVENEMENTS
+ // ==========================================
+
+ spinButton.addEventListener(
+     'click',
+     () => award(null)
+ );
+
+ return { refresh };
+}

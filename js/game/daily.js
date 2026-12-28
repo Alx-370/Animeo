@@ -1,0 +1,95 @@
+import {itemById} from './catalog.js?v=13.17';
+import {XP_PER_LEVEL} from './pet.js?v=13.17';
+
+const DAY=86400000;
+export const MISSIONS={
+ care:{name:'Prendre soin',detail:'Donne un repas, de l’eau ou un câlin qui améliore un besoin.',target:2,reward:{points:12}},
+ play:{name:'Jouer à la balle',detail:'Termine une partie complète de trois lancers.',target:1,reward:{points:14}},
+ wash:{name:'Faire une toilette',detail:'Termine le brossage, le rinçage et le séchage.',target:1,reward:{points:12}},
+ training:{name:'S’entraîner ensemble',detail:'Termine les trois essais d’une séance de dressage.',target:1,reward:{points:16}},
+ outing:{name:'Prendre l’air',detail:'Fais sortir un compagnon au jardin. La sortie se débloque à '+XP_PER_LEVEL+' XP.',target:1,reward:{item:'ball-mint'}}
+};
+const rotation=[['play','wash'],['training','outing'],['wash','training'],['play','outing'],['training','play'],['wash','outing']];
+export const WHEEL_PRIZES=[{points:8},{item:'bandana'},{points:14},{item:'rug'},{points:20},{item:'garden-flowers'}];
+const itemPrizes=new Set([...Object.values(MISSIONS).map(mission=>mission.reward),...WHEEL_PRIZES].flatMap(reward=>reward.item?[reward.item]:[]));
+
+export function localDay(now=Date.now()){
+ const date=new Date(now);
+ return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/DAY;
+}
+export function dailyMissionIds(day){return ['care',...rotation[day%rotation.length]];}
+export function normalizeDaily(input,family,now=Date.now()){
+ const today=localDay(now),savedDay=input?.day;
+ const day=Number.isSafeInteger(savedDay)&&savedDay>=today&&savedDay<4000000?savedDay:today;
+ const sameDay=savedDay===day,keys=dailyMissionIds(day);
+ const progress=Object.fromEntries(keys.map(id=>{
+  const value=sameDay?input.progress?.[id]:0;
+  return [id,Number.isSafeInteger(value)?Math.min(MISSIONS[id].target,Math.max(0,value)):0];
+ }));
+ return {
+  family:typeof input?.family==='string'&&input.family.length>0&&input.family.length<=80?input.family:family,
+  day,progress,
+  claimed:sameDay&&Array.isArray(input.claimed)?keys.filter(id=>input.claimed.includes(id)&&progress[id]===MISSIONS[id].target):[],
+  pointsEarned:Number.isSafeInteger(input?.pointsEarned)&&input.pointsEarned>=0?Math.min(input.pointsEarned,1e9):0,
+  itemsEarned:Array.isArray(input?.itemsEarned)?[...new Set(input.itemsEarned.filter(id=>itemPrizes.has(id)))]:[]
+ };
+}
+
+export function recordDaily(house,id,now=Date.now()){
+ const daily=house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ if(!Object.hasOwn(daily.progress,id)||daily.progress[id]>=MISSIONS[id].target)return false;
+ daily.progress[id]++;
+ return true;
+}
+
+export function rewardLabel(reward){
+ return reward.item?itemById(reward.item).name:reward.points+' pts d’affection'+(reward.duplicate?' · objet déjà possédé':'');
+}
+
+function grantReward(house,reward){
+ if(reward.item&&!house.owned.includes(reward.item)){
+  house.owned.push(reward.item);
+  if(!house.daily.itemsEarned.includes(reward.item))house.daily.itemsEarned.push(reward.item);
+  return reward;
+ }
+ const points=reward.item?itemById(reward.item).price:reward.points;
+ house.wallet=Math.min(1e9,house.wallet+points);
+ house.daily.pointsEarned=Math.min(1e9,house.daily.pointsEarned+points);
+ return reward.item?{points,duplicate:true}:reward;
+}
+
+export function claimDaily(house,id,now=Date.now()){
+ const daily=house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ if(!Object.hasOwn(daily.progress,id)||daily.claimed.includes(id)||daily.progress[id]<MISSIONS[id].target)return null;
+ daily.claimed.push(id);
+ return grantReward(house,MISSIONS[id].reward);
+}
+
+export function spinDaily(house,lastSpin,now=Date.now(),random=Math.random){
+ const day=localDay(now);
+ if(lastSpin?.day>=day)return null;
+ house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ const index=Math.floor(random()*WHEEL_PRIZES.length);
+ return {day,index,reward:grantReward(house,WHEEL_PRIZES[index])};
+}
+
+// Keep rewards earned in another tab when an ordinary game save writes an older snapshot.
+export function mergeDaily(house,stored,now=Date.now()){
+ house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ if(!stored?.daily||stored.daily.family!==house.daily.family)return;
+ const previous=normalizeDaily(stored.daily,house.daily.family,now);
+ if(previous.day>house.daily.day){
+  Object.assign(house.daily,{day:previous.day,progress:{...previous.progress},claimed:[...previous.claimed]});
+ }
+ const current=house.daily;
+ if(previous.day===current.day){
+  for(const id of dailyMissionIds(current.day))current.progress[id]=Math.max(current.progress[id],previous.progress[id]);
+  current.claimed=[...new Set([...current.claimed,...previous.claimed])];
+ }
+ house.wallet=Math.min(1e9,house.wallet+Math.max(0,previous.pointsEarned-current.pointsEarned));
+ current.pointsEarned=Math.max(current.pointsEarned,previous.pointsEarned);
+ for(const id of previous.itemsEarned){
+  if(!current.itemsEarned.includes(id))current.itemsEarned.push(id);
+  if(!house.owned.includes(id))house.owned.push(id);
+ }
+}

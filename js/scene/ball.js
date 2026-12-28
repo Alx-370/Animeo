@@ -21,7 +21,7 @@ export function prepareBallGrip(rig){
  head.add(tip);rig.ballGrip=tip;
 }
 export function ballScale(rig){
- return T.MathUtils.clamp((rig.species==='dog'?.96:.63)*(rig.growth?.factor??1),.36,1);
+ return T.MathUtils.clamp((rig.species==='pony'?1:rig.species==='dog'?.96:.63)*(rig.growth?.factor??1),.36,1);
 }
 export function ballRadius(rig){return .131*ballScale(rig);} // includes the decorative stripes
 export function gripPosition(rig,radius=ballRadius(rig)){
@@ -43,5 +43,5 @@ export function approachDistance(rig){
  const tip=(rig.ballGrip||rig.feed.muzzle).getWorldPosition(new T.Vector3());
  const local=rig.root.worldToLocal(tip);
  // The standing head and paws remain behind the toy while the animal approaches.
- return Math.max(Math.hypot(local.x,local.z)+ballRadius(rig)+.045,(rig.species==='dog'?.82:.48)*(rig.growth?.factor??1)+ballRadius(rig));
+ return Math.max(Math.hypot(local.x,local.z)+ballRadius(rig)+.045,(rig.species==='pony'?.94:rig.species==='dog'?.82:.48)*(rig.growth?.factor??1)+ballRadius(rig));
 }

@@ -1,8 +1,12 @@
 import * as T from '../../vendor/three.module.js';
 
-// Both source rigs point forward along local +Z, with the head's origin at the skull.
+// The source rigs point forward along local +Z, with the head's origin at the skull.
 const AXIS=new T.Vector3(1,0,0),temp=new T.Vector3(),q=new T.Quaternion(),offset=new T.Quaternion();
 export function prepareFeeding(rig){
+ if(rig.species==='pony'){
+  const muzzle=new T.Object3D();muzzle.name='MouthContact';muzzle.position.set(0,-.055,.16);
+  rig.headBone?.add(muzzle);rig.feed={bones:[],muzzle};return rig;
+ }
  const isDog=rig.species==='dog',angles={Spine:.015,Chest:.025,Neck1:1.04,Neck2:.67,Head:-.11,Jaw:.12};
  for(const side of ['L','R'])Object.assign(angles,{
   ['Front_Upper_'+side]:.56,['Front_Lower_'+side]:-1.88,['Front_Pastern_'+side]:.05,['Front_Paw_'+side]:1.27,
@@ -40,6 +44,7 @@ export function applyFeedingPose(rig,weight,phase,kind,blend=1,pitch=1){
 // Calculate the exact crouch and horizontal approach using the current animal size.
 // The mouth reaches the interior of the bowl; the body is kept outside the rim clearance.
 export function feedingTarget(rig,kind,bowlHeight=.115,radius=.25,inner=.19){
+ if(rig.species==='pony')return {forward:Math.max(radius+.04,.81*rig.growth.factor)};
  const ground=rig.normalizer.position.y;rig.normalizer.position.y=0;
  const f=rig.feed,original=f.bones.map(b=>b.bone.quaternion.clone()),hip=f.hips?.position.clone();
  const paws=['Front_Paw_L','Front_Paw_R'].map(n=>rig.model.getObjectByName(n)).filter(Boolean);
