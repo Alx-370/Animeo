@@ -36,7 +36,12 @@ export class CareEffects {
     STREAMS*DROPS_PER_STREAM
    );
    this.spray.name='showerSpray';this.spray.frustumCulled=false;this.spray.visible=false;
-   this.spray.instanceMatrix.setUsage(T.DynamicDrawUsage);this.scene.add(this.spray);
+   const instanceMatrix=this.spray.instanceMatrix;
+   instanceMatrix.setUsage(
+    /** @type {Parameters<typeof instanceMatrix.setUsage>[0]} */
+    (T.DynamicDrawUsage)
+   );
+   this.scene.add(this.spray);
   }
   const outlet=this.room.showerOutlet.getWorldPosition(new T.Vector3());
   const previous=this.spray.visible?this.sprayProgress:progress;

@@ -184,6 +184,7 @@
 }
 .contest-ribbon-beauty .contest-ribbon-seal { background: none; clip-path: none; }
 .contest-ribbon-beauty i {
+  --petal-angle: 0deg;
   position: absolute;
   top: 2%;
   left: 36%;

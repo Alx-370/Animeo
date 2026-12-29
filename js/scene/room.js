@@ -39,18 +39,7 @@ function plant(x,z,parent){
  for(let i=0;i<11;i++){const a=i*2.399, y=.57+(i%4)*.085, r=.14+(i%3)*.06;const leaf=sphere(.105,.025,.23,i%2?'rgb(98, 143, 97)':'rgb(121, 156, 101)',x+Math.cos(a)*r,y,z+Math.sin(a)*r,parent);leaf.rotation.set(.45*Math.sin(a),a,.6*Math.cos(a));const stem=cyl(.012,.012,y-.31,'rgb(101, 124, 78)',x+Math.cos(a)*r*.35,(y+.31)/2,z+Math.sin(a)*r*.35,parent,8);stem.rotation.z=-Math.cos(a)*.25;}
 }
 
-/**
- * @typedef {object} FeedingBowl
- * @property {T.Group} group
- * @property {T.Group} fill
- * @property {number} level
- * @property {number} radius
- * @property {number} inner
- * @property {T.Vector3} point
- * @property {(value: number) => void} setLevel
- */
-
-/** @returns {FeedingBowl} */
+/** @typedef {ReturnType<typeof bowl>} FeedingBowl */
 function bowl(x,z,color,parent,water=false){
  const group=new T.Group();group.position.set(x,0,z);group.scale.set(.80,1,.80);parent.add(group);
  const pts=[new T.Vector2(.03,.02),new T.Vector2(.23,.02),new T.Vector2(.31,.075),new T.Vector2(.32,.14),new T.Vector2(.29,.145),new T.Vector2(.24,.065),new T.Vector2(.03,.065)];
@@ -58,11 +47,15 @@ function bowl(x,z,color,parent,water=false){
  const fill=new T.Group();group.add(fill);let surface=null;
  if(water){surface=cyl(.236,.23,.012,'rgb(148, 207, 226)',0,.097,0,fill);surface.material.roughness=.15;surface.material.metalness=.05;}
  else for(let i=0;i<21;i++){const a=i*2.399,r=.20*Math.sqrt(i/21);sphere(.035,.024,.027,i%3?'rgb(179, 123, 72)':'rgb(132, 84, 49)',Math.cos(a)*r,.082+(i%3)*.008,Math.sin(a)*r,fill);}
- const result={group,fill,level:0,radius:.256,inner:.192,point:new T.Vector3(x,0,z+.55),setLevel(value){
+ const result={
+  group,fill,level:0,radius:.256,inner:.192,point:new T.Vector3(x,0,z+.55),
+  /** @param {number} value */
+  setLevel(value){
    this.level=T.MathUtils.clamp(value,0,1);fill.visible=this.level>.015;
    if(surface){surface.position.y=.069+.035*this.level;surface.scale.x=surface.scale.z=.92+.08*this.level;}
    else{const count=Math.ceil(this.level*fill.children.length);fill.children.forEach((pellet,i)=>pellet.visible=i<count);}
-  }};
+  }
+ };
  result.setLevel(water?1:0);return result;
 }
 
@@ -293,7 +286,11 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   kitchenBowl=Object.assign(dish,{
    showMeal(id){
     const colors=MEAL_COLORS[id];
-    if(colors)dish.fill.children.forEach((piece,i)=>piece.material.color.set(colors[i%3===0?1:0]));
+    if(colors)dish.fill.children.forEach((piece,i)=>{
+     if(piece instanceof T.Mesh&&piece.material instanceof T.MeshStandardMaterial){
+      piece.material.color.set(colors[i%3===0?1:0]);
+     }
+    });
     dish.group.visible=true;dish.setLevel(1);
    }
   });

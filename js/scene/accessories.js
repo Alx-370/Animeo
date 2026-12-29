@@ -95,7 +95,11 @@ function moonCollar(group){
  moon.moveTo(.10,.22);moon.bezierCurveTo(-.22,.31,-.37,-.08,-.13,-.24);
  moon.bezierCurveTo(.04,-.35,.20,-.26,.24,-.13);
  moon.bezierCurveTo(-.03,-.23,-.19,.07,.10,.22);moon.closePath();
- const pendant=mesh(group,new T.ExtrudeGeometry(moon,{depth:.028,bevelEnabled:false}),GOLD,0,-1.31,.24,true);
+ const extrudeOptions=/** @type {ConstructorParameters<typeof T.ExtrudeGeometry>[1]} */ ({
+  depth:.028,
+  bevelEnabled:false
+ });
+ const pendant=mesh(group,new T.ExtrudeGeometry(moon,extrudeOptions),GOLD,0,-1.31,.24,true);
  pendant.rotation.z=-.20;
  sphere(group,'#faf0ce',.10,-1.42,.275,.04,.04,.025);
 }
@@ -194,7 +198,7 @@ function disposeAccessory(group){
 
 const awardFit={
  cat:{center:[-.051,-.020,.012],scale:.20,yaw:-1.08,bandDepth:.25},
- dog:{center:[0,-.103,.122],scale:.45},
+ dog:{center:[-.111,-.032,.024],scale:.39,yaw:-1.08,bandDepth:.27},
  pony:{center:[-.152,-.012,-.023],scale:.56,yaw:-1.11,bandDepth:.29}
 };
 
