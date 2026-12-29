@@ -2,12 +2,15 @@ import {personalityOf} from './game/personality.js?v=13.17';
 import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
 import {mountPreferences} from './core/preferences.js?rev=vue-iphone';
 import {read,write,writeGame} from './core/storage.js?v=13.17';
-import {mountDaily} from './core/daily-ui.js';
+import {mountDaily} from './core/daily-ui.js?rev=types-missions';
 import {mountCityMap} from './core/city-map.js?rev=sorties-ville-groupe';
 import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=onglets-iphone';
 import {mountKitchen} from './core/kitchen-ui.js';
+import {mountRoomCustomization} from './core/room-customization-ui.js?rev=selection-3d';
+import {drawFinishPreview,drawRoomPreview} from './scene/finish-preview.js?rev=raycaster';
+import {normalizeRoomFinishes} from './game/room-customization.js?rev=selection-3d';
 import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
-import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?v=13.17';
+import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?rev=missions-jour';
 import {mountPhotoAlbum} from './core/photo-album.js?rev=album';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
 import {levelProgress,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?v=13.17';
@@ -19,7 +22,7 @@ import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,beautyCrite
 import {collectWaste,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?v=13.17';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
-import {AnimalScene} from './scene/animal-scene.js?rev=xp-classement';
+import {AnimalScene} from './scene/animal-scene.js?rev=selection-3d';
 import {cityAreaName} from './scene/city-areas.js';
 import {completeCityActivity} from './game/city-activities.js?rev=jeux-ville-groupe';
 const getById=id=>document.getElementById(id);
@@ -327,17 +330,28 @@ function saveWasteLocations(persist=false){
  for(const rig of world.rigs)if(!rig.cityPlace&&setCleanlinessLocation(house,rig.petId,rig.outside))changed=true;
  if(changed||persist)save();
 }
+const trainingHints={
+ sequence:'Mémorise les commandes, puis rejoue-les dans le bon ordre.',
+ hold:'Donne le signal, puis termine le geste quand le curseur atteint la zone verte.',
+ timing:'Donne le signal quand le curseur entre dans la zone verte.'
+};
 function renderTrainingMenu(){
  const select=getById('trainingSkill');
+ const skills=skillsFor(pet.species);
  if(select.dataset.pet!==pet.id){
   select.replaceChildren();
-  for(const [id,skill] of skillsFor(pet.species)){const option=document.createElement('option');option.value=id;option.textContent=skill.label;select.append(option);}
+  for(const [id,skill] of skills){const option=document.createElement('option');option.value=id;option.textContent=skill.label;select.append(option);}
   select.dataset.pet=pet.id;
   getById('trainingResult').textContent='';
  }
- const score=pet.profile.skills?.[select.value]??0,blocked=trainingBlock(pet);
- getById('trainingStart').disabled=Boolean(blocked)||!world?.ready||world.contextLost;
- getById('trainingProgressText').textContent=blocked||'Maîtrise actuelle : '+score+' %';
+ const skill=skills.find(([id])=>id===select.value)?.[1];
+ const score=pet.profile.skills?.[select.value]??0;
+ const blocked=trainingBlock(pet)||(!world?.ready||world.contextLost?'La scène 3D est indisponible pour le moment.':'');
+ getById('trainingStart').disabled=Boolean(blocked);
+ getById('trainingMastery').value=score;
+ setTrainingText('trainingMasteryValue',score+' %');
+ setTrainingText('trainingSkillHint',trainingHints[skill?.mode]??'');
+ setTrainingText('trainingProgressText',blocked);
 }
 const latestBeautyOutfits=new Map();
 function renderContestEvent(){
@@ -399,6 +413,7 @@ function commitContest(performance){
    const snapshot=structuredClone(current);
    mergeSavedRewards(snapshot,previous);
    const result=recordContest(snapshot,performance);
+   if(result)recordDaily(snapshot,'contest');
    return result?{house:snapshot,result}:null;
   });
   if(!saved||house!==current)return null;
@@ -454,6 +469,12 @@ function renderTrainingRound(){
  const {skill,phase,trial,total,sequence,step,feedback}=lesson;
  const ratio=lessonRatio(lesson),meter=getById('trainingTrack');
  const timed=skill.mode!=='sequence',inZone=timed&&ratio>=lesson.lower&&ratio<=lesson.upper;
+ const trialProgress=getById('trainingTrialProgress'),completed=phase==='feedback'?trial:trial-1;
+ if(trialProgress.max!==total)trialProgress.max=total;
+ if(trialProgress.value!==completed)trialProgress.value=completed;
+ const round=getById('trainingRound');
+ if(round.dataset.phase!==phase)round.dataset.phase=phase;
+ meter.toggleAttribute('data-in-zone',inZone);
  meter.hidden=!timed||phase!=='go';
  if(!meter.hidden){
   meter.style.setProperty('--target-start',lesson.lower*100+'%');meter.style.setProperty('--target-end',lesson.upper*100+'%');
@@ -492,7 +513,9 @@ function trainingTick(dt){
 getById('trainingOpen').addEventListener('click',()=>{
  if(!pet||!world?.ready)return;
  if(mobileActions.open)closeModal(mobileActions);
- getById('trainingPanel').hidden=false;renderTrainingMenu();getById('trainingSkill').focus();
+ const panel=getById('trainingPanel');
+ panel.hidden=false;renderTrainingMenu();
+ panel.scrollIntoView({block:'nearest'});getById('trainingSkill').focus({preventScroll:true});
  syncMobileNav();
 });
 getById('trainingSkill').addEventListener('change',()=>{getById('trainingResult').textContent='';renderTrainingMenu();});
@@ -510,7 +533,7 @@ getById('trainingStart').addEventListener('click',()=>{
  getById('trainingClose').textContent='Arrêter';
  const commands=getById('trainingCommands'),{skill}=lesson;
  for(const key of skill.choices||['act']){
-  const button=document.createElement('button');button.type='button';
+  const button=document.createElement('button');button.type='button';button.className='call-button';
   if(key==='act')button.id='trainingCommand';else button.textContent=commandLabel(key);
   button.addEventListener('click',()=>{
    if(!lesson||world.paused||world.contextLost)return;
@@ -723,12 +746,14 @@ function loadWorld(){
     if(result)results.push({name:companion.name,joy:Math.round(result.changes.play)});
    }
    if(!results.length)return;
+   recordDaily(house,'city',now);
    render();save();queueSync();void audio.effect();
    feedback(results.map(({name,joy})=>name+(joy>0?' +'+joy+' en joie':' a déjà sa joie au maximum')).join(' · '));
    return;
   }
   const result=completeCityActivity(house.pets.find(companion=>companion.id===participant),action,now,house.equipped);
   if(!result)return;
+  recordDaily(house,'city',now);
   render();save();queueSync();
   const changes=Object.entries(result.changes).map(([key,amount])=>({key,amount:Math.round(amount)}))
    .filter(({amount})=>amount!==0)
@@ -939,17 +964,47 @@ function renderProfileAccessories(){
 }
 const shopIcons={bowls:'food',bed:'sleep',toys:'play',groom:'wash',rug:'rug',plant:'plant',cushion:'sofa','bath-brush':'wash','bath-towels':'home','bath-tiles':'water','ball-mint':'play','ball-berry':'play','garden-flowers':'plant','garden-fountain':'water','garden-pergola':'home','litter-tray':'paw','waste-picker':'wash','stable-kit':'home'};
 const SHOP_PROPERTY='Propriété et famille';
+const SHOP_CUSTOMIZATION='Personnalisation';
+const roomCustomization=mountRoomCustomization({
+ getHouse:()=>house,
+ getOriginalColor:id=>world?.room?.originalColors.get(id)??'#809b87',
+ inheritsFinish:(id,key)=>world?.room.finishes.parts.get(id)?.some(part=>part.key===key&&part.base)??false,
+ drawPreview(canvas,{mode,roomId,id,angle,zoom,values,affected}){
+  if(!world?.ready||world.contextLost||world.outside)return null;
+  try{
+   return mode==='room'
+    ?drawRoomPreview(world,canvas,{roomId,id,angle,zoom,values,saved:house.roomFinishes,affected})
+    :drawFinishPreview(world.renderer,canvas,world.room,id,values);
+  }
+  catch(error){console.error('Aperçu de la finition',error);return null;}
+ },
+ apply(finishes,affected){
+  if(!affected.size||!house||!idleForShop())return false;
+  const draft=structuredClone(house);
+  draft.roomFinishes=normalizeRoomFinishes(finishes);
+  try{
+   for(const id of affected)world.room.finishes.apply(id,draft.roomFinishes);
+  }catch(error){
+   for(const id of affected)world.room.finishes.apply(id,house.roomFinishes);
+   toast(error.message||'La finition n’a pas pu être appliquée.');
+   return false;
+  }
+  house=draft;pet=activePet(house);render();save();
+  toast('Finitions enregistrées.');
+  return true;
+ }
+});
 const shopCategories=[
  ['Soins','bowls','food'],['Accessoires','bandana','paw'],['Propreté','litter-tray','wash'],
  ['Décoration','plant','plant'],['Balles','ball-berry','play'],['Jardin','garden-pergola','home'],
- [SHOP_PROPERTY,'extension-1','home']
+ [SHOP_CUSTOMIZATION,'','sofa'],[SHOP_PROPERTY,'extension-1','home']
 ];
 let shopCategory='Soins',shopOutside;
 const shopCategoryButtons=new Map();
 for(const [category,preview,icon] of shopCategories){
  const button=document.createElement('button');
  const label=document.createElement('span');label.className='shop-category-name';label.textContent=category;
- button.type='button';button.className='shop-category';button.classList.toggle('shop-category-property',category===SHOP_PROPERTY);
+ button.type='button';button.className='shop-category';button.classList.toggle('shop-category-property',category===SHOP_PROPERTY||category===SHOP_CUSTOMIZATION);
  button.setAttribute('aria-controls','shopCatalog');
  button.append(shopArtwork(icon,preview),label);
  button.addEventListener('click',()=>{
@@ -979,8 +1034,11 @@ function renderShop(){
  }
  for(const [name,button] of shopCategoryButtons)button.setAttribute('aria-pressed',String(name===shopCategory));
  const showProperty=shopCategory===SHOP_PROPERTY;
- host.hidden=showProperty;property.hidden=!showProperty;
+ const showCustomization=shopCategory===SHOP_CUSTOMIZATION;
+ host.hidden=showProperty||showCustomization;property.hidden=!showProperty;
+ getById('shopCustomization').hidden=!showCustomization;
  getById('shopSectionTitle').textContent=shopCategory;
+ if(showCustomization){roomCustomization.render();return;}
  if(showProperty){
   const nextExpansion=EXPANSIONS[house.expansion];
   const expansion=shopRow('home',nextExpansion?.name??'Propriété agrandie',nextExpansion?.description??'Toutes les extensions sont déverrouillées.',nextExpansion?'Agrandir · '+nextExpansion.price+' pts':'Terminé',!nextExpansion||house.wallet<nextExpansion.price,()=>shopChange('expansion',false),{preview:'extension-'+Math.min(house.expansion+1,EXPANSIONS.length)});

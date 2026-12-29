@@ -1,6 +1,6 @@
 import {roamDelay} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
-import {createRoom,createGarden,createToyBall} from './room.js?rev=rincage-douche';
+import {createRoom,createGarden,createToyBall} from './room.js?rev=selection-3d';
 import {cityAreaName,createCityArea} from './city-areas.js';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
 import {RoomLighting} from './lighting.js?v=13.17';
@@ -83,7 +83,7 @@ export class AnimalScene {
   const hemi=new T.HemisphereLight('rgb(255, 247, 230)','rgb(154, 167, 149)',1.65);this.scene.add(hemi);
   const sun=new T.DirectionalLight('rgb(255, 230, 188)',2.2);sun.position.set(-4.2,6,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:5,bottom:-5,near:.5,far:16});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;this.scene.add(sun);
   const fill=new T.DirectionalLight('rgb(219, 232, 255)',.55);fill.position.set(3,3,-2);this.scene.add(fill);
-  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
+  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom,roomFinishes:house.roomFinishes});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
   this.root=new T.Group();this.root.position.set(.1,.015,.7);this.root.rotation.y=.72;this.scene.add(this.root);
   this.ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));this.plane=new T.Plane(new T.Vector3(0,1,0),0);
   this.host.replaceChildren(this.canvas);
@@ -129,7 +129,7 @@ export class AnimalScene {
  reconfigureRoom(house){
   if(this.disposed||!this.ready)throw new Error('La maison n’est pas encore prête.');
   this.social?.stop(this);const staging=new T.Group();let next;
-  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom});}
+  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom,roomFinishes:house.roomFinishes});}
   catch(e){this.disposeObject(staging);throw e;}
   const old=this.room,oldGarden=this.garden;
   let nextGarden,nextGardenBall;
@@ -137,7 +137,7 @@ export class AnimalScene {
    if(oldGarden&&house.expansion!==this.expansion)nextGarden=createGarden(staging,{expansion:house.expansion,equipped:house.equipped});
    else if(oldGarden&&ballFor(this.equipped).body!==ballFor(house.equipped).body)nextGardenBall=createToyBall(house.equipped);
   }
-  catch(e){this.disposeObject(staging);throw e;}
+  catch(e){next.finishes.dispose();this.disposeObject(staging);throw e;}
   if(nextGarden){nextGarden.ball.position.copy(oldGarden.ball.position);this.scene.add(nextGarden.group);oldGarden.group.removeFromParent();this.garden=nextGarden;this.disposeObject(oldGarden.group);}
   if(nextGardenBall){
    const oldBall=this.garden.ball;
@@ -155,7 +155,7 @@ export class AnimalScene {
    else{rig.root.position.copy(this.safePoint(rig.root.position.x,rig.root.position.z,rig));rigPlay(rig,'idle');rig.idleFor=3;}
   }
   this.bedSlot=this.activeRig.bed;this.destination=null;this.route=[];this.state=this.resting?'sleeping':'idle';this.anim=this.activeRig.anim;this.idleFor=3;this.ballMotion=null;this.ballCarried=false;this.ballPickup=null;this.updateLighting();
-  this.syncArea();this.disposeObject(old.group);this.resize();return true;
+  this.syncArea();old.finishes.dispose();this.disposeObject(old.group);this.resize();return true;
  }
 
  reconfigureGarden(equipped){
@@ -1300,6 +1300,7 @@ export class AnimalScene {
   }))this.canvas.removeEventListener(name,fn);
 
   this.effects.dispose();
+  this.room.finishes.dispose();
 
   this.scene.traverse(o=>{
    o.geometry?.dispose();

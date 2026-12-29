@@ -1,4 +1,6 @@
 
+import {normalizeRoomFinishes} from './room-customization.js?rev=selection-3d';
+
 import {
  createPet,
  validatePet,
@@ -52,7 +54,7 @@ import {
 import {
  normalizeDaily,
  recordDaily
-} from './daily.js?v=13.17';
+} from './daily.js?rev=missions-jour';
 import {normalizeKitchen} from './kitchen.js';
 
 export {
@@ -128,6 +130,7 @@ export function createHouse(pet) {
   expansion: 0,
   kitchen: null,
   bathroom: false,
+  roomFinishes: {},
   owned: [],
   equipped: [],
   waterLevel: 1,
@@ -287,6 +290,7 @@ export function normalizeHouse(input) {
 
   kitchen: input.expansion>=KITCHEN_EXTENSION.expansion?normalizeKitchen(input.kitchen,ids):null,
   bathroom,
+  roomFinishes:normalizeRoomFinishes(input.roomFinishes),
 
   owned,
 
@@ -529,6 +533,7 @@ export function care(
      ['food', 'water', 'love'].includes(key)
  ) {
   recordDaily(h, 'care', now);
+  recordDaily(h, {food:'meal',water:'drink',love:'bond'}[key], now);
  }
 
  return {

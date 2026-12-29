@@ -2,6 +2,7 @@
 import * as T from '../../vendor/three.module.js';
 import {RoundedBoxGeometry} from '../../vendor/addons/geometries/RoundedBoxGeometry.js';
 import {ballFor,ITEMS} from '../game/catalog.js?v=13.17';
+import {createRoomFinishes,finishParts,tagFinish} from './room-finishes.js?rev=selection-3d';
 
 const colors={cream:'rgb(249, 238, 220)',wood:'rgb(183, 133, 87)',sage:'rgb(142, 170, 141)',clay:'rgb(197, 113, 83)',white:'rgb(251, 248, 237)',wall:'rgb(230, 225, 211)'};
 
@@ -34,16 +35,19 @@ function woodTexture(){const c=document.createElement('canvas');c.width=512;c.he
 
 function rugTexture(){const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#d5debc';ctx.fillRect(0,0,256,256);for(let i=0;i<256;i+=4){ctx.fillStyle=i%8?'#dce4c7':'#bccaa3';ctx.fillRect(i,0,1,256);ctx.fillRect(0,i,256,1);}const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t;}
 
-function plant(x,z,parent){
- cyl(.23,.18,.31,colors.clay,x,.155,z,parent);cyl(.21,.21,.025,'rgb(104, 77, 52)',x,.32,z,parent);
+function plant(x,z,parent,finish){
+ const pot=cyl(.23,.18,.31,colors.clay,x,.155,z,parent);
+ if(finish)pot.userData.finishTarget=finish;
+ cyl(.21,.21,.025,'rgb(104, 77, 52)',x,.32,z,parent);
  for(let i=0;i<11;i++){const a=i*2.399, y=.57+(i%4)*.085, r=.14+(i%3)*.06;const leaf=sphere(.105,.025,.23,i%2?'rgb(98, 143, 97)':'rgb(121, 156, 101)',x+Math.cos(a)*r,y,z+Math.sin(a)*r,parent);leaf.rotation.set(.45*Math.sin(a),a,.6*Math.cos(a));const stem=cyl(.012,.012,y-.31,'rgb(101, 124, 78)',x+Math.cos(a)*r*.35,(y+.31)/2,z+Math.sin(a)*r*.35,parent,8);stem.rotation.z=-Math.cos(a)*.25;}
 }
 
 /** @typedef {ReturnType<typeof bowl>} FeedingBowl */
-function bowl(x,z,color,parent,water=false){
+function bowl(x,z,color,parent,water=false,finish){
  const group=new T.Group();group.position.set(x,0,z);group.scale.set(.80,1,.80);parent.add(group);
  const pts=[new T.Vector2(.03,.02),new T.Vector2(.23,.02),new T.Vector2(.31,.075),new T.Vector2(.32,.14),new T.Vector2(.29,.145),new T.Vector2(.24,.065),new T.Vector2(.03,.065)];
  const mesh=new T.Mesh(new T.LatheGeometry(pts,40),material(color,.4));mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);torus(.30,.017,color,0,.137,0,group);
+ if(finish)finishParts(group,finish);
  const fill=new T.Group();group.add(fill);let surface=null;
  if(water){surface=cyl(.236,.23,.012,'rgb(148, 207, 226)',0,.097,0,fill);surface.material.roughness=.15;surface.material.metalness=.05;}
  else for(let i=0;i<21;i++){const a=i*2.399,r=.20*Math.sqrt(i/21);sphere(.035,.024,.027,i%3?'rgb(179, 123, 72)':'rgb(132, 84, 49)',Math.cos(a)*r,.082+(i%3)*.008,Math.sin(a)*r,fill);}
@@ -60,7 +64,7 @@ function bowl(x,z,color,parent,water=false){
 }
 
 function picture(x,y,w,h,parent,color){
- box(w+.07,h+.07,.045,'rgb(146, 106, 73)',x,y,-3.04,parent);
+ box(w+.07,h+.07,.045,'rgb(146, 106, 73)',x,y,-3.04,parent).userData.finishTarget='pictures';
  box(w,h,.048,'rgb(252, 243, 223)',x,y,-3.008,parent);
  const shape=new T.Shape();shape.moveTo(-w*.38,-h*.33);shape.lineTo(-w*.16,h*.2);shape.lineTo(w*.03,-h*.05);shape.lineTo(w*.19,h*.13);shape.lineTo(w*.39,-h*.33);shape.closePath();
  const art=new T.Mesh(new T.ShapeGeometry(shape),material(color));art.position.set(x,y,-2.974);parent.add(art);
@@ -74,23 +78,28 @@ function picture(x,y,w,h,parent,color){
 export function createKitchenStation(){
  const group=new T.Group();group.name='kitchenStation';
  const sage='#78928a',wood='#c99564',cream='#eedfc7',brass='#dfb575';
- rounded(2.42,.84,.69,.045,sage,0,.42,0,group);
- rounded(2.50,.095,.77,.033,wood,0,.86,0,group);
+ tagFinish(rounded(2.42,.84,.69,.045,sage,0,.42,0,group),'cabinets','body');
+ rounded(2.50,.095,.77,.033,wood,0,.86,0,group).userData.finishTarget='counter';
  for(const x of [-.80,0,.80]){
-  rounded(.72,.63,.055,.028,'#92a59a',x,.44,.355,group);
-  rounded(.19,.035,.038,.011,brass,x,.63,.392,group);
+  tagFinish(rounded(.72,.63,.055,.028,'#92a59a',x,.44,.355,group),'cabinets','doors');
+  rounded(.19,.035,.038,.011,brass,x,.63,.392,group).userData.finishTarget='kitchenHandles';
  }
+ const shelfStart=group.children.length;
  rounded(1.94,.075,.36,.025,wood,0,1.52,-.19,group);
  for(const x of [-.79,.79])box(.065,.20,.09,wood,x,1.41,-.29,group);
+ finishParts(group,'kitchenShelf',shelfStart);
  for(const [x,color,h] of [[-.64,'#b67e64',.23],[-.29,'#7fa2a8',.29],[.08,'#d7ad72',.18]]){
-  cyl(.08,.084,h,color,x,1.56+h/2,-.18,group,20);
-  cyl(.086,.086,.036,cream,x,1.57+h,-.18,group,20);
+  tagFinish(cyl(.08,.084,h,color,x,1.56+h/2,-.18,group,20),'jars',x<-.4?'left':x<0?'middle':'right');
+  tagFinish(cyl(.086,.086,.036,cream,x,1.57+h,-.18,group,20),'jars','lids',false);
  }
- const dish=bowl(-.69,.06,'#d1886d',group);dish.group.position.y=.905;
+ const dish=bowl(-.69,.06,'#d1886d',group,false,'prepBowl');dish.group.position.y=.905;
+ const boardStart=group.children.length;
  rounded(.61,.037,.39,.015,cream,.03,.927,.095,group);
  rounded(.11,.038,.15,.02,cream,.385,.927,.095,group);
+ finishParts(group,'cuttingBoard',boardStart);
  for(const x of [-.08,.05,.16])sphere(.045,.037,.051,'#d78549',x,.977,.085,group);
  const pot=cyl(.15,.115,.22,'#bb886a',.78,1.02,-.025,group,20);
+ pot.userData.finishTarget='kitchenPlant';
  torus(.148,.013,cream,pot.position.x,1.12,pot.position.z,group);
  for(let i=0;i<6;i++){
   const angle=i*2.399;
@@ -110,26 +119,38 @@ function createBrush(parent,color,bristles){
  const brush=new T.Group();brush.name='washBrush';parent.add(brush);
  rounded(.30,.075,.17,.025,color,0,0,0,brush);
  rounded(.17,.065,.08,.022,color,.19,0,0,brush);
- for(let x=-2;x<=2;x++)for(let z=-1;z<=1;z++)cyl(.009,.009,.05,bristles,x*.045,-.06,z*.045,brush,6);
+ for(const mesh of brush.children)tagFinish(mesh,'brush','handle');
+ for(let x=-2;x<=2;x++)for(let z=-1;z<=1;z++)tagFinish(cyl(.009,.009,.05,bristles,x*.045,-.06,z*.045,brush,6),'brush','bristles',false);
  return brush;
 }
 
+const REAR_WALL_Z=-3.24;
+const SHOWER_DEPTH=.14,SHOWER_REAR=REAR_WALL_Z+.08;
+const SHOWER_FRONT=.96,SHOWER_CENTER=(SHOWER_REAR+SHOWER_FRONT)/2;
+const SHOWER_HALF_LENGTH=(SHOWER_FRONT-SHOWER_REAR)/2;
+const SHOWER_PANEL_Z=SHOWER_REAR+SHOWER_DEPTH/2;
+const SHOWER_PIPE_Z=SHOWER_PANEL_Z+.17;
+
 function createShower(parent,x,washZ){
  const shower=new T.Group();shower.name='bathroomShower';shower.position.x=x;parent.add(shower);
- rounded(2.36,.045,2.96,.04,'#c7dedb',0,.014,-.52,shower);
- const backdrop=new T.Group();backdrop.position.z=-.60;shower.add(backdrop);
- rounded(2.36,1.96,.14,.045,'#b3d2cc',0,.98,-1.40,backdrop);
- for(let row=1;row<=5;row++)box(2.33,.012,.007,'#e1ece1',0,row*.32,-1.327,backdrop);
- for(let column=-2;column<=2;column++)box(.012,1.84,.007,'#e1ece1',column*.38,.95,-1.325,backdrop);
+ rounded(2.36,.045,SHOWER_HALF_LENGTH*2,.04,'#c7dedb',0,.014,SHOWER_CENTER,shower).userData.finishTarget='showerTray';
+ const backdrop=new T.Group();backdrop.position.z=SHOWER_PANEL_Z;shower.add(backdrop);
+ const panel=box(2.36,1.96,SHOWER_DEPTH,'#b3d2cc',0,.98,0,backdrop);
+ panel.userData.finishTarget='showerWall';
+ for(let row=1;row<=5;row++)box(2.33,.012,.007,'#e1ece1',0,row*.32,.073,backdrop);
+ for(let column=-2;column<=2;column++)box(.012,1.84,.007,'#e1ece1',column*.38,.95,.075,backdrop);
  const brass='#cda979';
- const pipeZ=-1.83;
+ const pipeZ=SHOWER_PIPE_Z,metalStart=shower.children.length;
+ cyl(.068,.068,.14,brass,0,.85,pipeZ-.075,shower,20).rotation.x=Math.PI/2;
+ cyl(.068,.068,.14,brass,0,1.56,pipeZ-.075,shower,20).rotation.x=Math.PI/2;
  cyl(.026,.026,.87,brass,0,1.25,pipeZ,shower,16);
  const arm=cyl(.027,.027,washZ-pipeZ,brass,0,1.68,(pipeZ+washZ)/2,shower,16);
  arm.rotation.x=Math.PI/2;
  cyl(.17,.14,.062,brass,0,1.65,washZ,shower,24);
+ finishParts(shower,'showerMetal',metalStart);
  const outlet=new T.Object3D();outlet.position.set(0,1.615,washZ);shower.add(outlet);
- rounded(.32,.08,.20,.03,'#edd5a9',-.56,.89,-1.23,backdrop);
- rounded(.17,.06,.10,.03,'#dfaf85',-.56,.96,-1.23,backdrop);
+ rounded(.32,.08,.20,.03,'#edd5a9',-.56,.89,.17,backdrop).userData.finishTarget='soapShelf';
+ rounded(.17,.06,.10,.03,'#dfaf85',-.56,.96,.17,backdrop);
  cyl(.12,.12,.009,'#8aaba8',0,.039,-.76,shower,20);
  for(const offset of [-.045,0,.045])box(.012,.006,.13,'#657d7b',offset,.046,-.76,shower);
  return {shower,outlet};
@@ -148,45 +169,67 @@ function createBathroomTiles(parent,x,lagoon){
    mosaic.setMatrixAt(tile++,offset.makeTranslation(-1.325+column*.53,.013,-3.02+row*.54));
   }
   mosaic.receiveShadow=true;tiles.add(mosaic);
+  mosaic.userData.finishTarget='bathFloor';
  }
  return tiles;
 }
 
 function createTowelShelf(parent,x,z){
  const shelf=new T.Group();shelf.name='bathroomTowels';shelf.position.set(x,0,z);parent.add(shelf);
+ shelf.rotation.y=-Math.PI/2;
  rounded(1.25,.075,.36,.025,'#cba77e',0,1.19,0,shelf);
  for(const offset of [-.48,.48])box(.05,.20,.28,'#b28b66',offset,1.09,-.02,shelf);
+ finishParts(shelf,'towelShelf');
  for(const [i,tone] of ['#e7dcbf','#8bb7b5','#d8aa96'].entries()){
-  rounded(.56,.085,.29,.035,tone,-.24,1.27+i*.085,.01,shelf);
+  tagFinish(rounded(.56,.085,.29,.035,tone,-.24,1.27+i*.085,.01,shelf),'towels',['bottom','middle','top'][i]);
  }
- rounded(.33,.21,.29,.047,'#ac8662',.40,1.34,.005,shelf);
- rounded(.34,.045,.30,.02,'#dfbc89',.40,1.46,.005,shelf);
+ tagFinish(rounded(.33,.21,.29,.047,'#ac8662',.40,1.34,.005,shelf),'towelBox','body');
+ tagFinish(rounded(.34,.045,.30,.02,'#dfbc89',.40,1.46,.005,shelf),'towelBox','lid');
 }
 
-export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],kitchen=false,bathroom=false}={}){
+export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],kitchen=false,bathroom=false,roomFinishes={}}={}){
  const group=new T.Group();scene.add(group);const has=id=>equipped.includes(id);
  const left=(expansion>=1?2.8:0)+(kitchen?3.2:0),playWidth=expansion>=2?3.6:0;
  const right=playWidth+(bathroom?3.2:0),width=7.5+left+right,mid=(right-left)/2;
  const floor=new T.Mesh(new T.BoxGeometry(width,.16,6.6),new T.MeshStandardMaterial({map:woodTexture(),roughness:.88}));floor.position.set(mid,-.085,-.05);floor.receiveShadow=true;group.add(floor);
+ floor.userData.finishTarget='floor';
  box(width+.05,.18,6.65,'rgb(162, 123, 86)',mid,-.24,-.05,group);
 
  // Open-front room, with a bright window on the rear wall.
- const wall=box(width,2.95,.16,colors.wall,mid,1.48,-3.24,group);wall.castShadow=false;box(width,.14,.08,'rgb(245, 235, 217)',mid,.068,-3.12,group);
- const side=box(.16,2.95,6.5,'rgb(211, 220, 203)',3.8+right,1.48,-.05,group);side.castShadow=false;box(.07,.14,6.5,'rgb(245, 235, 217)',3.68+right,.068,-.05,group);
+ const salonWall=width-(kitchen?3.2:0)-(bathroom?3.2:0);
+ for(const [id,length,x] of [
+  ['walls',salonWall,(playWidth-(expansion>=1?2.8:0))/2],
+  ['kitchenWall',kitchen?3.2:0,mid-width/2+1.6],
+  ['bathWalls',bathroom?3.2:0,mid+width/2-1.6]
+ ]){
+  if(!length)continue;
+  const wall=box(length,2.95,.16,colors.wall,x,1.48,REAR_WALL_Z,group);
+  wall.castShadow=false;
+  if(id==='bathWalls')tagFinish(wall,id,'back');
+  else wall.userData.finishTarget=id;
+ }
+ box(width,.14,.08,'rgb(245, 235, 217)',mid,.068,-3.12,group);
+ const side=box(.16,2.95,6.5,'rgb(211, 220, 203)',3.8+right,1.48,-.05,group);side.castShadow=false;side.userData.finishTarget=bathroom?'bathWalls':'walls';
+ if(bathroom)tagFinish(side,'bathWalls','side');
+ box(.07,.14,6.5,'rgb(245, 235, 217)',3.68+right,.068,-.05,group);
 
  // Window with a sunlit blue sky and divided frame.
- box(2.08,1.45,.065,'rgb(234, 227, 210)',1.11,1.85,-3.065,group);
+ box(2.08,1.45,.065,'rgb(234, 227, 210)',1.11,1.85,-3.065,group).userData.finishTarget='window';
  const sky=new T.Mesh(new T.PlaneGeometry(1.86,1.23),new T.MeshBasicMaterial({color:'rgb(184, 220, 240)'}));sky.position.set(1.11,1.85,-3.018);group.add(sky);
  const hill=new T.Mesh(new T.CircleGeometry(.65,32,0,Math.PI),new T.MeshBasicMaterial({color:'rgb(168, 199, 162)'}));hill.position.set(.9,1.25,-3.013);group.add(hill);
  const moon=new T.Mesh(new T.CircleGeometry(.12,32),new T.MeshBasicMaterial({color:'rgb(233, 239, 255)',transparent:true,opacity:0}));moon.position.set(1.63,2.23,-3.006);group.add(moon);
  const stars=new T.Group();stars.visible=false;for(let i=0;i<8;i++){const star=new T.Mesh(new T.CircleGeometry(.011+(i%3)*.004,8),new T.MeshBasicMaterial({color:'rgb(186, 214, 255)',transparent:true,opacity:0}));star.position.set(.27+(i*.247)%1.63,1.67+(i*.191)%.65,-3.009);stars.add(star);}group.add(stars);
+ const frameStart=group.children.length;
  box(.055,1.25,.04,'rgb(248, 242, 231)',1.11,1.85,-2.98,group);box(1.88,.055,.04,'rgb(248, 242, 231)',1.11,1.85,-2.98,group);
  rounded(2.19,.075,.22,.025,'rgb(247, 240, 226)',1.11,1.11,-2.98,group);
+ finishParts(group,'window',frameStart);
 
  // Curtains hung at both sides.
  const curtains=[];
  for(const x of [.02,2.20]){const curtain=new T.Group();curtain.position.set(x,0,0);group.add(curtain);for(let i=0;i<5;i++)rounded(.10,1.54,.12,.04,i%2?'rgb(212, 166, 116)':'rgb(226, 190, 144)',(i-2)*.085,1.83,-2.91,curtain);curtains.push(curtain);}
+ for(const curtain of curtains)finishParts(curtain,'curtains');
  const rail=cyl(.029,.029,2.52,'rgb(162, 124, 82)',1.11,2.64,-2.85,group);rail.rotation.z=Math.PI/2;
+ rail.userData.finishTarget='rail';
 
  // Sofa, upholstered in sage green, cushions and a knitted accent throw.
  const sofa=new T.Group();sofa.position.set(-1.65,0,-2.34);group.add(sofa);
@@ -195,20 +238,31 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  rounded(2.17,.73,.26,.12,(has('cushion')?'rgb(88, 123, 144)':'rgb(132, 159, 130)'),0,.66,-.34,sofa);
  for(const x of [-.52,.52])rounded(1.03,.22,.67,.085,(has('cushion')?'rgb(115, 148, 166)':'rgb(155, 177, 147)'),x,.60,.05,sofa);
  for(const x of [-1.03,1.03])rounded(.28,.50,.84,.105,(has('cushion')?'rgb(82, 118, 139)':'rgb(120, 151, 117)'),x,.65,0,sofa);
+ for(const [index,mesh] of sofa.children.entries()){
+  tagFinish(mesh,'sofa',['legs','legs','legs','legs','base','back','seat','seat','arms','arms'][index],index>=4);
+ }
  const pillow=rounded(.43,.43,.15,.10,'rgb(224, 181, 127)',-.58,.87,-.23,sofa);pillow.rotation.z=.17;
  const pillow2=rounded(.38,.38,.16,.10,'rgb(233, 223, 202)',.63,.84,-.23,sofa);pillow2.rotation.z=-.2;
- rounded(.50,.055,.65,.02,'rgb(201, 139, 101)',.40,.73,.08,sofa);
+ tagFinish(pillow,'pillows','left');
+ tagFinish(pillow2,'pillows','right');
+ rounded(.50,.055,.65,.02,'rgb(201, 139, 101)',.40,.73,.08,sofa).userData.finishTarget='throw';
  picture(-2.2,1.94,.69,.65,group,'rgb(131, 161, 125)');picture(-1.32,1.94,.61,.53,group,'rgb(191, 142, 105)');
 
  // Small table, plant, books.
+ const tableStart=group.children.length;
  cyl(.37,.37,.075,'rgb(182, 135, 86)',-3.0,.62,-1.7,group);for(let i=0;i<3;i++){const a=i*Math.PI*2/3;cyl(.035,.045,.58,'rgb(170, 121, 75)',-3+Math.cos(a)*.23,.29,-1.7+Math.sin(a)*.23,group,12);}
+ for(const [index,mesh] of group.children.slice(tableStart).entries())tagFinish(mesh,'table',index?'legs':'top');
+ const booksStart=group.children.length;
  rounded(.27,.065,.19,.015,'rgb(232, 200, 143)',-2.98,.70,-1.68,group);
  rounded(.23,.055,.17,.015,'rgb(114, 151, 141)',-2.95,.75,-1.69,group);
- plant(3.2,-2.68,group);if(has('plant')){plant(-3.35,-2.74,group);plant(3.02,2.64,group);picture(-.58,1.94,.45,.32,group,'rgb(106, 156, 116)');}
+ finishParts(group,'tableBooks',booksStart);
+ plant(3.2,-2.68,group,'plants');if(has('plant')){plant(-3.35,-2.74,group,'plants');plant(3.02,2.64,group,'plants');picture(-.58,1.94,.45,.32,group,'rgb(106, 156, 116)');}
 
  // Woven elliptical rug.
  const rug=new T.Mesh(new T.CircleGeometry(1,80),new T.MeshStandardMaterial({map:rugTexture(),color:has('rug')?'rgb(221, 147, 109)':'rgb(255, 255, 255)',roughness:1}));rug.rotation.x=-Math.PI/2;rug.scale.set(2.15,1.65,1);rug.position.set(0,.012,.42);rug.receiveShadow=true;group.add(rug);
  const ring=new T.Mesh(new T.RingGeometry(.93,.975,80),material(has('rug')?'rgb(184, 126, 91)':'rgb(185, 201, 156)'));ring.rotation.x=-Math.PI/2;ring.scale.set(2.15,1.65,1);ring.position.set(0,.016,.42);group.add(ring);
+ tagFinish(rug,'rug','center');
+ tagFinish(ring,'rug','edge',false);
 
  // A larger soft bed: the animal can enter from the front and actually lie on it.
  const beds=[],extensionFurniture=[],extensionSurfaces=[];
@@ -234,6 +288,11 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
    rounded(.41,.07,.45,.045,has('bed')?'rgb(173, 203, 209)':'rgb(204, 164, 125)',-.58,.29,-.16,bed);
   }
 
+  const bedId='bed'+(beds.length+1);
+  for(const [index,mesh] of bed.children.entries()){
+   if(pony&&index>=2&&index<18)continue;
+   tagFinish(mesh,bedId,index===1?'cushion':'base',index===1);
+  }
   beds.push({group:bed,pony,point:new T.Vector3(x,.263,z),approach:new T.Vector3(x+Math.sin(rotation)*1.36,.015,z+Math.cos(rotation)*1.36),angle:-Math.PI/2+rotation,rotation});
  }
 
@@ -242,6 +301,7 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  if(expansion>=1){
   // Extension 1: a narrow, warm reading/rest nook with an orthogonal woven rug.
   const mat=rounded(2.14,.026,2.50,.06,'rgb(154, 181, 173)',-4.88,.006,-.34,group);mat.receiveShadow=true;
+  mat.userData.finishTarget='readingRug';
   for(let k=0;k<8;k++)box(2.02,.005,.028,'rgb(192, 208, 193)',-4.88,.022,-1.43+k*.30,group);
   extensionSurfaces.push({shape:'rect',x:-4.88,z:-.34,hx:1.07,hz:1.25,y:.025});
   const shelf=new T.Group();shelf.position.set(-5.0,0,-2.76);group.add(shelf);
@@ -249,11 +309,14 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   for(const x of [-.98,.98])rounded(.09,1.15,.44,.03,'rgb(157, 115, 79)',x,.61,0,shelf);
   rounded(2.05,.08,.44,.025,'rgb(157, 115, 79)',0,1.17,0,shelf);
   for(const yy of [.27,.65,1.03])rounded(1.90,.055,.47,.02,'rgb(192, 153, 106)',0,yy,.04,shelf);
+  finishParts(shelf,'bookcase');
+  const booksStart=shelf.children.length;
   const books=['rgb(146, 116, 95)','rgb(121, 150, 141)','rgb(198, 152, 108)','rgb(132, 152, 173)','rgb(215, 203, 176)'];
   for(let row=0;row<2;row++)for(let k=0;k<7;k++)rounded(.15,.23+(k%3)*.035,.25,.018,books[(row+k)%books.length],-.79+k*.20,.40+row*.38,.10,shelf);
+  finishParts(shelf,'readingBooks',booksStart);
   rounded(.45,.23,.33,.06,'rgb(217, 199, 170)',.64,.40,.10,shelf);
   picture(-5.0,2.07,1.22,.84,group,'rgb(115, 151, 136)');
-  plant(-6.02,-1.90,group);
+  plant(-6.02,-1.90,group,'readingPlant');
   extensionFurniture.push({id:'readingShelf',shape:'rect',minX:-6.025,maxX:-3.975,minZ:-3.00,maxZ:-2.50},{id:'readingPlant',x:-6.02,z:-1.90,r:.29});
   if(count>=3)makeBed(-4.75,1.84,Math.PI);
  }
@@ -261,13 +324,19 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  if(expansion>=2){
   // Extension 2: a wider, open play area, round rug and colorful toy storage.
   const rugPlay=new T.Mesh(new T.CircleGeometry(1,64),material('rgb(215, 174, 118)'));rugPlay.rotation.x=-Math.PI/2;rugPlay.scale.set(1.55,1.23,1);rugPlay.position.set(4.99,.016,-.63);rugPlay.receiveShadow=true;group.add(rugPlay);
+  tagFinish(rugPlay,'playRug','center');
   const border=new T.Mesh(new T.RingGeometry(.87,.94,64),material('rgb(241, 215, 168)'));border.rotation.x=-Math.PI/2;border.scale.set(1.55,1.23,1);border.position.set(4.99,.020,-.63);group.add(border);
+  tagFinish(border,'playRug','edge',false);
   extensionSurfaces.push({shape:'ellipse',x:4.99,z:-.63,hx:1.55,hz:1.23,y:.021});
+  const storageStart=group.children.length;
   rounded(1.78,.53,.58,.08,'rgb(140, 170, 171)',5.55,.29,-2.66,group);
   for(const i of [-1,0,1])rounded(.43,.34,.12,.04,['rgb(226, 194, 147)','rgb(200, 136, 110)','rgb(220, 205, 164)'][i+1],5.55+i*.54,.30,-2.32,group);
+  finishParts(group,'playStorage',storageStart);
+  const toysStart=group.children.length;
   sphere(.16,.16,.16,'rgb(223, 164, 87)',5.03,.72,-2.61,group);
   sphere(.13,.13,.13,'rgb(134, 168, 179)',5.41,.69,-2.61,group);
   rounded(.39,.15,.23,.04,'rgb(199, 108, 89)',5.90,.65,-2.62,group);
+  finishParts(group,'playToys',toysStart);
   picture(5.47,1.90,.95,.76,group,'rgb(194, 139, 107)');picture(6.52,2.21,.56,.58,group,'rgb(125, 157, 137)');
   extensionFurniture.push({id:'playStorage',shape:'rect',minX:4.64,maxX:6.45,minZ:-2.99,maxZ:-2.28});
   if(count>=4)makeBed(6.08,1.10,-Math.PI/2);
@@ -278,10 +347,11 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  if(kitchen){
   const x=kitchenX,z=-2.56;
   const tiles=box(3.2,.012,6.51,'#d9ddd0',x,.005,-.05,group);tiles.name='kitchenTiles';
+  tiles.userData.finishTarget='kitchenFloor';
   for(let i=0;i<7;i++)box(.014,.004,6.47,'#b9c3b4',x-1.6+i*.53,.013,-.05,group);
   for(let i=0;i<12;i++)box(3.19,.004,.014,'#b9c3b4',x,.013,-3.22+i*.57,group);
   kitchenStation=createKitchenStation();kitchenStation.position.set(x,0,z);group.add(kitchenStation);
-  const dish=bowl(x,-.78,'#f1dfbd',group);
+  const dish=bowl(x,-.78,'#f1dfbd',group,false,'mealBowl');
   dish.group.visible=false;
   kitchenBowl=Object.assign(dish,{
    showMeal(id){
@@ -300,6 +370,7 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  // A small wall lamp: a visible shade that switches off at bedtime.
  box(.18,.22,.07,'rgb(157, 119, 81)',2.87,1.75,-3.02,group);
  const lampShade=new T.Mesh(new T.CylinderGeometry(.15,.26,.30,24,1,true),new T.MeshStandardMaterial({color:'rgb(245, 223, 186)',emissive:'rgb(255, 204, 137)',emissiveIntensity:.75,side:T.DoubleSide,roughness:.8}));lampShade.position.set(2.87,1.66,-2.88);group.add(lampShade);
+ lampShade.userData.finishTarget='lamp';
 
  let washMat=null,washStation=null,showerOutlet=null;
  const washX=bathroom ? 3.75+playWidth+1.6 : 2.34;
@@ -310,24 +381,34 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   createBathroomTiles(group,washX,has('bath-tiles'));
   const {shower,outlet}=createShower(group,washX,washPoint.z);
   washStation=shower;showerOutlet=outlet;
-  if(has('bath-towels'))createTowelShelf(group,washX,-2.89);
-  brush.position.set(washX-.67,1.0,-1.83);
-  extensionFurniture.push({id:'showerWall',shape:'rect',minX:washX-1.18,maxX:washX+1.18,minZ:-2.07,maxZ:-1.93});
-  extensionSurfaces.push({shape:'rect',x:washX,z:-.52,hx:1.18,hz:1.48,y:.0365});
+  if(has('bath-towels'))createTowelShelf(group,3.8+right-.08-.18,-.72);
+  brush.position.set(washX-.67,1.0,SHOWER_PIPE_Z);
+  extensionFurniture.push({id:'showerWall',shape:'rect',minX:washX-1.18,maxX:washX+1.18,minZ:SHOWER_REAR,maxZ:SHOWER_REAR+SHOWER_DEPTH});
+  extensionSurfaces.push({shape:'rect',x:washX,z:SHOWER_CENTER,hx:1.18,hz:SHOWER_HALF_LENGTH,y:.0365});
  }else{
   washMat=rounded(1.72,.035,1.25,.04,has('groom')?'#8db7d0':'#aac6c5',washX,.025,1.72,group);
-  for(let i=0;i<4;i++)rounded(.33,.075,.39,.025,i%2?'#eaf0df':'#90b9be',3.04,.073+i*.071,2.33,group);
+  washMat.userData.finishTarget='washMat';
+  for(let i=0;i<4;i++)rounded(.33,.075,.39,.025,i%2?'#eaf0df':'#90b9be',3.04,.073+i*.071,2.33,group).userData.finishTarget='washTowels';
   brush.position.set(3.04,.43,2.33);
  }
 
  // Toy chest and small blanket.
- rounded(.75,.40,.48,.06,'rgb(178, 139, 97)',3.13,.21,.5,group);rounded(.76,.11,.5,.04,'rgb(209, 173, 127)',3.13,.45,.5,group);rounded(.19,.08,.04,.018,'rgb(240, 221, 169)',3.13,.36,.755,group);
+ tagFinish(rounded(.75,.40,.48,.06,'rgb(178, 139, 97)',3.13,.21,.5,group),'chest','body');
+ tagFinish(rounded(.76,.11,.5,.04,'rgb(209, 173, 127)',3.13,.45,.5,group),'chest','lid');
+ tagFinish(rounded(.19,.08,.04,.018,'rgb(240, 221, 169)',3.13,.36,.755,group),'chest','handle',false);
  const bowlX=kitchen ? kitchenX-.50 : -2.42;
- const food=bowl(bowlX,kitchen ? .35 : -.45,has('bowls')?'rgb(228, 198, 169)':'rgb(197, 120, 89)',group);
- const water=bowl(bowlX,kitchen ? 1.65 : 1.20,has('bowls')?'rgb(180, 216, 220)':'rgb(106, 155, 158)',group,true);
+ const food=bowl(bowlX,kitchen ? .35 : -.45,has('bowls')?'rgb(228, 198, 169)':'rgb(197, 120, 89)',group,false,'foodBowl');
+ const water=bowl(bowlX,kitchen ? 1.65 : 1.20,has('bowls')?'rgb(180, 216, 220)':'rgb(106, 155, 158)',group,true,'waterBowl');
  const ball=createToyBall(equipped);ball.position.set(1.35,.12,1.65);group.add(ball);
+ tagFinish(ball,'ball','body');
+ // The bands share their material and always receive the same finish.
+ for(const band of ball.children)tagFinish(band,'ball','stripe',false);
 
- if(has('toys')){sphere(.18,.12,.17,'rgb(228, 182, 93)',2.78,.13,.92,group);rounded(.34,.10,.12,.04,'rgb(183, 209, 229)',2.97,.075,1.12,group);sphere(.095,.095,.095,'rgb(243, 219, 186)',2.78,.085,1.12,group);}
+ if(has('toys')){
+  const toysStart=group.children.length;
+  sphere(.18,.12,.17,'rgb(228, 182, 93)',2.78,.13,.92,group);rounded(.34,.10,.12,.04,'rgb(183, 209, 229)',2.97,.075,1.12,group);sphere(.095,.095,.095,'rgb(243, 219, 186)',2.78,.085,1.12,group);
+  finishParts(group,'toys',toysStart);
+ }
 
  const target=new T.Mesh(new T.RingGeometry(.16,.19,32),new T.MeshBasicMaterial({color:'rgb(107, 150, 107)',transparent:true,opacity:.8,side:T.DoubleSide}));target.rotation.x=-Math.PI/2;target.position.y=.024;target.visible=false;group.add(target);
 
@@ -341,13 +422,15 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  for(const z of [-.52,.52])box(1.05,.76,.045,cardboard,0,.38,z,carton);
  box(1.05,.045,1.08,trim,0,.76,0,carton);
  box(.17,.007,1.05,cardboard,-.18,.786,0,carton);
+ finishParts(carton,'carton');
  if(expansion>=2){
   const cartonPlant=new T.Group();cartonPlant.name='cartonPlant';
   cartonPlant.position.set(.13,.783,-.10);cartonPlant.scale.setScalar(.68);
-  carton.add(cartonPlant);plant(0,0,cartonPlant);
+  carton.add(cartonPlant);plant(0,0,cartonPlant,'cartonPlant');
  }
 
  const cushion=rounded(1.68,.09,1.10,.044,has('cushion')?'rgb(144, 176, 191)':'rgb(222, 168, 130)',.16,.045,1.90,group);
+ cushion.userData.finishTarget='floorCushion';
 
  // ==========================================
  // ANIMATION DE LA PLUIE
@@ -403,8 +486,11 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
 
  if(has('toys'))furniture.push(rect('toys',2.88,1.02,.22,.21));
 
+ const finishes=createRoomFinishes(group,roomFinishes);
  return {
   group,
+  originalColors:finishes.originalColors,
+  finishes,
   floor,
   width,
   food,

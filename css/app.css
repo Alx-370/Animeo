@@ -449,19 +449,60 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 
 /* Dressage et concours */
 
-.training-panel { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); scroll-margin-top: 12px; }
-.training-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
-.training-head h2 { margin: 0; font-size: 16px; }
-.training-panel p { margin: 6px 0 10px; }
+.training-panel {
+  margin-top: 12px;
+  padding: clamp(12px,4vw,20px);
+  border: 1px solid var(--line);
+  border-radius: 21px;
+  background: linear-gradient(147deg,var(--accent-bg),var(--paper) 57%);
+  box-shadow: 0 6px 20px var(--dialog-shadow);
+  scroll-margin-top: 12px;
+}
+.training-head,.training-heading,.training-mastery > div { display: flex; align-items: center; }
+.training-head { justify-content: space-between; gap: 10px; margin-bottom: 13px; }
+.training-heading { gap: 9px; min-width: 0; }
+.training-head h2 { margin: 0; font: 700 clamp(21px,6.5vw,29px)/1.1 Georgia,serif; }
+.training-emblem { display: grid; flex: none; place-items: center; width: 35px; height: 35px; border-radius: 11px; background: var(--paper); color: var(--accent-text); border: 1px solid var(--line); }
+#trainingClose { flex: none; min-height: 40px; }
+.training-skill-card,.training-round-card {
+  padding: clamp(10px,3.8vw,15px);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--surface-soft);
+}
+.training-skill-card label { display: block; margin: 0; font-size: 13px; font-weight: 750; }
+#trainingSkill { width: 100%; min-width: 0; min-height: 46px; margin-top: 5px; background: var(--paper); }
+.training-panel :is(button,select):focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.training-hint { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.training-mastery { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.training-mastery > div { justify-content: space-between; gap: 6px; }
+#trainingMasteryValue { color: var(--accent-text); font-size: 13px; font-variant-numeric: tabular-nums; }
+#trainingMastery { height: 10px; border-radius: 999px; }
+#trainingStart { min-height: 46px; margin-top: 10px; }
+#trainingStart:disabled { opacity: .55; cursor: default; }
+.training-notice,#trainingResult { margin: 9px 0 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 11px; background: var(--accent-bg); color: var(--accent-text); font-size: 13px; line-height: 1.35; }
 .training-panel p:empty { display: none; }
-#trainingRoundLabel { font-size: 12px; font-weight: 700; }
-#trainingInstruction { min-height: 2.5em; font-weight: 700; }
-#trainingCommands { display: flex; flex-wrap: wrap; gap: 6px; }
-#trainingCommands button { flex: 1 1 85px; min-height: 44px; margin: 0; }
-#trainingCommands button[aria-disabled=true] { opacity: .63; }
-.training-track { display: block; position: relative; height: 23px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--progress-bg); }
-.training-zone { position: absolute; inset: 2px calc(100% - var(--target-end)) 2px var(--target-start); background: var(--green); border: 1px dashed var(--accent-text); border-radius: 4px; }
-.training-cursor { position: absolute; left: var(--cursor); top: 0; bottom: 0; width: 3px; background: var(--ink); transform: translateX(-50%); }
+#trainingRoundLabel { margin: 0; color: var(--accent-text); font-size: 13px; font-weight: 750; }
+#trainingTrialProgress { height: 5px; }
+#trainingInstruction { min-height: 2.6em; margin: 10px 0 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
+#trainingRound[data-phase=feedback] #trainingInstruction { color: var(--accent-text); }
+#trainingCommands { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#trainingCommands button { flex: 1 1 80px; justify-content: center; min-height: 44px; margin: 0; border: 1px solid var(--green); border-radius: 11px; font-size: 13px; }
+#trainingCommands button[aria-disabled=true] { opacity: .62; border-color: var(--line); }
+.training-track {
+  --target-start: 0%;
+  --target-end: 0%;
+  --cursor: 0%;
+  position: relative;
+  height: 24px;
+  margin-top: 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--progress-bg);
+}
+.training-zone { position: absolute; inset: 2px calc(100% - var(--target-end)) 2px var(--target-start); background: var(--green); border: 1px dashed var(--accent-text); border-radius: 999px; }
+.training-cursor { position: absolute; left: var(--cursor); top: 2px; bottom: 2px; width: 4px; border-radius: 4px; background: var(--ink); transform: translateX(-50%); }
+.training-track[data-in-zone] { border-color: var(--green); }
 .profile-training { margin: 0; padding-left: 1.15em; line-height: 1.75; }
 .cleanliness-panel { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 9px; padding: 9px 11px; background: var(--surface-soft); border: 1px solid var(--line); border-radius: 12px; font-size: 13px; }
 .cleanliness-panel small { display: block; color: var(--muted); line-height: 1.35; }
@@ -474,6 +515,7 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 
 @media (max-width: 1024px), (max-width: 1440px) and (pointer: coarse) {
   #home { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .training-panel { scroll-margin-bottom: calc(66px + env(safe-area-inset-bottom)); }
   #home .house-toolbar { grid-template-columns: minmax(0,1fr); }
   #home .shop-select, #profileOpen, #cityMapOpen, #roomActions #contestOpen { display: none; }
   .mobile-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; position: fixed; z-index: 4; inset: auto 0 0; padding: 5px max(5px,env(safe-area-inset-right),calc((100vw - 40rem) / 2)) calc(5px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left),calc((100vw - 40rem) / 2)); background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -7px 22px var(--dialog-shadow); }

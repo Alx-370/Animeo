@@ -4,9 +4,9 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f2e9"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Animéo">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob: https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=salle-de-bain">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=selection-3d">
 <link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=album">
-<link rel="stylesheet" href="./css/shop.css">
+<link rel="stylesheet" href="./css/shop.css?rev=palette-css">
 <link rel="stylesheet" href="./css/kitchen.css?rev=recettes">
 <link rel="stylesheet" href="./css/profile-map.css?rev=titre-concours">
 <link rel="stylesheet" href="./css/contests.css?rev=titre-concours">
@@ -111,14 +111,30 @@
  <button class="call-button" id="cleanNearest" type="button">Ramasser</button>
 </div>
 <section id="trainingPanel" class="training-panel" aria-labelledby="trainingTitle" hidden>
- <div class="training-head"><h2 id="trainingTitle">Dressage</h2><button id="trainingClose" class="call-button" type="button">Fermer</button></div>
+ <div class="training-head">
+  <div class="training-heading"><span class="training-emblem" aria-hidden="true"><svg class="ui-icon" focusable="false"><use href="#ui-paw"></use></svg></span><h2 id="trainingTitle">Dressage</h2></div>
+  <button id="trainingClose" class="call-button" type="button">Fermer</button>
+ </div>
  <div id="trainingMenu">
-  <label for="trainingSkill">Compétence</label><select id="trainingSkill"></select>
-  <p id="trainingProgressText" class="muted"></p><button id="trainingStart" type="button">Commencer</button>
+  <div class="training-skill-card">
+   <label for="trainingSkill">Compétence</label>
+   <select id="trainingSkill" aria-describedby="trainingSkillHint"></select>
+   <p id="trainingSkillHint" class="training-hint"></p>
+   <div class="training-mastery">
+    <div><label for="trainingMastery">Maîtrise actuelle</label><strong id="trainingMasteryValue"></strong></div>
+    <progress id="trainingMastery" max="100" value="0"></progress>
+   </div>
+  </div>
+  <p id="trainingProgressText" class="training-notice"></p>
+  <button id="trainingStart" class="primary" type="button" aria-describedby="trainingProgressText">Commencer</button>
  </div>
  <div id="trainingRound" hidden>
-  <p id="trainingRoundLabel" class="muted"></p><p id="trainingInstruction" role="status"></p>
-  <div id="trainingTrack" class="training-track" aria-hidden="true"><span class="training-zone"></span><span class="training-cursor"></span></div>
+  <div class="training-round-card">
+   <p id="trainingRoundLabel"></p>
+   <progress id="trainingTrialProgress" max="3" value="0" aria-label="Essais terminés"></progress>
+   <p id="trainingInstruction" role="status"></p>
+   <div id="trainingTrack" class="training-track" aria-hidden="true"><span class="training-zone"></span><span class="training-cursor"></span></div>
+  </div>
   <div id="trainingCommands"></div>
  </div>
  <p id="trainingResult" role="status"></p>
@@ -284,6 +300,53 @@
  <section id="shopCatalog" class="shop-catalog" aria-labelledby="shopSectionTitle">
   <h3 id="shopSectionTitle"></h3>
   <div id="shopItems" class="shop-product-grid"></div>
+  <div id="shopCustomization" class="shop-customization" hidden>
+   <div id="finishRooms" class="finish-rooms" role="group" aria-label="Pièce"></div>
+   <label class="finish-object">Objet ou surface <select id="finishObject"></select></label>
+   <p id="finishLocked" class="finish-note" hidden>Construis cette pièce dans « Propriété et famille » pour la personnaliser.</p>
+   <div id="finishEditor" class="finish-editor">
+    <label id="finishPartField" class="finish-object" hidden>Partie à modifier <select id="finishPart"></select></label>
+    <figure class="finish-preview">
+     <div class="finish-view-options" role="group" aria-label="Mode d’aperçu">
+      <button id="finishViewRoom" type="button" class="secondary" aria-pressed="true">Dans la pièce</button>
+      <button id="finishViewObject" type="button" class="secondary" aria-pressed="false">Objet seul</button>
+     </div>
+     <div class="finish-canvas">
+      <canvas id="finishSample" width="420" height="210" role="img" aria-label="Vue 3D de personnalisation" aria-describedby="finishPickHint"></canvas>
+      <span id="finishPickMarker" class="finish-pick-marker" aria-hidden="true" hidden></span>
+     </div>
+     <p id="finishPickHint" class="finish-pick-hint">Clique ou touche un meuble pour sélectionner la partie à modifier.</p>
+     <div id="finishAngles" class="finish-view-options" role="group" aria-label="Angle de la caméra">
+      <button id="finishViewLeft" class="secondary" type="button" aria-label="Tourner la vue à gauche">←</button>
+      <button id="finishViewZoom" class="secondary" type="button" aria-pressed="false">Rapprocher</button>
+      <button id="finishViewRight" class="secondary" type="button" aria-label="Tourner la vue à droite">→</button>
+     </div>
+     <p id="finishPreviewError" hidden>Aperçu 3D indisponible.</p>
+     <figcaption>
+      <span id="finishSampleLabel" aria-live="polite">Aperçu 3D</span>
+      <button id="finishCompare" class="secondary" type="button" aria-pressed="false">Voir l’original</button>
+     </figcaption>
+    </figure>
+    <fieldset class="finish-settings">
+     <legend>Couleur</legend>
+     <div id="finishPalette" class="finish-palette"></div>
+     <div class="finish-color">
+      <button id="finishOriginalColor" class="secondary" type="button" aria-pressed="true">D’origine</button>
+      <label for="finishColor">Sur mesure <input id="finishColor" type="color" value="#809b87" aria-label="Choisir une couleur personnalisée"></label>
+     </div>
+    </fieldset>
+    <fieldset class="finish-settings">
+     <legend>Texture</legend>
+     <div id="finishTextures" class="finish-textures"></div>
+    </fieldset>
+    <div class="finish-actions">
+     <p id="finishStatus" role="status"></p>
+     <button id="finishApply" type="button" class="primary" disabled>Enregistrer</button>
+     <button id="finishReset" type="button" class="secondary" disabled>Rétablir cette finition</button>
+     <button id="finishDiscard" type="button" class="secondary" hidden>Annuler les essais</button>
+    </div>
+   </div>
+  </div>
   <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopKitchen"></div><div id="shopBathroom"></div><div id="shopAdoption"></div></div>
  </section>
  <details class="dialog-fold" id="localShopTest" hidden><summary>Test local</summary><div class="fold-content"><button class="secondary" id="testCoins" type="button">+ 100 points de test</button></div></details>
@@ -35222,5 +35285,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?rev=onglets-iphone"></script>
+<script type="module" src="./js/main.js?rev=raycaster"></script>
 </body></html>

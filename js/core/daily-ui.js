@@ -9,7 +9,7 @@ import {
  localDay,
  rewardLabel,
  wheelPrizes
-} from '../game/daily.js?v=13.17';
+} from '../game/daily.js?rev=missions-jour';
 
 const getById = id => document.getElementById(id);
 
@@ -121,7 +121,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
  }
 
  // ==========================================
- // AFFICHAGE DU RESULTAT
+ // AFFICHAGE DU RÉSULTAT
  // ==========================================
 
  function showResult(win) {
@@ -189,7 +189,8 @@ export function mountDaily({ getHouse, openModal, commit }) {
   const daily = house.daily?.day === today
       ? house.daily
       : normalizeDaily(house.daily, house.pets[0].id);
-  const claimable = dailyMissionIds(daily.day).filter(id => canClaimDaily(daily, id));
+  const missionIds = dailyMissionIds(daily.day,daily.rotationVersion);
+  const claimable = missionIds.filter(id => canClaimDaily(daily, id));
   const count = claimable.length;
   const label = 'Missions et roue de la chance';
   const rewards = count === 1 ? '1 récompense à récupérer' : count + ' récompenses à récupérer';
@@ -214,7 +215,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
    const focused =
        document.activeElement?.dataset.mission;
 
-   const cards = dailyMissionIds(daily.day)
+   const cards = missionIds
        .map(id => {
         const mission = MISSIONS[id];
         const current = daily.progress[id];
@@ -242,7 +243,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
         label.className = 'muted';
 
         button.type = 'button';
-        button.dataset.mission = id;
+        button.setAttribute('data-mission', id);
 
         button.textContent = claimed
             ? 'Reçu'
@@ -275,7 +276,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
   }
 
   // ======================================
-  // ETAT DE LA ROUE QUOTIDIENNE
+  // ÉTAT DE LA ROUE QUOTIDIENNE
   // ======================================
 
   const used = lastSpin?.day >= today;
@@ -309,7 +310,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
           : 'Tourner gratuitement';
 
   // ======================================
-  // MESSAGES DE DISPONIBILITE
+  // MESSAGES DE DISPONIBILITÉ
   // ======================================
 
   let message = '';
@@ -441,7 +442,7 @@ export function mountDaily({ getHouse, openModal, commit }) {
  );
 
  // ==========================================
- // EVENEMENTS
+ // ÉVÉNEMENTS
  // ==========================================
 
  spinButton.addEventListener(
