@@ -177,7 +177,10 @@ export class SocialPlay {
     else if(state==='blocked')blocked=true;
    }
    s.blocked=blocked?s.blocked+dt:Math.max(0,s.blocked-dt*2);
-   if(s.blocked>.65&&s.phase==='meet'){
+   if(s.blocked>.65&&s.phase==='meet'&&s.activity==='city-group'){
+    const plan=findGroupPlan(world,s.pair);
+    if(plan){s.plan=plan;s.routes=plan.routes;s.blocked=0;}
+   }else if(s.blocked>.65&&s.phase==='meet'){
     s.routes=s.pair.map((r,i)=>world.path(r.root.position,s.plan.meet[i],r));
     if(s.routes.some((r,i)=>!r.length&&s.pair[i].root.position.distanceTo(s.plan.meet[i])>.06)){this.stop(world);return;}
     s.blocked=0;

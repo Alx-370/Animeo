@@ -1,5 +1,7 @@
 import * as T from '../../vendor/three.module.js';
 import {normalizeAccessories} from '../game/catalog.js?v=13.17';
+import {BEAUTY_EVENT_ID} from '../game/contests.js?v=13.17';
+import {createRibbonModel,ribbonBandColors} from './contest-ribbon.js';
 
 const GOLD='#dab675';
 const LEATHER='#855137';
@@ -76,6 +78,50 @@ function medallion(group){
  star.closePath();
  mesh(group,new T.ShapeGeometry(star),'#fff0bd',0,-1.26,.304);
 }
+function bowTie(group,bandColor='#344861',cloth='#476887',fold='#304d6b',center=GOLD){
+ band(group,bandColor,1,1,.20);
+ for(const side of [-1,1]){
+  const wing=sphere(group,cloth,side*.31,-1.03,.22,.38,.20,.14);
+  wing.rotation.z=side*.28;
+  sphere(group,fold,side*.19,-1.05,.32,.16,.080,.035).rotation.z=side*.28;
+ }
+ sphere(group,center,0,-1.07,.35,.12,.17,.105);
+}
+function moonCollar(group){
+ band(group,'#3b3d64',1,1,.21);
+ for(const depth of [-.095,.095])band(group,'#797aa6',1.012,1.012,.025,0,0,depth);
+ metalRing(group,0,-1.04,.21,.10,.024);
+ const moon=new T.Shape();
+ moon.moveTo(.10,.22);moon.bezierCurveTo(-.22,.31,-.37,-.08,-.13,-.24);
+ moon.bezierCurveTo(.04,-.35,.20,-.26,.24,-.13);
+ moon.bezierCurveTo(-.03,-.23,-.19,.07,.10,.22);moon.closePath();
+ const pendant=mesh(group,new T.ExtrudeGeometry(moon,{depth:.028,bevelEnabled:false}),GOLD,0,-1.31,.24,true);
+ pendant.rotation.z=-.20;
+ sphere(group,'#faf0ce',.10,-1.42,.275,.04,.04,.025);
+}
+function pearlCollar(group){
+ band(group,'#8e779f',1,1,.16);
+ for(let i=0;i<18;i++){
+  const angle=i*Math.PI/9;
+  sphere(group,i%3?'#f8eae0':'#ded4ee',Math.cos(angle)*1.01,Math.sin(angle)*1.01,.060,.094,.094,.094);
+ }
+ const clasp=metalRing(group,0,-1.06,.17,.112,.026);
+ clasp.rotation.x=.15;
+}
+function ponyRosette(group){
+ band(group,'#92627c',1,1,.24);
+ for(const side of [-1,1]){
+  const tail=new T.Shape();
+  tail.moveTo(-.12,0);tail.lineTo(.12,0);tail.lineTo(.12,-.56);tail.lineTo(0,-.46);tail.lineTo(-.12,-.56);tail.closePath();
+  mesh(group,new T.ShapeGeometry(tail),side>0?'#ab5877':'#bd6d88',side*.12,-1.15,.22).rotation.z=side*.20;
+ }
+ for(let i=0;i<12;i++){
+  const angle=i*Math.PI/6;
+  sphere(group,i%2?'#e7a9ac':'#c97992',Math.cos(angle)*.25,-1.15+Math.sin(angle)*.25,.25,.13,.13,.04);
+ }
+ sphere(group,'#f8e5c9',0,-1.15,.30,.23,.23,.09);
+ sphere(group,GOLD,0,-1.15,.38,.092,.092,.039);
+}
 function harness(group){
  band(group,'#395f85',1.03,.97,.24,0,.03,-.57);
  band(group,'#5481a4',1.14,1.06,.27,0,.04,.55);
@@ -87,21 +133,21 @@ function harness(group){
  box(group,'#77a4bb',.47,.12,.82,0,1.0,0);
  const loop=metalRing(group,0,1.14,-.27,.14);loop.rotation.x=-.5;
 }
-function halter(group){
+function halter(group,leather='#4e775c',seam='#3b634a'){
  const nose=new T.Group();nose.position.set(0,-.55,.73);nose.rotation.x=.48;group.add(nose);
- band(nose,'#4e775c',.96,.79,.19);
+ band(nose,leather,.96,.79,.19);
  for(const side of [-1,1]){
-  strap(group,[[side*.86,1.18,-.71],[side*1.18,.68,-.47],[side*1.22,.13,-.04],[side*.96,-.24,.42],[side*.90,-.55,.73]],.092,'#4e775c');
-  strap(group,[[side*1.08,.38,-.55],[side*.94,-.14,-.37],[side*.41,-.49,-.29],[0,-.53,-.25]],.077,'#3b634a');
+  strap(group,[[side*.86,1.18,-.71],[side*1.18,.68,-.47],[side*1.22,.13,-.04],[side*.96,-.24,.42],[side*.90,-.55,.73]],.092,leather);
+  strap(group,[[side*1.08,.38,-.55],[side*.94,-.14,-.37],[side*.41,-.49,-.29],[0,-.53,-.25]],.077,seam);
   const ring=metalRing(group,side*1.23,.12,-.05,.15);ring.rotation.y=Math.PI/2;
   const buckle=box(group,GOLD,.06,.25,.19,side*1.13,.60,-.48);buckle.rotation.x=-.43;
  }
- strap(group,[[-.87,1.15,-.71],[-.64,1.49,-.68],[0,1.56,-.63],[.64,1.49,-.68],[.87,1.15,-.71]],.096,'#3b634a');
+ strap(group,[[-.87,1.15,-.71],[-.64,1.49,-.68],[0,1.56,-.63],[.64,1.49,-.68],[.87,1.15,-.71]],.096,seam);
 }
 function padSurface(angle,z){
  return [Math.sin(angle)*1.04,.48*Math.cos(angle)-.055*z*z,z];
 }
-function saddlePad(group){
+function saddlePad(group,fabric='#895676',trim='#e0ad91',stitch='#aa7696'){
  const segments=30,steps=14,vertices=[],indices=[];
  for(let row=0;row<=steps;row++)for(let col=0;col<=segments;col++){
   const z=row/steps*2-1,angle=col/segments*3.84-1.92;
@@ -110,14 +156,14 @@ function saddlePad(group){
  }
  const cloth=new T.BufferGeometry();
  cloth.setAttribute('position',new T.Float32BufferAttribute(vertices,3));cloth.setIndex(indices);cloth.computeVertexNormals();
- mesh(group,cloth,'#895676');
+ mesh(group,cloth,fabric);
  for(const edge of [-1,1]){
-  strap(group,Array.from({length:13},(_,i)=>padSurface(i/12*3.84-1.92,edge)),.034,'#e0ad91');
-  strap(group,Array.from({length:9},(_,i)=>padSurface(edge*1.92,i/4-1)),.034,'#e0ad91');
+  strap(group,Array.from({length:13},(_,i)=>padSurface(i/12*3.84-1.92,edge)),.034,trim);
+  strap(group,Array.from({length:9},(_,i)=>padSurface(edge*1.92,i/4-1)),.034,trim);
  }
  for(const z of [-.65,-.22,.22,.65])strap(group,Array.from({length:9},(_,i)=>{
   const pt=padSurface(i/8*3.58-1.79,z);pt[0]*=1.011;pt[1]+=.011;return pt;
- }),.012,'#aa7696');
+ }),.012,stitch);
 }
 function saddle(group){
  sphere(group,'#a46b46',0,.35,-.06,.74,.205,.90);
@@ -130,7 +176,11 @@ function saddle(group){
   stirrup.rotation.y=Math.PI/2;stirrup.scale.y=1.14;
  }
 }
-const models={collar,bandana,medallion,harness,halter,'saddle-pad':saddlePad,saddle};
+const models={collar,bandana,medallion,harness,halter,'saddle-pad':saddlePad,saddle,
+ 'bow-tie':bowTie,'pearl-collar':pearlCollar,'pony-rosette':ponyRosette,'moon-collar':moonCollar,
+ 'rose-bow':group=>bowTie(group,'#97617c','#db9cae','#b5718e','#fff1e0'),
+ 'ivory-halter':group=>halter(group,'#ead3b0','#aa7952'),
+ 'emerald-pad':group=>saddlePad(group,'#2d6d5f','#edc580','#78a78b')};
 
 export function createAccessoryModel(id){
  const group=new T.Group();group.name='accessory-'+id;
@@ -143,30 +193,45 @@ function disposeAccessory(group){
 }
 
 const awardFit={
- cat:{center:[0,-.047,.062],scale:.24},
+ cat:{center:[-.051,-.020,.012],scale:.20,yaw:-1.08,bandDepth:.25},
  dog:{center:[0,-.103,.122],scale:.45},
- pony:{center:[0,-.13,.185],scale:.68}
+ pony:{center:[-.152,-.012,-.023],scale:.56,yaw:-1.11,bandDepth:.29}
 };
 
-export function attachContestRibbon(rig,ribbon,metal,edge){
+function mountNeckRibbon(rig,ribbon,metal,edge,name){
  const [bone,position,size,tilt]=fits[rig.species].neck;
- const {center,scale}=awardFit[rig.species];
+ const {center,scale,yaw=0,bandDepth=.37}=awardFit[rig.species];
  const anchor=rig.model.getObjectByName(bone);
  const award=new T.Group();
- award.name='contest-neck-award';
+ award.name=name;
  const loop=new T.Group();
  loop.position.fromArray(position);loop.rotation.x=tilt;loop.scale.fromArray(size);
- band(loop,metal,1.05,1.05,.37).name='contest-neck-band';
- for(const depth of [-.173,.173])band(loop,edge,1.059,1.059,.028,0,0,depth);
+ band(loop,metal,1.05,1.05,bandDepth).name='contest-neck-band';
+ const borderOffset=bandDepth/2-.012;
+ for(const depth of [-borderOffset,borderOffset])band(loop,edge,1.059,1.059,.028,0,0,depth);
  award.add(loop);
- ribbon.position.fromArray(center);ribbon.scale.setScalar(scale);award.add(ribbon);
- const neckAccessory=rig.accessories?.get('neck');
- const wasVisible=neckAccessory?.visible;
- if(neckAccessory)neckAccessory.visible=false;
+ ribbon.position.fromArray(center);ribbon.rotation.y=yaw;ribbon.scale.setScalar(scale);award.add(ribbon);
  anchor.add(award);
+ return award;
+}
+
+function refreshNeckwear(rig){
+ if(rig.wornRibbon)rig.wornRibbon.visible=!rig.ceremonyRibbon&&!rig.hideWornRibbon;
+ const neckAccessory=rig.accessories?.get('neck');
+ if(neckAccessory)neckAccessory.visible=!rig.ceremonyRibbon&&!rig.wornRibbon?.visible;
+}
+
+export function setContestRibbonHidden(rig,hidden){
+ rig.hideWornRibbon=hidden;
+ refreshNeckwear(rig);
+}
+
+export function attachContestRibbon(rig,ribbon,metal,edge){
+ const award=mountNeckRibbon(rig,ribbon,metal,edge,'contest-neck-award');
+ rig.ceremonyRibbon=award;refreshNeckwear(rig);
  return ()=>{
   disposeAccessory(award);
-  if(neckAccessory)neckAccessory.visible=wasVisible;
+  rig.ceremonyRibbon=null;refreshNeckwear(rig);
  };
 }
 
@@ -188,4 +253,18 @@ export function syncAccessories(rig,pet){
   }
   if(slot==='saddle')worn.get(slot).position.y=position[1]+(gear.pad ? .026 : 0);
  }
+ const selection=pet.profile?.wornRibbon;
+ const ribbonKey=selection?selection.eventId+':'+selection.place:null;
+ if((rig.wornRibbon?.userData.key??null)!==ribbonKey){
+  if(rig.wornRibbon)disposeAccessory(rig.wornRibbon);
+  rig.wornRibbon=null;
+  if(selection){
+   const beauty=selection.eventId===BEAUTY_EVENT_ID;
+   const {metal,edge}=ribbonBandColors(selection.place,beauty);
+   const ribbon=createRibbonModel(selection.place,beauty);
+   rig.wornRibbon=mountNeckRibbon(rig,ribbon,metal,edge,'worn-contest-ribbon');
+   rig.wornRibbon.userData.key=ribbonKey;
+  }
+ }
+ refreshNeckwear(rig);
 }

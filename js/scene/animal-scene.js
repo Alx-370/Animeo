@@ -1,12 +1,12 @@
 import {roamDelay} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
-import {createRoom,createGarden,createToyBall} from './room.js?v=13.17';
+import {createRoom,createGarden,createToyBall} from './room.js?rev=rincage-douche';
 import {cityAreaName,createCityArea} from './city-areas.js';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
 import {RoomLighting} from './lighting.js?v=13.17';
 import {OutdoorWeather,WEATHER_LABELS} from './weather.js?v=13.17';
 import {encodePhoto} from './scene-photo.js?v=13.17';
-import {CareEffects} from './care-effects.js?v=13.17';
+import {CareEffects} from './care-effects.js?rev=gouttes-douche';
 import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?v=13.17';
 import {growth} from '../game/profile.js?v=13.17';
 import {ballScale,gripPosition,approachDistance} from './ball.js?v=13.17';
@@ -21,8 +21,8 @@ import {ballFor,COATS,coatFor,PONY_MANES} from '../game/catalog.js?v=13.17';
 import {createPet} from '../game/pet.js?v=13.17';
 import {WasteDisplay} from './cleaning.js?v=13.17';
 import {applyCoatDirt,coatDirtLevels} from './coat-dirt.js?v=13.17';
-import {syncAccessories} from './accessories.js?v=13.17';
-import {createContestArena} from './contest-arena.js';
+import {setContestRibbonHidden,syncAccessories} from './accessories.js?v=13.17';
+import {createContestArena} from './contest-arena.js?rev=rubans-portes';
 
 const clamp=T.MathUtils.clamp;
 const SESSION_THROWS=3;
@@ -83,7 +83,7 @@ export class AnimalScene {
   const hemi=new T.HemisphereLight('rgb(255, 247, 230)','rgb(154, 167, 149)',1.65);this.scene.add(hemi);
   const sun=new T.DirectionalLight('rgb(255, 230, 188)',2.2);sun.position.set(-4.2,6,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:5,bottom:-5,near:.5,far:16});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;this.scene.add(sun);
   const fill=new T.DirectionalLight('rgb(219, 232, 255)',.55);fill.position.set(3,3,-2);this.scene.add(fill);
-  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),kitchen:Boolean(house.kitchen)});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
+  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
   this.root=new T.Group();this.root.position.set(.1,.015,.7);this.root.rotation.y=.72;this.scene.add(this.root);
   this.ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));this.plane=new T.Plane(new T.Vector3(0,1,0),0);
   this.host.replaceChildren(this.canvas);
@@ -129,7 +129,7 @@ export class AnimalScene {
  reconfigureRoom(house){
   if(this.disposed||!this.ready)throw new Error('La maison n’est pas encore prête.');
   this.social?.stop(this);const staging=new T.Group();let next;
-  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),kitchen:Boolean(house.kitchen)});}
+  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom});}
   catch(e){this.disposeObject(staging);throw e;}
   const old=this.room,oldGarden=this.garden;
   let nextGarden,nextGardenBall;
@@ -584,6 +584,7 @@ export class AnimalScene {
   const previous={parent:homeRig.root.parent,position:homeRig.root.position.clone(),rotation:homeRig.root.rotation.clone()};
   const arena=createContestArena(performance.eventId,label=>this.status(label));
   if(!arena)return Promise.resolve(false);
+  setContestRibbonHidden(homeRig,true);
   this.action='contest';this.state='contest';this.drag=null;
   this.area.target.visible=false;this.destination=null;this.route=[];
   return new Promise(resolve=>{
@@ -610,7 +611,7 @@ export class AnimalScene {
     const finalists=session.winners.map(entry=>session.finalists.get(entry));
     session.arena.showPodium(finalists);
     session.ceremony=finalists;
-    this.callbacks.contestPodium?.();
+    this.callbacks.contestPodium?.(session.winners);
     this.status('Remise des rubans');
     return;
    }
@@ -627,6 +628,7 @@ export class AnimalScene {
     rival.id='contest-rival-'+index;
     rival.coat=coats[index%coats.length].id;
     if(species==='pony')rival.mane=PONY_MANES[index].id;
+    if(entry.accessories)rival.profile.accessories=entry.accessories;
     template=await this.templates.get(species);
     if(this.contest!==session)return;
     actor=await makeRig(rival,this.templates);
@@ -657,6 +659,7 @@ export class AnimalScene {
   this.contest=null;
   const {arena,resolve}=session;
   arena.removePodiumRibbons();
+  setContestRibbonHidden(session.homeRig,false);
   if(session.current)this.releaseContestActor(session,session.current);
   for(const actor of session.finalists.values())this.releaseContestActor(session,actor);
   arena.scene.traverse(object=>{if(object.isLight)object.shadow?.dispose();});
@@ -843,7 +846,7 @@ export class AnimalScene {
    if(blocked||point.distanceTo(furniture.point)>.42||!this.path(this.root.position,point).length){this.action=null;this.status('Le passage est bloqué.');return false;}
    this.status(FURNITURE[kind][0]);this.move(point,1,'furniture');return true;
   }
-  this.status(ACTIONS[kind][0]);
+  this.status(kind==='wash'&&this.room.washStation?'Direction la salle de bain…':ACTIONS[kind][0]);
   if(kind==='food'){this.room.food.setLevel(1);this.move(this.bowlPoint(this.room.food,'food'),1.15,'action');}
   else if(kind==='water'){this.room.water.setLevel(1);this.callbacks.waterLevel?.(1);this.move(this.bowlPoint(this.room.water,'water'),1.15,'action');}
   else if(kind==='sleep')this.startBedJourney(this.activeRig);
@@ -1133,6 +1136,9 @@ export class AnimalScene {
   for(const [kind,furniture] of Object.entries(this.room.visits)){
    if((!furniture.species||furniture.species.includes(this.species))&&this.ray.intersectObject(furniture.object,true).length){this.requestAction(kind);return;}
   }
+  if(this.room.washStation&&this.ray.intersectObject(this.room.washStation,true).length){
+   this.requestAction('wash');return;
+  }
   const point=this.ray.ray.intersectPlane(this.plane,new T.Vector3());if(!point||point.x<this.room.bounds.minX-.5||point.x>this.room.bounds.maxX+.5||point.z<-2.9||point.z>3.2)return;
   if(point.distanceTo(this.room.food.group.position)<.4){this.requestAction('food');return;}
   if(point.distanceTo(this.room.water.group.position)<.4){this.requestAction('water');return;}
@@ -1260,13 +1266,16 @@ export class AnimalScene {
   const width=this.area.width,mid=this.outside?this.area.centerX:this.room.floor.position.x;
   const bowlFocus=this.state==='interact'?this.feedingBowl()?.group.position:null,mealFocus=Boolean(bowlFocus);
   const groomingFocus=this.action==='wash'&&['care','rinse','dry','careFinish'].includes(this.state),overview=this.overview&&!groomingFocus;
+  const rinseOutlet=groomingFocus&&this.state==='rinse'?this.room.showerOutlet:null;
   const game=this.social?.session;
   const groupPlan=!overview&&game?.activity==='city-group'&&game.phase!=='meet'?game.plan:null;
   const groupCenter=groupPlan?.center;
-  const wanted=groomingFocus?this.root.position.clone().add(new T.Vector3(0,(this.species==='dog'?.40:.24)*this.growth.factor,.10)):overview?new T.Vector3(mid,.25,-.2):mealFocus?new T.Vector3((this.root.position.x+bowlFocus.x)/2,.40,(this.root.position.z+bowlFocus.z)/2+.13):groupCenter?new T.Vector3(groupCenter.x,.55,groupCenter.z):new T.Vector3(this.root.position.x*(bedFocus?.93:.9),bedFocus?.54:.64,this.root.position.z*(bedFocus?.89:.65)+(bedFocus?.16:.25));
+  const wanted=rinseOutlet?this.backPoint().lerp(rinseOutlet.getWorldPosition(new T.Vector3()),.46):groomingFocus?this.root.position.clone().add(new T.Vector3(0,(this.species==='dog'?.40:.24)*this.growth.factor,.10)):overview?new T.Vector3(mid,.25,-.2):mealFocus?new T.Vector3((this.root.position.x+bowlFocus.x)/2,.40,(this.root.position.z+bowlFocus.z)/2+.13):groupCenter?new T.Vector3(groupCenter.x,.55,groupCenter.z):new T.Vector3(this.root.position.x*(bedFocus?.93:.9),bedFocus?.54:.64,this.root.position.z*(bedFocus?.89:.65)+(bedFocus?.16:.25));
   this.center.lerp(wanted,1-Math.exp(-dt*(mealFocus||groomingFocus?8:4.5)));
   const groupDistance=groupPlan?(groupCenter.distanceTo(groupPlan.meet[0])+.65)/(Math.tan(43*Math.PI/360)*Math.min(aspect,1)):0;
-  const distance=overview?Math.max(7.5,width/(2*Math.tan(43*Math.PI/360)*aspect)*.93):(groomingFocus?Math.min(this.radius,this.species==='dog'?2.65:2.05):Math.max(this.radius,groupDistance))*(aspect<.75?1.12:1),angle=overview?-.10:this.angle;
+  const careDistance=rinseOutlet?3.2:Math.min(this.radius,this.species==='dog'?2.65:2.05);
+  const distance=overview?Math.max(7.5,width/(2*Math.tan(43*Math.PI/360)*aspect)*.93):(groomingFocus?careDistance:Math.max(this.radius,groupDistance))*(aspect<.75?1.12:1);
+  const angle=overview?-.10:rinseOutlet?-.35:this.angle;
   const desired=this.center.clone().add(this.cameraOffset.set(Math.sin(angle)*distance,distance*(overview?.84:.45),Math.cos(angle)*distance));
   this.camera.position.lerp(desired,this.firstView?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:5)));this.firstView=false;this.camera.lookAt(this.center);
   if(this.ready&&document.visibilityState==='visible'&&!this.paused&&!this.contextLost)this.renderer.render(this.scene,this.camera);

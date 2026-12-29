@@ -17,7 +17,8 @@ export function update(pet,now=Date.now(),upgrades=[]){
 export function act(pet,key,now=Date.now(),upgrades=[]){
  if(!Object.hasOwn(NEEDS,key))throw new Error('Action inconnue');
  update(pet,now,upgrades);
- const start=pet.needs[key];const gain={food:32,water:36,play:26,love:24,sleep:0,wash:upgrades.includes('groom')?45:35}[key];
+ const start=pet.needs[key],washGain=35+(upgrades.includes('groom')?10:0)+(upgrades.includes('bath-brush')?5:0);
+ const gain={food:32,water:36,play:26,love:24,sleep:0,wash:washGain}[key];
  if(key==='sleep'){pet.resting=true;pet.sleepStartedAt=now;}
  else if(key==='play'){pet.resting=false;delete pet.sleepStartedAt;if(pet.needs.sleep<12)return 'Il a besoin de repos avant de jouer.';pet.needs.sleep=clamp(pet.needs.sleep-8);pet.needs.food=clamp(pet.needs.food-3);}
  pet.needs[key]=clamp(start+gain);if(pet.needs[key]>start+1)pet.xp+=CARE_XP;recordCare(pet,key);

@@ -1,5 +1,5 @@
 import {normalizeSkills} from './training.js?v=13.17';
-import {normalizeContests} from './contests.js?v=13.17';
+import {normalizeContests,normalizeContestRibbon,normalizeContestXp} from './contests.js?v=13.17';
 import {normalizeAccessories} from './catalog.js?v=13.17';
 import {normalizePersonality} from './personality.js?v=13.17';
 const DAY=86400000;
@@ -13,13 +13,16 @@ export const CARE_KEYS=['food','water','play','love','sleep','wash'];
 export function ensureProfile(pet){
  const data=pet.profile||{};
  const age=Number.isFinite(data.adoptionMonths)?Math.min(240,Math.max(1,Math.floor(data.adoptionMonths))):3;
+ const contests=normalizeContests(pet.species,data.contests);
  pet.profile={
   adoptionMonths:age,
   sex:isAdoptionSex(data.sex)?data.sex:'unknown',
   ageOffsetDays:Number.isFinite(data.ageOffsetDays)?Math.min(7300,Math.max(0,Math.floor(data.ageOffsetDays))):0,
   counts:Object.fromEntries(CARE_KEYS.map(k=>[k,Number.isSafeInteger(data.counts?.[k])&&data.counts[k]>=0?data.counts[k]:0])),
   skills:normalizeSkills(pet.species,data.skills),
-  contests:normalizeContests(pet.species,data.contests),
+  contests,
+  contestXp:normalizeContestXp(data.contestXp),
+  wornRibbon:normalizeContestRibbon(contests,data.wornRibbon),
   coatCleanAt:Number.isFinite(data.coatCleanAt)?Math.max(1,Math.min(100,data.coatCleanAt)):85,
   personality:normalizePersonality(pet),
   accessories:normalizeAccessories(pet.species,data.accessories)

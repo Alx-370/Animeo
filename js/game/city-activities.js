@@ -1,6 +1,7 @@
 import {isUnavailable} from './health.js?v=13.17';
 import {update} from './pet.js?v=13.17';
 
+/** @type {Record<string, {log: string, effects: Record<string, number>}>} */
 const ACTIVITIES={
  'city-play':{log:'s’est amusé avec un visiteur.',effects:{play:16,love:4,sleep:-4}},
  'city-mirror':{log:'s’est amusé à imiter un visiteur.',effects:{play:13,love:6}},
@@ -16,6 +17,7 @@ export function completeCityActivity(pet,kind,now=Date.now(),equipped=[]){
  const activity=Object.hasOwn(ACTIVITIES,kind)?ACTIVITIES[kind]:null;
  if(!activity||!pet||isUnavailable(pet)||pet.resting)return null;
  update(pet,now,equipped);
+ /** @type {Record<string, number>} */
  const changes={};
  for(const [need,amount] of Object.entries(activity.effects)){
   const before=pet.needs[need];

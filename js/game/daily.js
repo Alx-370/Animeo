@@ -1,7 +1,8 @@
 import {itemById} from './catalog.js?v=13.17';
 import {XP_PER_LEVEL} from './pet.js?v=13.17';
+import {localDay} from './local-day.js';
+export {localDay};
 
-const DAY=86400000;
 export const MISSIONS={
  care:{name:'Prendre soin',detail:'Donne un repas, de l’eau ou un câlin qui améliore un besoin.',target:2,reward:{points:12}},
  play:{name:'Jouer à la balle',detail:'Termine une partie complète de trois lancers.',target:1,reward:{points:14}},
@@ -11,13 +12,9 @@ export const MISSIONS={
 };
 const rotation=[['play','wash'],['training','outing'],['wash','training'],['play','outing'],['training','play'],['wash','outing']];
 const LEGACY_WHEEL_PRIZES=[{points:8},{item:'bandana'},{points:14},{item:'rug'},{points:20},{item:'garden-flowers'}];
-const WHEEL_ITEMS=['bandana','garden-flowers','ball-berry','rug','garden-lavender','collar','plant','garden-birdbath','medallion','cushion','ball-mint'];
+const WHEEL_ITEMS=['bandana','garden-flowers','ball-berry','rug','garden-lavender','collar','plant','garden-birdbath','medallion','cushion','ball-mint','bath-brush','bath-towels','bath-tiles'];
 const itemPrizes=new Set([...WHEEL_ITEMS,...Object.values(MISSIONS).flatMap(({reward})=>reward.item?[reward.item]:[])]);
 
-export function localDay(now=Date.now()){
- const date=new Date(now);
- return Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/DAY;
-}
 export function dailyMissionIds(day){return ['care',...rotation[day%rotation.length]];}
 
 export function canClaimDaily(daily,id){

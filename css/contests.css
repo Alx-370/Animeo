@@ -3,6 +3,36 @@
 .scene-frame[data-contest] :is(#zoomIn,#zoomOut,#cameraHome) { display: none; }
 .scene-frame #sceneContestLabel { background: #294d46; color: #fff1d2; }
 #sceneContestTurn { max-width: 58%; text-align: end; overflow-wrap: anywhere; }
+.scene-podium-names {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: stretch;
+  gap: 5px;
+  padding: 0;
+  width: min(100%,480px);
+  margin: 0 auto;
+  list-style: none;
+}
+.scene-podium-names li {
+  display: grid;
+  align-content: center;
+  padding: 5px 4px 6px;
+  border: 1px solid var(--ribbon-mid);
+  border-radius: 9px;
+  background: var(--hud-bg);
+  color: var(--hud-ink);
+  overflow-wrap: anywhere;
+}
+.scene-podium-names small { font-weight: 750; font-size: 11px; }
+.scene-podium-names strong { font-size: clamp(12px,3.8vw,16px); line-height: 1.15; }
+.scene-podium-names:not([hidden]) + #sceneStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
 
 .contest-dialog {
   width: min(94vw,540px);
@@ -33,6 +63,23 @@
 }
 .contest-entry label { margin: 0; font-size: 13px; font-weight: 750; }
 .contest-entry select { min-width: 0; }
+.contest-type { min-width: 0; margin: 0; padding: 0; border: 0; }
+.contest-type legend { padding: 0 0 6px; font-size: 13px; font-weight: 750; }
+.contest-type-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.contest-type-options label { position: relative; }
+.contest-type-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.contest-type-options span {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.contest-type-options input:checked + span { background: var(--accent-bg); border-color: var(--green); color: var(--accent-text); }
+.contest-type-options input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
 .contest-entry #contestDescription { font-size: 14px; line-height: 1.4; }
 .contest-dialog .contest-field { font-size: 12px; line-height: 1.4; }
 #contestSkills {
@@ -57,12 +104,14 @@
   font-size: 13px;
   font-weight: 650;
 }
-#contestRequirement { text-align: center; }
+#contestRequirement, #contestXpScale, #contestXpAvailable { text-align: center; }
 .contest-dialog .contest-podium-guide, .contest-dialog #contestResult {
   padding: 15px 0 0;
   border: 0;
 }
-.contest-dialog:has(#contestResult:not([hidden])) .contest-podium-guide { display: none; }
+.contest-dialog:has(#contestResult:not([hidden])) :is(.contest-entry,.contest-podium-guide) { display: none; }
+.contest-dialog:has(#contestResult:not([hidden])) .dialog-head { position: static; }
+.contest-dialog #contestResult { padding-top: 0; }
 .contest-podium {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -129,6 +178,28 @@
   color: var(--ribbon-ink);
   font: 700 calc(var(--ribbon-size) * .38)/1 Georgia,serif;
 }
+.contest-ribbon-beauty::before,.contest-ribbon-beauty::after {
+  background: linear-gradient(90deg,#74588d,#a989c2 35%,#e0c3e9 59%,#9a77b0);
+  clip-path: polygon(8% 0,92% 0,100% 100%,51% 85%,0 100%,14% 42%);
+}
+.contest-ribbon-beauty .contest-ribbon-seal { background: none; clip-path: none; }
+.contest-ribbon-beauty i {
+  position: absolute;
+  top: 2%;
+  left: 36%;
+  width: 28%;
+  height: 40%;
+  border: 1px solid #9a7cac;
+  border-radius: 68% 68% 58% 58%;
+  background: linear-gradient(#f7e5f7,#b797c7);
+  transform: rotate(var(--petal-angle));
+  transform-origin: 50% 120%;
+}
+.contest-ribbon-beauty .contest-ribbon-seal > span {
+  position: relative;
+  width: 54%;
+  font-size: calc(var(--ribbon-size) * .29);
+}
 .contest-result-banner {
   display: flex;
   align-items: center;
@@ -145,8 +216,7 @@
 .contest-result-banner .contest-ribbon { --ribbon-size: clamp(60px,19vw,84px); }
 .contest-result-banner h3 { font: 700 clamp(19px,5vw,26px)/1.14 var(--contest-serif); }
 .contest-result-banner p { margin-top: 5px; font-size: 13px; }
-#contestReward { color: var(--accent-text); }
-#contestResult { scroll-margin-block-start: 52px; }
+#contestReward, #contestXpResult { color: var(--accent-text); }
 .contest-ranking, .profile-trophies { display: grid; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
 .contest-ranking li {
   display: grid;
@@ -188,3 +258,5 @@
 .contest-trophy strong { font-size: 14px; }
 .contest-trophy-rank { color: var(--accent-text); font-size: 12px; font-weight: 750; }
 .contest-trophy small { color: var(--muted); font-size: 12px; }
+.contest-trophy-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+.contest-trophy-actions button { min-height: 36px; margin: 0; padding: 6px 9px; white-space: normal; font-size: 12px; }

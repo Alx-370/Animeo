@@ -113,9 +113,67 @@ const MEAL_COLORS={
  'hay-carrot':['#a3ac60','#e58944'], 'soaked-fibres':['#8b914f','#e8a871']
 };
 
-export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],kitchen=false}={}){
+function createBrush(parent,color,bristles){
+ const brush=new T.Group();brush.name='washBrush';parent.add(brush);
+ rounded(.30,.075,.17,.025,color,0,0,0,brush);
+ rounded(.17,.065,.08,.022,color,.19,0,0,brush);
+ for(let x=-2;x<=2;x++)for(let z=-1;z<=1;z++)cyl(.009,.009,.05,bristles,x*.045,-.06,z*.045,brush,6);
+ return brush;
+}
+
+function createShower(parent,x,washZ){
+ const shower=new T.Group();shower.name='bathroomShower';shower.position.x=x;parent.add(shower);
+ rounded(2.36,.045,2.96,.04,'#c7dedb',0,.014,-.52,shower);
+ const backdrop=new T.Group();backdrop.position.z=-.60;shower.add(backdrop);
+ rounded(2.36,1.96,.14,.045,'#b3d2cc',0,.98,-1.40,backdrop);
+ for(let row=1;row<=5;row++)box(2.33,.012,.007,'#e1ece1',0,row*.32,-1.327,backdrop);
+ for(let column=-2;column<=2;column++)box(.012,1.84,.007,'#e1ece1',column*.38,.95,-1.325,backdrop);
+ const brass='#cda979';
+ const pipeZ=-1.83;
+ cyl(.026,.026,.87,brass,0,1.25,pipeZ,shower,16);
+ const arm=cyl(.027,.027,washZ-pipeZ,brass,0,1.68,(pipeZ+washZ)/2,shower,16);
+ arm.rotation.x=Math.PI/2;
+ cyl(.17,.14,.062,brass,0,1.65,washZ,shower,24);
+ const outlet=new T.Object3D();outlet.position.set(0,1.615,washZ);shower.add(outlet);
+ rounded(.32,.08,.20,.03,'#edd5a9',-.56,.89,-1.23,backdrop);
+ rounded(.17,.06,.10,.03,'#dfaf85',-.56,.96,-1.23,backdrop);
+ cyl(.12,.12,.009,'#8aaba8',0,.039,-.76,shower,20);
+ for(const offset of [-.045,0,.045])box(.012,.006,.13,'#657d7b',offset,.046,-.76,shower);
+ return {shower,outlet};
+}
+
+function createBathroomTiles(parent,x,lagoon){
+ const tiles=new T.Group();tiles.name='bathroomTiles';tiles.position.x=x;parent.add(tiles);
+ box(3.20,.012,6.51,lagoon?'#a5c2c0':'#bfcfc1',0,.005,-.05,tiles);
+ const tones=lagoon?['#93b7b7','#74a6a6','#a8c9c4']:['#e1ebe0','#cfdfd3','#d8e6d9'];
+ const geometry=new T.BoxGeometry(.510,.004,.525),offset=new T.Matrix4();
+ for(const [index,tone] of tones.entries()){
+  const mosaic=new T.InstancedMesh(geometry,material(tone),24);
+  let tile=0;
+  for(let row=0;row<12;row++)for(let column=0;column<6;column++){
+   if((row*2+column)%tones.length!==index)continue;
+   mosaic.setMatrixAt(tile++,offset.makeTranslation(-1.325+column*.53,.013,-3.02+row*.54));
+  }
+  mosaic.receiveShadow=true;tiles.add(mosaic);
+ }
+ return tiles;
+}
+
+function createTowelShelf(parent,x,z){
+ const shelf=new T.Group();shelf.name='bathroomTowels';shelf.position.set(x,0,z);parent.add(shelf);
+ rounded(1.25,.075,.36,.025,'#cba77e',0,1.19,0,shelf);
+ for(const offset of [-.48,.48])box(.05,.20,.28,'#b28b66',offset,1.09,-.02,shelf);
+ for(const [i,tone] of ['#e7dcbf','#8bb7b5','#d8aa96'].entries()){
+  rounded(.56,.085,.29,.035,tone,-.24,1.27+i*.085,.01,shelf);
+ }
+ rounded(.33,.21,.29,.047,'#ac8662',.40,1.34,.005,shelf);
+ rounded(.34,.045,.30,.02,'#dfbc89',.40,1.46,.005,shelf);
+}
+
+export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],kitchen=false,bathroom=false}={}){
  const group=new T.Group();scene.add(group);const has=id=>equipped.includes(id);
- const left=(expansion>=1?2.8:0)+(kitchen?3.2:0),right=expansion>=2?3.6:0,width=7.5+left+right,mid=(right-left)/2;
+ const left=(expansion>=1?2.8:0)+(kitchen?3.2:0),playWidth=expansion>=2?3.6:0;
+ const right=playWidth+(bathroom?3.2:0),width=7.5+left+right,mid=(right-left)/2;
  const floor=new T.Mesh(new T.BoxGeometry(width,.16,6.6),new T.MeshStandardMaterial({map:woodTexture(),roughness:.88}));floor.position.set(mid,-.085,-.05);floor.receiveShadow=true;group.add(floor);
  box(width+.05,.18,6.65,'rgb(162, 123, 86)',mid,-.24,-.05,group);
 
@@ -218,14 +276,14 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   sphere(.13,.13,.13,'rgb(134, 168, 179)',5.41,.69,-2.61,group);
   rounded(.39,.15,.23,.04,'rgb(199, 108, 89)',5.90,.65,-2.62,group);
   picture(5.47,1.90,.95,.76,group,'rgb(194, 139, 107)');picture(6.52,2.21,.56,.58,group,'rgb(125, 157, 137)');
-  plant(6.88,-2.55,group);
-  extensionFurniture.push({id:'playStorage',shape:'rect',minX:4.64,maxX:6.45,minZ:-2.99,maxZ:-2.28},{id:'playPlant',x:6.88,z:-2.55,r:.29});
+  extensionFurniture.push({id:'playStorage',shape:'rect',minX:4.64,maxX:6.45,minZ:-2.99,maxZ:-2.28});
   if(count>=4)makeBed(6.08,1.10,-Math.PI/2);
  }
 
+ const kitchenX=-8.12;
  let kitchenStation=null,kitchenBowl=null;
  if(kitchen){
-  const x=-8.12,z=-2.56;
+  const x=kitchenX,z=-2.56;
   const tiles=box(3.2,.012,6.51,'#d9ddd0',x,.005,-.05,group);tiles.name='kitchenTiles';
   for(let i=0;i<7;i++)box(.014,.004,6.47,'#b9c3b4',x-1.6+i*.53,.013,-.05,group);
   for(let i=0;i<12;i++)box(3.19,.004,.014,'#b9c3b4',x,.013,-3.22+i*.57,group);
@@ -246,17 +304,30 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  box(.18,.22,.07,'rgb(157, 119, 81)',2.87,1.75,-3.02,group);
  const lampShade=new T.Mesh(new T.CylinderGeometry(.15,.26,.30,24,1,true),new T.MeshStandardMaterial({color:'rgb(245, 223, 186)',emissive:'rgb(255, 204, 137)',emissiveIntensity:.75,side:T.DoubleSide,roughness:.8}));lampShade.position.set(2.87,1.66,-2.88);group.add(lampShade);
 
- // Wash station with a washable mat, folded towels and a brush (not in the walking corridor).
- const washMat=rounded(1.72,.035,1.25,.04,(has('groom')?'rgb(141, 183, 208)':'rgb(170, 198, 197)'),2.34,.025,1.72,group);
- for(let i=0;i<4;i++)rounded(.33,.075,.39,.025,i%2?'rgb(234, 240, 223)':'rgb(144, 185, 190)',3.04,.073+i*.071,2.33,group);
- const brush=new T.Group();brush.position.set(3.04,.43,2.33);group.add(brush);
- rounded(.30,.075,.17,.025,'rgb(211, 161, 111)',0,0,0,brush);
- rounded(.17,.065,.08,.022,'rgb(211, 161, 111)',.19,0,0,brush);
- for(let x=-2;x<=2;x++)for(let z=-1;z<=1;z++)cyl(.009,.009,.05,'rgb(228, 221, 202)',x*.045,-.06,z*.045,brush,6);
+ let washMat=null,washStation=null,showerOutlet=null;
+ const washX=bathroom ? 3.75+playWidth+1.6 : 2.34;
+ const washPoint=new T.Vector3(washX,.045,bathroom ? -.38 : 1.72);
+ const woodBrush=bathroom&&has('bath-brush');
+ const brush=createBrush(group,woodBrush?'#826349':'#d3a16f',woodBrush?'#e4ceaa':'#e4ddca');
+ if(bathroom){
+  createBathroomTiles(group,washX,has('bath-tiles'));
+  const {shower,outlet}=createShower(group,washX,washPoint.z);
+  washStation=shower;showerOutlet=outlet;
+  if(has('bath-towels'))createTowelShelf(group,washX,-2.89);
+  brush.position.set(washX-.67,1.0,-1.83);
+  extensionFurniture.push({id:'showerWall',shape:'rect',minX:washX-1.18,maxX:washX+1.18,minZ:-2.07,maxZ:-1.93});
+  extensionSurfaces.push({shape:'rect',x:washX,z:-.52,hx:1.18,hz:1.48,y:.0365});
+ }else{
+  washMat=rounded(1.72,.035,1.25,.04,has('groom')?'#8db7d0':'#aac6c5',washX,.025,1.72,group);
+  for(let i=0;i<4;i++)rounded(.33,.075,.39,.025,i%2?'#eaf0df':'#90b9be',3.04,.073+i*.071,2.33,group);
+  brush.position.set(3.04,.43,2.33);
+ }
 
  // Toy chest and small blanket.
  rounded(.75,.40,.48,.06,'rgb(178, 139, 97)',3.13,.21,.5,group);rounded(.76,.11,.5,.04,'rgb(209, 173, 127)',3.13,.45,.5,group);rounded(.19,.08,.04,.018,'rgb(240, 221, 169)',3.13,.36,.755,group);
- const food=bowl(-2.42,-.45,has('bowls')?'rgb(228, 198, 169)':'rgb(197, 120, 89)',group);const water=bowl(-2.42,1.20,has('bowls')?'rgb(180, 216, 220)':'rgb(106, 155, 158)',group,true);
+ const bowlX=kitchen ? kitchenX-.50 : -2.42;
+ const food=bowl(bowlX,kitchen ? .35 : -.45,has('bowls')?'rgb(228, 198, 169)':'rgb(197, 120, 89)',group);
+ const water=bowl(bowlX,kitchen ? 1.65 : 1.20,has('bowls')?'rgb(180, 216, 220)':'rgb(106, 155, 158)',group,true);
  const ball=createToyBall(equipped);ball.position.set(1.35,.12,1.65);group.add(ball);
 
  if(has('toys')){sphere(.18,.12,.17,'rgb(228, 182, 93)',2.78,.13,.92,group);rounded(.34,.10,.12,.04,'rgb(183, 209, 229)',2.97,.075,1.12,group);sphere(.095,.095,.095,'rgb(243, 219, 186)',2.78,.085,1.12,group);}
@@ -264,13 +335,20 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  const target=new T.Mesh(new T.RingGeometry(.16,.19,32),new T.MeshBasicMaterial({color:'rgb(107, 150, 107)',transparent:true,opacity:.8,side:T.DoubleSide}));target.rotation.x=-Math.PI/2;target.position.y=.024;target.visible=false;group.add(target);
 
  // Keep the passage to the reading nook clear for the larger animals.
- const carton=new T.Group();carton.position.set(3.32+right,0,-.90);carton.rotation.y=Math.PI;group.add(carton);
+ const carton=new T.Group();
+ carton.position.set((bathroom?3.46:3.32)+playWidth,0,bathroom?-2.50:-.90);
+ carton.rotation.y=bathroom?-Math.PI/2:Math.PI;group.add(carton);
  const cardboard='rgb(183, 135, 85)',trim='rgb(210, 165, 108)';
  box(1.05,.035,1.08,cardboard,0,.005,0,carton);
  box(.045,.76,1.08,cardboard,-.50,.38,0,carton);
  for(const z of [-.52,.52])box(1.05,.76,.045,cardboard,0,.38,z,carton);
  box(1.05,.045,1.08,trim,0,.76,0,carton);
  box(.17,.007,1.05,cardboard,-.18,.786,0,carton);
+ if(expansion>=2){
+  const cartonPlant=new T.Group();cartonPlant.name='cartonPlant';
+  cartonPlant.position.set(.13,.783,-.10);cartonPlant.scale.setScalar(.68);
+  carton.add(cartonPlant);plant(0,0,cartonPlant);
+ }
 
  const cushion=rounded(1.68,.09,1.10,.044,has('cushion')?'rgb(144, 176, 191)':'rgb(222, 168, 130)',.16,.045,1.90,group);
 
@@ -300,7 +378,7 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  rain.position.set(1.11,1.85,-3.004);rain.frustumCulled=false;rain.visible=false;group.add(rain);
 
  const visits={
-  carton:{species:['cat'],object:carton,point:new T.Vector3(carton.position.x-1.24,.015,carton.position.z),inside:new T.Vector3(carton.position.x,.027,carton.position.z)},
+  carton:{species:['cat'],object:carton,point:new T.Vector3(carton.position.x+(bathroom?0:-1.24),.015,carton.position.z+(bathroom?1.24:0)),inside:new T.Vector3(carton.position.x,.027,carton.position.z)},
   cushion:{species:['dog'],object:cushion,point:new T.Vector3(.16,.103,1.90)},
   window:{object:sky,point:new T.Vector3(.18,.015,-.88),lookAt:sky.position}
  };
@@ -321,7 +399,8 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  // Footprints match actual furniture dimensions; padding depends on animal size.
  const rect=(id,x,z,hx,hz)=>({id,shape:'rect',minX:x-hx,maxX:x+hx,minZ:z-hz,maxZ:z+hz});
 
- const furniture=[rect('carton',carton.position.x,carton.position.z,.525,.54),rect('toyChest',3.13,.5,.38,.28),rect('sofa',-1.65,-2.34,1.17,.46),rect('towels',3.04,2.33,.18,.21),{id:'table',x:-3,z:-1.7,r:.37},{id:'plant',x:3.2,z:-2.68,r:.29},...beds.map((b,i)=>rect('bed'+i,b.point.x,b.point.z,.61+.41*Math.abs(Math.cos(b.rotation)),.61+.41*Math.abs(Math.sin(b.rotation)))),...extensionFurniture];
+ const furniture=[rect('carton',carton.position.x,carton.position.z,.525,.54),rect('toyChest',3.13,.5,.38,.28),rect('sofa',-1.65,-2.34,1.17,.46),{id:'table',x:-3,z:-1.7,r:.37},{id:'plant',x:3.2,z:-2.68,r:.29},...beds.map((b,i)=>rect('bed'+i,b.point.x,b.point.z,.61+.41*Math.abs(Math.cos(b.rotation)),.61+.41*Math.abs(Math.sin(b.rotation)))),...extensionFurniture];
+ if(!bathroom)furniture.push(rect('towels',3.04,2.33,.18,.21));
 
  if(has('plant'))furniture.push({id:'plantLeft',x:-3.35,z:-2.74,r:.29},{id:'plantRight',x:3.02,z:2.64,r:.29});
 
@@ -350,7 +429,9 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
    maxZ:2.37
   },
   washMat,
-  washPoint:new T.Vector3(2.34,.045,1.72),
+  washStation,
+  showerOutlet,
+  washPoint,
   brush,
   brushHome:brush.position.clone(),
   sky,

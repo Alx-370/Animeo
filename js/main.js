@@ -4,22 +4,22 @@ import {mountPreferences} from './core/preferences.js?rev=vue-agrandie';
 import {read,write,writeGame} from './core/storage.js?v=13.17';
 import {mountDaily} from './core/daily-ui.js';
 import {mountCityMap} from './core/city-map.js?rev=sorties-ville-groupe';
-import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderTrophies} from './core/contest-ui.js';
+import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=xp-classement';
 import {mountKitchen} from './core/kitchen-ui.js';
 import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
 import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?v=13.17';
 import {mountPhotoAlbum} from './core/photo-album.js?rev=album';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
 import {levelProgress,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?v=13.17';
-import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
+import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,BATHROOM_EXTENSION,capacity,recoveryPerMinute} from './game/catalog.js?v=13.17';
 import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?v=13.17';
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
-import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,CONTEST_ENERGY} from './game/contests.js?v=13.17';
+import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,beautyCriteria,beautyAccessoryBonus,toggleContestRibbon,contestXpToday,mergeContestXp,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,CONTEST_ENERGY,CONTEST_XP_BY_PLACE,DAILY_CONTEST_XP_CAP} from './game/contests.js?v=13.17';
 import {collectWaste,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?v=13.17';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
-import {AnimalScene} from './scene/animal-scene.js?rev=jeux-ville-groupe';
+import {AnimalScene} from './scene/animal-scene.js?rev=xp-classement';
 import {cityAreaName} from './scene/city-areas.js';
 import {completeCityActivity} from './game/city-activities.js?rev=jeux-ville-groupe';
 const getById=id=>document.getElementById(id);
@@ -44,7 +44,9 @@ getById('themeSelect').addEventListener('change',()=>{theme=getById('themeSelect
 function toast(message){getById('toast').textContent=message;getById('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>getById('toast').hidden=true,3400);}
 const audio=mountPreferences(getById,{toast,onFullscreenChange:portraitGuard});
 const mobileActions=getById('mobileActions'),mobileLayout=matchMedia('(max-width: 1024px), (max-width: 1440px) and (pointer: coarse)');
-const mobileNav=[...document.querySelectorAll('.mobile-nav [data-section]')];
+const mobileNavigation=document.querySelector('.mobile-nav');
+const mobileNavHome=mobileNavigation.parentElement;
+const mobileNav=[...mobileNavigation.querySelectorAll('[data-section]')];
 const updateDialog=getById('updateDialog');
 const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),getById('kitchenDialog'),getById('cityMap'),mobileActions,getById('rotateLock'),updateDialog];
 function syncModalLock(){
@@ -56,6 +58,8 @@ function syncModalLock(){
 }
 function syncMobileNav(){
  const opened=mobileNav.find(button=>getById(button.dataset.section).open);
+ const navHost=opened&&mobileLayout.matches?getById(opened.dataset.section):mobileNavHome;
+ if(mobileNavigation.parentElement!==navHost)navHost.append(mobileNavigation);
  const section=opened?.dataset.section??(getById('kitchenDialog').open||!getById('trainingPanel').hidden?'mobileActions':
   contestRunning?'contests':world?.outside?'cityMap':null);
  for(const button of mobileNav){
@@ -169,11 +173,21 @@ function placeRoomActions(){
  if(!mobileLayout.matches&&mobileActions.open)closeModal(mobileActions);
  const host=getById(mobileLayout.matches?'mobileActionsBody':'roomActionHome');
  if(getById('roomActions').parentElement!==host)host.append(getById('roomActions'));
+ syncMobileNav();
 }
 placeRoomActions();
 mobileLayout.addEventListener('change',placeRoomActions);
-getById('mobileActionsOpen').addEventListener('click',()=>openModal(mobileActions));
-for(const shortcut of document.querySelectorAll('[data-mobile-open]'))shortcut.addEventListener('click',()=>getById(shortcut.dataset.mobileOpen).click());
+mobileNavigation.addEventListener('click',event=>{
+ const shortcut=event.target.closest('button[data-section]');
+ if(!shortcut||shortcut.disabled)return;
+ const opened=mobileNav.find(button=>getById(button.dataset.section).open);
+ if(opened)getById(opened.dataset.section).close();
+ if(shortcut!==opened){
+  if(shortcut.dataset.section==='mobileActions')openModal(mobileActions);
+  else getById(shortcut.dataset.mobileOpen).click();
+ }
+ syncModalLock();
+});
 getById('rotateLock').addEventListener('cancel',e=>e.preventDefault());
 function portraitGuard(){
  const landscape=matchMedia('(orientation: landscape)').matches&&((navigator.maxTouchPoints||0)>0||matchMedia('(pointer: coarse)').matches);
@@ -183,7 +197,7 @@ function portraitGuard(){
 function tryNativePortrait(){try{if(installed()&&screen.orientation?.lock)screen.orientation.lock('portrait').catch(()=>{});}catch{}}
 window.addEventListener('resize',portraitGuard);screen.orientation?.addEventListener?.('change',portraitGuard);
 function view(id){for(const key of ['install','adopt','home'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
-function mergeSavedRewards(snapshot,previous){mergeDaily(snapshot,previous);mergeKitchen(snapshot,previous);}
+function mergeSavedRewards(snapshot,previous){mergeDaily(snapshot,previous);mergeKitchen(snapshot,previous);mergeContestXp(snapshot,previous);}
 function save(){
  const current=house;
  const job=saveQueue.catch(()=>{}).then(async()=>{
@@ -212,6 +226,7 @@ function commitDailyReward(id){
   });
   if(!saved||house!==current)return null;
   mergeKitchen(current,saved.house);
+  mergeContestXp(current,saved.house);
   const {wallet,owned,daily}=saved.house;
   Object.assign(current,{wallet,owned,daily});
   render();
@@ -315,36 +330,59 @@ function renderTrainingMenu(){
  getById('trainingStart').disabled=Boolean(blocked)||!world?.ready||world.contextLost;
  getById('trainingProgressText').textContent=blocked||'Maîtrise actuelle : '+score+' %';
 }
-renderPodium(getById('contestPodium'));
+const latestBeautyOutfits=new Map();
 function renderContestEvent(){
  const id=getById('contestEvent').value;
  const event=eventsFor(pet.species).find(([key])=>key===id)?.[1];
  if(!event)return;
- const mastered=skillsFor(pet.species).filter(([key])=>Object.hasOwn(event.weights,key)).map(([key,skill])=>skill.label+' '+(pet.profile.skills?.[key]??0)+' %');
+ const beauty=id===BEAUTY_EVENT_ID;
+ const labels=beauty?[...beautyCriteria(pet).map(({label,weight})=>label+' · '+weight+' % du score'),
+  'Accessoires portés · +'+beautyAccessoryBonus(pet)+' pts sur '+BEAUTY_ACCESSORY_MAX]:
+  skillsFor(pet.species).filter(([key])=>Object.hasOwn(event.weights,key)).map(([key,skill])=>skill.label+' '+(pet.profile.skills?.[key]??0)+' %');
  const record=pet.profile.contests?.[id],blocked=contestBlock(pet);
  getById('contestDescription').textContent=event.description;
- const skills=getById('contestSkills'),signature=mastered.join('|');
+ getById('contestSkillsTitle').textContent=beauty?'Critères du jury':'Compétences évaluées';
+ const skills=getById('contestSkills'),signature=labels.join('|');
  if(skills.dataset.signature!==signature){
   skills.dataset.signature=signature;
-  skills.replaceChildren(...mastered.map(label=>{
+  skills.replaceChildren(...labels.map(label=>{
    const skill=document.createElement('li');skill.textContent=label;return skill;
   }));
  }
  getById('contestRecord').textContent=record?'Meilleure place · '+contestRank(record.bestPlace)+' · Meilleur score · '+contestScoreLabel(record.bestScore):'Première participation';
  getById('contestEnter').disabled=contestRunning||Boolean(blocked);
  getById('contestRequirement').textContent=blocked||'Coût de participation · '+CONTEST_ENERGY+' points d’énergie';
+ const {earned}=contestXpToday(pet);
+ getById('contestXpAvailable').textContent=earned<DAILY_CONTEST_XP_CAP
+  ?earned+' / '+DAILY_CONTEST_XP_CAP+' XP de concours aujourd’hui'
+  :'Plafond de '+DAILY_CONTEST_XP_CAP+' XP atteint pour ce compagnon. Il se renouvelle à minuit.';
+}
+getById('contestXpScale').textContent='XP par place · '+CONTEST_XP_BY_PLACE.slice(1).map((xp,index)=>(index+1)+(index===0?'re':'e')+' +'+xp).join(' · ');
+function refreshContestType(){
+ const beauty=getById('contestTypeBeauty').checked;
+ const select=getById('contestEvent');select.replaceChildren();
+ select.hidden=getById('contestEventLabel').hidden=beauty;
+ for(const [id,event] of eventsFor(pet.species)){
+  if((id===BEAUTY_EVENT_ID)!==beauty)continue;
+  const option=document.createElement('option');option.value=id;option.textContent=event.label;select.append(option);
+ }
+ renderPodium(getById('contestPodium'),beauty);
+ getById('contestResult').hidden=true;renderContestEvent();
 }
 getById('contestOpen').addEventListener('click',()=>{
  if(contestRunning)return;
  if(!pet||!world?.ready||world.contextLost||world.action||world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit'){toast('Termine d’abord l’activité en cours.');return;}
- const select=getById('contestEvent');select.replaceChildren();
- for(const [id,event] of eventsFor(pet.species)){
-  const option=document.createElement('option');option.value=id;option.textContent=event.label;select.append(option);
- }
  getById('contestTitle').textContent='Concours · '+pet.name;
- getById('contestResult').hidden=true;renderContestEvent();openModal(getById('contests'));
+ refreshContestType();openModal(getById('contests'));
+ getById('contests').scrollTop=0;
 });
+for(const control of document.querySelectorAll('input[name="contestType"]'))control.addEventListener('change',refreshContestType);
 getById('contestEvent').addEventListener('change',()=>{getById('contestResult').hidden=true;renderContestEvent();});
+getById('contestBackToEvents').addEventListener('click',()=>{
+ getById('contestResult').hidden=true;
+ getById('contests').scrollTop=0;
+ (getById('contestTypeBeauty').checked?getById('contestTypeBeauty'):getById('contestTypeTraining')).focus({preventScroll:true});
+});
 function commitContest(performance){
  const current=house;
  const job=saveQueue.catch(()=>{}).then(async()=>{
@@ -368,13 +406,17 @@ getById('contestEnter').addEventListener('click',async()=>{
  const dialog=getById('contests'),scene=world;
  if(contestRunning||!pet||!house||!dialog.open||!scene?.ready||scene.contextLost)return;
  updateHouse(house);
- const performance=prepareContest(pet,getById('contestEvent').value);
+ const performance=prepareContest(pet,getById('contestEvent').value,Math.random,latestBeautyOutfits.get(pet.species));
  if(!performance){renderContestEvent();return;}
+ if(performance.eventId===BEAUTY_EVENT_ID){
+  latestBeautyOutfits.set(pet.species,performance.entrants.filter(entry=>!entry.player).map(entry=>JSON.stringify(entry.accessories)));
+ }
  contestRunning=true;
  getById('contestResult').hidden=true;
  closeModal(dialog);
  const frame=getById('sceneFrame');
  frame.dataset.contest='true';
+ getById('sceneContestLabel').textContent=performance.eventId===BEAUTY_EVENT_ID?'Concours de beauté':'Salle de concours';
  getById('sceneContestLabel').hidden=false;
  getById('sceneContestTurn').hidden=true;
  getById('contestCancel').hidden=false;
@@ -392,6 +434,7 @@ getById('contestEnter').addEventListener('click',async()=>{
   delete frame.dataset.contest;
   getById('sceneContestLabel').hidden=true;
   getById('sceneContestTurn').hidden=true;
+  getById('scenePodiumNames').hidden=true;
   getById('contestCancel').hidden=true;
  }
  if(result&&world===scene&&!getById('home').hidden){
@@ -601,7 +644,8 @@ function renderProfile(){
  const names={food:'Repas',water:'Gamelles d’eau',play:'Parties de jeu',love:'Câlins',sleep:'Repos',wash:'Toilettes'};getById('profileCounts').replaceChildren();for(const [k,name] of Object.entries(names)){const box=document.createElement('div'),label=document.createElement('small'),n=document.createElement('strong');label.textContent=name;n.textContent=p.counts[k];box.append(label,n);getById('profileCounts').append(box);}getById('localAgeTest').hidden=!localDev;
  const training=getById('profileTraining');training.replaceChildren();
  for(const [id,skill] of skillsFor(pet.species)){const row=document.createElement('li');row.textContent=skill.label+' · '+(p.skills?.[id]??0)+' %';training.append(row);}
- renderTrophies(getById('profileTrophies'),getById('profileTrophyEmpty'),pet);
+ renderTrophies(getById('profileTrophies'),getById('profileTrophyEmpty'),pet,equipCompanionRibbon);
+ renderBeautyProfile(getById('profileBeautyScore'),getById('profileBeautyCriteria'),pet);
  const health=healthValue(pet);
  getById('profileHealth').value=health;getById('profileHealthValue').textContent=Math.round(health)+' %';
  getById('profileHealthText').textContent=healthNotice(pet)||'En forme';
@@ -640,7 +684,7 @@ function loadWorld(){
    label.textContent=turn+' / '+count+' · '+entry.name;
    label.hidden=false;
   },
-  contestPodium:()=>{getById('sceneContestTurn').hidden=true;},
+  contestPodium:winners=>{getById('sceneContestTurn').hidden=true;renderScenePodium(getById('scenePodiumNames'),winners);},
  canAction:kind=>{if(kind==='play'&&pet?.needs.sleep<12){toast('Il a besoin de repos avant de jouer.');return false;}return true;},
   outing:(_outside,departed)=>{
    if(version!==worldVersion||!house)return;
@@ -668,19 +712,19 @@ function loadWorld(){
    for(const companion of house.pets){
     if(!participant.includes(companion.id))continue;
     const result=completeCityActivity(companion,action,now,house.equipped);
-    if(result)results.push([companion.name,Math.round(result.changes.play)]);
+    if(result)results.push({name:companion.name,joy:Math.round(result.changes.play)});
    }
    if(!results.length)return;
    render();save();queueSync();void audio.effect();
-   feedback(results.map(([name,joy])=>name+(joy>0?' +'+joy+' en joie':' a déjà sa joie au maximum')).join(' · '));
+   feedback(results.map(({name,joy})=>name+(joy>0?' +'+joy+' en joie':' a déjà sa joie au maximum')).join(' · '));
    return;
   }
   const result=completeCityActivity(house.pets.find(companion=>companion.id===participant),action,now,house.equipped);
   if(!result)return;
   render();save();queueSync();
-  const changes=Object.entries(result.changes).map(([key,amount])=>[key,Math.round(amount)])
-   .filter(([,amount])=>amount!==0)
-   .map(([key,amount])=>NEEDS[key][0]+' '+(amount>0?'+':'−')+Math.abs(amount));
+  const changes=Object.entries(result.changes).map(([key,amount])=>({key,amount:Math.round(amount)}))
+   .filter(({amount})=>amount!==0)
+   .map(({key,amount})=>NEEDS[key][0]+' '+(amount>0?'+':'−')+Math.abs(amount));
   if(participant===house.activeId){void audio.effect();feedback(changes.length?changes.join(' · '):result.message);}
  },
  complete:(action,id=pet?.id)=>{if(!house||version!==worldVersion||!id)return;const target=house.pets.find(p=>p.id===id);if(!target)return;if(action==='call'){if(id===house.activeId)feedback(target.name+' est près de toi !');return;}const {message,earned}=care(house,id,action);render();save();queueSync();if(id===house.activeId){if(action!=='sleep')void audio.effect();feedback(message+(earned?' +'+earned+' pts':''));}}
@@ -851,6 +895,15 @@ function shopChange(id,owned){
  try{const draft=structuredClone(house);if(owned)toggleItem(draft,id);else buy(draft,id);if(garden)world.reconfigureGarden(draft.equipped);else if(cleaning)world.equipped=draft.equipped;else world.reconfigureRoom(draft);house=draft;pet=activePet(house);render();save();queueSync();renderShop();toast(owned?'Équipement mis à jour.':'Achat effectué !');}
  catch(e){toast(e.message||'La modification n’a pas pu être appliquée. Aucun point dépensé.');}
 }
+function equipCompanionRibbon(eventId,place){
+ if(!pet||!house)return;
+ try{
+  const equipped=toggleContestRibbon(pet,eventId,place);
+  render();save();
+  getById('profileTrophies').querySelector('[data-wear-ribbon="'+eventId+':'+place+'"]')?.focus({preventScroll:true});
+  toast(equipped?'Ruban équipé sur '+pet.name+'.':'Ruban retiré.');
+ }catch(error){toast(error.message);}
+}
 function equipCompanionItem(id){
  if(!pet||!house)return;
  try{
@@ -876,7 +929,7 @@ function renderProfileAccessories(){
   row.dataset.profileAccessory=item.id;host.append(row);
  }
 }
-const shopIcons={bowls:'food',bed:'sleep',toys:'play',groom:'wash',rug:'rug',plant:'plant',cushion:'sofa','ball-mint':'play','ball-berry':'play','garden-flowers':'plant','garden-fountain':'water','garden-pergola':'home','litter-tray':'paw','waste-picker':'wash','stable-kit':'home'};
+const shopIcons={bowls:'food',bed:'sleep',toys:'play',groom:'wash',rug:'rug',plant:'plant',cushion:'sofa','bath-brush':'wash','bath-towels':'home','bath-tiles':'water','ball-mint':'play','ball-berry':'play','garden-flowers':'plant','garden-fountain':'water','garden-pergola':'home','litter-tray':'paw','waste-picker':'wash','stable-kit':'home'};
 const SHOP_PROPERTY='Propriété et famille';
 const shopCategories=[
  ['Soins','bowls','food'],['Accessoires','bandana','paw'],['Propreté','litter-tray','wash'],
@@ -931,6 +984,12 @@ function renderShop(){
    !house.kitchen&&(locked||house.wallet<KITCHEN_EXTENSION.price),()=>house.kitchen?openKitchen():shopChange('kitchen',false),{owned:Boolean(house.kitchen),preview:'kitchen'});
   kitchen.dataset.shopItem='kitchen';
   getById('shopKitchen').replaceChildren(kitchen);
+  const bathroomLocked=house.expansion<BATHROOM_EXTENSION.expansion;
+  const bathroom=shopRow('wash','Salle de bain','Un espace de toilette avec une douche de plain-pied pour tous tes compagnons.',
+   house.bathroom?'Construite':bathroomLocked?'Requiert la Salle de jeux':'Construire · '+BATHROOM_EXTENSION.price+' pts',
+   house.bathroom||bathroomLocked||house.wallet<BATHROOM_EXTENSION.price,()=>shopChange('bathroom',false),{owned:house.bathroom,preview:'bathroom'});
+  bathroom.dataset.shopItem='bathroom';
+  getById('shopBathroom').replaceChildren(bathroom);
   const full=!availableAdoption(house),fee=adoptionFee(house);
   const adoption=shopRow('paw','Adopter un autre animal',full?'Maison pleine : achète une extension pour accueillir un autre animal.':'Choisis son espèce, sa couleur, son prénom, son âge et son sexe. Il vivra dans le même salon.',full?'Maison pleine':fee?'Adopter · '+fee+' pts':'Adopter gratuitement',full||house.wallet<fee,()=>{if(!idleForShop())return;closeModal(getById('shop'));startAdoption(true);});
   adoption.dataset.shopItem='adoption';
@@ -940,7 +999,10 @@ function renderShop(){
    const owned=house.owned.includes(item.id);
    const requiredExpansion=item.garden?.expansion??0;
    let label='Acheter · '+item.price+' pts',disabled=house.wallet<item.price;
-   if(requiredExpansion>house.expansion){
+   if(item.bathroom&&!house.bathroom){
+    label=owned?'En réserve · requiert la salle de bain':'Requiert la salle de bain';
+    disabled=true;
+   }else if(requiredExpansion>house.expansion){
     label='Requiert « '+EXPANSIONS[requiredExpansion-1].name+' »';
     disabled=true;
    }else if(owned&&item.accessory){

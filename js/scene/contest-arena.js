@@ -2,9 +2,21 @@ import * as T from '../../vendor/three.module.js';
 import {ballScale,gripPosition} from './ball.js?v=13.17';
 import {createToyBall} from './room.js?v=13.17';
 import {clearGrounding,rigPlay} from './rig.js?v=13.17';
-import {createContestPodium} from './contest-podium.js';
+import {createContestPodium} from './contest-podium.js?rev=rubans-portes';
+import {BEAUTY_EVENT_ID} from '../game/contests.js?v=13.17';
 
 const courses={
+ [BEAUTY_EVENT_ID]:{
+  runway:true,start:[-2.55,.44],
+  steps:[
+   {to:[0,.44],time:2.2,pose:'walk',label:'Défilé devant le jury'},
+   {time:.8,pose:'idle',label:'Présentation de profil'},
+   {time:.75,pose:'walk',turn:0},
+   {time:1.35,pose:'idle',label:'Présentation de face'},
+   {time:.85,pose:'walk',turn:-Math.PI/2},
+   {time:.8,pose:'idle',label:'Dernier regard du jury'}
+  ]
+ },
  agility:{
   start:[-2.65,.45],cones:[[-1.85,.18],[-.95,-.22],[-.05,.18]],bars:[[1.20,.12,.19]],
   steps:[
@@ -99,8 +111,30 @@ function buildHall(scene,course){
  emblem.rotation.z=Math.PI/8;
  mesh(new T.CircleGeometry(.17,24),panel,0,2.16,-2.62);
  parent=new T.Group();scene.add(parent);
- for(const z of [-1.46,1.46])box(6.6,.009,.032,line,0,.005,z);
- for(const x of [-3.3,3.3])box(.032,.009,2.92,line,x,.005,0);
+ if(course.runway){
+  parent.name='beautyRunway';
+  const velvet=material('#8d4e66'),gold=material('#f2c789'),rose=material('#ce8297');
+  box(6.42,.022,1.72,velvet,0,.004,.44);
+  for(const z of [-.35,1.23])box(6.24,.006,.048,gold,0,.017,z);
+  for(const x of [-3.10,3.10])box(.048,.006,1.58,gold,x,.017,.44);
+  const mark=mesh(new T.RingGeometry(.69,.72,48),gold,0,.022,.44);
+  mark.rotation.x=-Math.PI/2;
+  for(const x of [-2.42,2.42]){
+   for(const z of [-.53,1.40]){
+    mesh(new T.CylinderGeometry(.13,.17,.052,16),gold,x,.03,z,true);
+    mesh(new T.CylinderGeometry(.027,.037,.66,12),gold,x,.36,z,true);
+    mesh(new T.SphereGeometry(.068,12,10),gold,x,.70,z,true);
+   }
+   mesh(new T.CylinderGeometry(.23,.16,.37,16),teal,x,.19,-1.7,true);
+   for(let i=0;i<7;i++){
+    const angle=i*2.399,dx=Math.cos(angle)*.21,dz=Math.sin(angle)*.20;
+    mesh(new T.SphereGeometry(.13,12,8),i%2?rose:line,x+dx,.46+(i%3)*.10,-1.7+dz,true);
+   }
+  }
+ }else{
+  for(const z of [-1.46,1.46])box(6.6,.009,.032,line,0,.005,z);
+  for(const x of [-3.3,3.3])box(.032,.009,2.92,line,x,.005,0);
+ }
  for(const [x,z] of course.cones??[]){
   box(.23,.035,.23,red,x,.018,z,true);
   mesh(new T.CylinderGeometry(.026,.10,.26,16),red,x,.14,z,true);
@@ -136,7 +170,7 @@ export function createContestArena(id,onStep){
  const target=new T.Vector3(),desired=new T.Vector3(),ballOrigin=new T.Vector3();
  const ball=course.ball?createToyBall(['ball-berry']):null;
  const steps=[{time:.65,pose:'idle',label:'En piste !'},...course.steps,{time:1.05,pose:'happy',label:'Épreuve terminée !'}];
- let rig,root,index=0,elapsed=0,first=true,podium=null;
+ let rig,root,index=0,elapsed=0,first=true,podium=null,startAngle=0;
  const start=vector(course.start);
  const ballStart=ball?vector(course.ball):null;
  if(ball)scene.add(ball);
@@ -145,6 +179,7 @@ export function createContestArena(id,onStep){
   const step=steps[index];elapsed=0;start.copy(root.position);
   if(step.to){const [x,z]=step.to;root.rotation.y=Math.atan2(x-start.x,z-start.z);}
   if(step.face!==undefined)root.rotation.y=step.face;
+  startAngle=root.rotation.y;
   if(ball)ballOrigin.copy(ball.position);
   rigPlay(rig,step.pose);if(step.label)onStep(step.label);
  }
@@ -161,7 +196,7 @@ export function createContestArena(id,onStep){
  },showPodium(finalists){
   equipment.visible=false;
   if(ball)ball.visible=false;
-  podium=createContestPodium(scene,finalists);first=true;
+  podium=createContestPodium(scene,finalists,id===BEAUTY_EVENT_ID);first=true;
  },removePodiumRibbons(){
   podium?.removeRibbons();
  },advance(dt){
@@ -173,6 +208,7 @@ export function createContestArena(id,onStep){
    root.position.z=T.MathUtils.lerp(start.z,step.to[1],p);
    root.position.y=.015+Math.sin(Math.PI*p)*(step.jump??0);
   }
+  if(step.turn!==undefined)root.rotation.y=T.MathUtils.lerp(startAngle,step.turn,eased(p));
   rig.mixer.update(dt);
   if(step.ball==='pickup')ball.position.lerpVectors(ballOrigin,gripPosition(rig),eased(p));
   if(step.ball==='carry')ball.position.copy(gripPosition(rig));
@@ -190,6 +226,11 @@ export function createContestArena(id,onStep){
    const distance=Math.max(6.25,7.7/aspect)*scale;
    target.set(0,1.12*scale,centerZ);
    desired.set(0,2.15*scale+distance*.13,centerZ+distance);
+  }else if(course.runway){
+   const span=(rig.species==='pony'?1.82:rig.species==='dog'?1.48:.98)*(rig.growth?.factor??1);
+   const x=root.position.x*.88,distance=Math.max(2.6,(span+.55)/aspect);
+   target.set(x,.34+span*.16,root.position.z);
+   desired.set(x+.8,1.1+span*.54,root.position.z+distance);
   }else{
    const x=root.position.x*.66;
    target.set(x,.44,root.position.z*.35);

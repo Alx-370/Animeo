@@ -45,14 +45,18 @@ export const EXPANSIONS=[
 ];
 export const EXPANSION_COSTS=EXPANSIONS.map(expansion=>expansion.price);
 export const KITCHEN_EXTENSION={expansion:2,price:145};
+export const BATHROOM_EXTENSION={expansion:2,price:160};
 export const ITEMS=[
  {id:'bowls',section:'Soins',name:'Gamelles confort',description:'Faim et soif baissent 20 % moins vite. Gamelles en céramique claire.',price:30},
  {id:'bed',section:'Soins',name:'Panier douillet',description:'Récupération d’énergie +50 %. Un coussin moelleux pour chaque animal.',price:40},
  {id:'toys',section:'Soins',name:'Coffre à jouets',description:'Joie baisse 25 % moins vite. De nouveaux jouets décorent le salon.',price:35},
  {id:'groom',section:'Soins',name:'Kit de toilettage',description:'Les soins d’hygiène rendent 45 points au lieu de 35. Tapis et brosse améliorés.',price:30},
+ {id:'bath-brush',section:'Soins',name:'Brosse de bain en bois',description:'Ajoute 5 points d’hygiène à chaque toilette. S’utilise dans la salle de bain.',price:34,bathroom:true},
  {id:'rug',section:'Décoration',name:'Tapis terracotta',description:'Remplace le tapis vert par une version chaleureuse.',price:25},
  {id:'plant',section:'Décoration',name:'Coin végétal',description:'Ajoute plantes et décoration au salon.',price:25},
  {id:'cushion',section:'Décoration',name:'Salon bleu nuit',description:'Une nouvelle couleur pour le canapé et les coussins.',price:35},
+ {id:'bath-towels',section:'Décoration',name:'Étagère de serviettes',description:'Des serviettes pastel et un panier sur une étagère de la salle de bain.',price:28,bathroom:true},
+ {id:'bath-tiles',section:'Décoration',name:'Carrelage lagon',description:'Habille le sol de la salle de bain d’une mosaïque bleu lagon.',price:32,bathroom:true},
  {id:'ball-mint',section:'Balles',name:'Balle menthe',description:'Une balle verte à bandes crème, pour le salon et le jardin.',price:20,ball:{body:'#4b997f',stripe:'#f2dfa6'}},
  {id:'ball-berry',section:'Balles',name:'Balle framboise',description:'Une balle rose à bandes lavande, pour le salon et le jardin.',price:20,ball:{body:'#be5877',stripe:'#dbcaee'}},
  {id:'garden-flowers',section:'Jardin',name:'Jardinière fleurie',description:'Des marguerites et des fleurs roses dans un bac en bois.',price:25,garden:{x:-4.8,z:-.85,width:1.55,depth:.70}},
@@ -70,9 +74,16 @@ export const ITEMS=[
  {id:'collar',section:'Accessoires',name:'Collier terracotta',description:'Un collier à boucle dorée pour chat ou chien.',price:15,accessory:{slot:'neck',species:['cat','dog']}},
  {id:'bandana',section:'Accessoires',name:'Bandana sauge',description:'Un bandana noué pour chat ou chien.',price:20,accessory:{slot:'neck',species:['cat','dog']}},
  {id:'medallion',section:'Accessoires',name:'Médaillon étoile',description:'Une médaille étoilée sur une fine sangle pour chat ou chien.',price:25,accessory:{slot:'neck',species:['cat','dog']}},
+ {id:'bow-tie',section:'Accessoires',name:'Nœud papillon minuit',description:'Un nœud bleu nuit avec une attache dorée pour chat ou chien.',price:22,accessory:{slot:'neck',species:['cat','dog']}},
+ {id:'pearl-collar',section:'Accessoires',name:'Collier de perles',description:'Des perles ivoire sur un ruban lilas pour chat ou chien.',price:26,accessory:{slot:'neck',species:['cat','dog']}},
+ {id:'moon-collar',section:'Accessoires',name:'Collier croissant de lune',description:'Un pendentif doré sur une sangle indigo pour chat ou chien.',price:27,accessory:{slot:'neck',species:['cat','dog']}},
+ {id:'rose-bow',section:'Accessoires',name:'Nœud papillon rose poudré',description:'Un nœud rose à cœur nacré pour chat ou chien.',price:24,accessory:{slot:'neck',species:['cat','dog']}},
  {id:'harness',section:'Accessoires',name:'Harnais bleu',description:'Un harnais rembourré pour le chien.',price:35,accessory:{slot:'body',species:['dog']}},
  {id:'halter',section:'Accessoires',name:'Licol vert forêt',description:'Un licol à boucles dorées pour le Shetland.',price:30,accessory:{slot:'head',species:['pony']}},
+ {id:'pony-rosette',section:'Accessoires',name:'Rosette florale',description:'Une rosette rose et crème montée sur un ruban pour le Shetland.',price:32,accessory:{slot:'neck',species:['pony']}},
+ {id:'ivory-halter',section:'Accessoires',name:'Licol ivoire',description:'Un licol crème à coutures noisette et boucles dorées pour le Shetland.',price:34,accessory:{slot:'head',species:['pony']}},
  {id:'saddle-pad',section:'Accessoires',name:'Tapis de selle prune',description:'Un tapis matelassé pour poney, à porter seul ou sous la selle.',price:35,accessory:{slot:'pad',species:['pony']}},
+ {id:'emerald-pad',section:'Accessoires',name:'Tapis de selle émeraude',description:'Un tapis vert profond à bordure dorée pour le Shetland, avec ou sans selle.',price:38,accessory:{slot:'pad',species:['pony']}},
  {id:'saddle',section:'Accessoires',name:'Selle noisette',description:'Une selle en cuir avec étriers pour le Shetland.',price:55,accessory:{slot:'saddle',species:['pony']}}
 ];
 export const itemById=id=>ITEMS.find(i=>i.id===id);

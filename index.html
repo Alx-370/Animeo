@@ -4,12 +4,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f2e9"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Animéo">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob: https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=carte-ville">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=salle-de-bain">
 <link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=album">
 <link rel="stylesheet" href="./css/shop.css">
 <link rel="stylesheet" href="./css/kitchen.css?rev=recettes">
 <link rel="stylesheet" href="./css/profile-map.css?rev=sorties-ville-groupe">
-<link rel="stylesheet" href="./css/contests.css?rev=passages">
+<link rel="stylesheet" href="./css/contests.css?rev=xp-classement">
 <title>Animéo • Marlex Studio</title>
 </head>
 <body>
@@ -91,7 +91,7 @@
    <button id="fullscreenToggle" type="button" aria-label="Afficher la scène 3D en plein écran" title="Afficher la scène 3D en plein écran" hidden><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path id="fullscreenIcon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
    <button id="contestCancel" type="button" aria-label="Quitter l’épreuve" title="Quitter l’épreuve" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button>
   </div>
- <div class="scene-bottom"><p id="sceneStatus" aria-live="polite">Bienvenue à la maison</p><div id="reaction" class="reaction" aria-live="polite"></div></div>
+ <div class="scene-bottom"><ol id="scenePodiumNames" class="scene-podium-names" aria-label="Noms sur le podium" aria-live="polite" hidden></ol><p id="sceneStatus" aria-live="polite">Bienvenue à la maison</p><div id="reaction" class="reaction" aria-live="polite"></div></div>
  <div id="photoCaptureFlash" class="photo-capture-flash" aria-hidden="true"></div>
  <div class="photo-capture-feedback"><img id="photoCapturePreview" alt="" hidden><span id="photoCaptureStatus" role="status" aria-atomic="true"></span></div>
 </div>
@@ -215,6 +215,7 @@
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-paw"></use></svg><span>Accessoires</span></summary><div class="fold-content"><p id="profileAccessoriesEmpty" class="muted">Les accessoires achetés en boutique se trouvent ici.</p><div id="profileAccessories"></div></div></details>
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-sun"></use></svg><span>Progression et soins</span><strong id="profileLevel" class="fold-meta"></strong></summary><div class="fold-content"><div class="profile-age"><small>Expérience du compagnon</small><progress id="profileXp" max="40" value="0" aria-label="Expérience avant le niveau suivant"></progress><p id="profileXpLabel" class="muted"></p><p class="muted">Un soin qui restaure plus d’un point de besoin rapporte 4 XP. Le niveau monte tous les 40 XP.</p></div><h4 class="fold-subtitle">Souvenirs des soins</h4><div id="profileCounts" class="profile-grid"></div></div></details>
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-call"></use></svg><span>Compétences</span></summary><div class="fold-content"><ul id="profileTraining" class="profile-training"></ul></div></details>
+<details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-sun"></use></svg><span>Beauté</span><strong id="profileBeautyScore" class="fold-meta"></strong></summary><div class="fold-content"><p class="muted">Score estimé avant le passage devant le jury.</p><div id="profileBeautyCriteria" class="profile-grid"></div></div></details>
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-trophy"></use></svg><span>Trophées et records</span></summary><div class="fold-content"><p id="profileTrophyEmpty" class="muted">Aucune épreuve disputée pour le moment.</p><ul id="profileTrophies" class="profile-trophies" hidden></ul></div></details>
 
 <details class="dialog-fold" id="profileMemorials" hidden><summary><span>En souvenir</span></summary><div class="fold-content"><ul id="memorialList" class="profile-training"></ul></div></details>
@@ -222,7 +223,14 @@
 </dialog>
 <dialog id="contests" class="contest-dialog" aria-labelledby="contestTitle">
  <form method="dialog" class="dialog-head"><h2 id="contestTitle">Concours</h2><button class="icon" aria-label="Fermer les concours"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
- <section class="contest-entry" aria-labelledby="contestEventLabel">
+ <section class="contest-entry" aria-label="Inscription au concours">
+  <fieldset class="contest-type">
+   <legend>Type de concours</legend>
+   <div class="contest-type-options">
+    <label><input id="contestTypeTraining" type="radio" name="contestType" value="training" checked><span>Dressage</span></label>
+    <label><input id="contestTypeBeauty" type="radio" name="contestType" value="beauty"><span>Beauté</span></label>
+   </div>
+  </fieldset>
   <label for="contestEvent" id="contestEventLabel">Choisir une épreuve</label>
   <select id="contestEvent"></select>
   <p id="contestDescription"></p>
@@ -230,8 +238,10 @@
   <h3 id="contestSkillsTitle">Compétences évaluées</h3>
   <ul id="contestSkills" aria-labelledby="contestSkillsTitle"></ul>
   <p id="contestRecord" class="contest-record"></p>
-  <button id="contestEnter" class="primary" type="button" aria-describedby="contestRequirement">Participer</button>
+  <button id="contestEnter" class="primary" type="button" aria-describedby="contestRequirement contestXpScale contestXpAvailable">Participer</button>
   <p id="contestRequirement" class="muted contest-field"></p>
+  <p id="contestXpScale" class="muted contest-field"></p>
+  <p id="contestXpAvailable" class="muted contest-field"></p>
  </section>
  <section class="contest-podium-guide" aria-labelledby="contestPodiumTitle">
   <h3 id="contestPodiumTitle">Rubans du podium</h3>
@@ -243,11 +253,13 @@
    <div>
     <h3 id="contestSummary" tabindex="-1"></h3>
     <p id="contestResultScore"></p>
+    <p id="contestXpResult"></p>
     <p id="contestReward"></p>
    </div>
   </div>
   <h3>Classement</h3>
   <ol id="contestRanking" class="contest-ranking" aria-label="Classement de l’épreuve"></ol>
+  <button id="contestBackToEvents" class="secondary" type="button">Retour aux épreuves</button>
  </section>
 </dialog>
 <dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
@@ -263,7 +275,7 @@
  <section id="shopCatalog" class="shop-catalog" aria-labelledby="shopSectionTitle">
   <h3 id="shopSectionTitle"></h3>
   <div id="shopItems" class="shop-product-grid"></div>
-  <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopKitchen"></div><div id="shopAdoption"></div></div>
+  <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopKitchen"></div><div id="shopBathroom"></div><div id="shopAdoption"></div></div>
  </section>
  <details class="dialog-fold" id="localShopTest" hidden><summary>Test local</summary><div class="fold-content"><button class="secondary" id="testCoins" type="button">+ 100 points de test</button></div></details>
 </dialog>
@@ -35200,5 +35212,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?rev=jeux-ville-groupe"></script>
+<script type="module" src="./js/main.js?rev=xp-classement"></script>
 </body></html>

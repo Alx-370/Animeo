@@ -20,6 +20,7 @@ import {
  ADOPTION_COST,
  EXPANSION_COSTS,
  KITCHEN_EXTENSION,
+ BATHROOM_EXTENSION,
  ITEMS,
  itemById,
  accessoryFits,
@@ -126,6 +127,7 @@ export function createHouse(pet) {
   wallet: Math.min(1e9, pet.xp),
   expansion: 0,
   kitchen: null,
+  bathroom: false,
   owned: [],
   equipped: [],
   waterLevel: 1,
@@ -182,6 +184,7 @@ export function normalizeHouse(input) {
  const allowed = new Set(
      ITEMS.map(i => i.id)
  );
+ const bathroom = input.expansion>=BATHROOM_EXTENSION.expansion&&input.bathroom===true;
 
  const owned = [
   ...new Set(
@@ -201,7 +204,8 @@ export function normalizeHouse(input) {
               : owned
       ).filter(i =>
           owned.includes(i) &&
-          !itemById(i)?.accessory
+          !itemById(i)?.accessory &&
+          (bathroom||!itemById(i)?.bathroom)
       )
   )
  ];
@@ -282,6 +286,7 @@ export function normalizeHouse(input) {
   expansion: input.expansion,
 
   kitchen: input.expansion>=KITCHEN_EXTENSION.expansion?normalizeKitchen(input.kitchen,ids):null,
+  bathroom,
 
   owned,
 
@@ -570,6 +575,15 @@ export function buy(
   return;
  }
 
+ if (key === 'bathroom') {
+  if (h.bathroom) throw new Error('La salle de bain est déjà construite.');
+  if (h.expansion<BATHROOM_EXTENSION.expansion) throw new Error('Construis d’abord la Salle de jeux.');
+  if (h.wallet<BATHROOM_EXTENSION.price) throw new Error('Points insuffisants.');
+  h.wallet -= BATHROOM_EXTENSION.price;
+  h.bathroom = true;
+  return;
+ }
+
  if (key === 'expansion') {
   if (
       h.expansion >= EXPANSION_COSTS.length
@@ -599,6 +613,8 @@ export function buy(
  if (!item) {
   throw new Error('Objet inconnu.');
  }
+
+ if (item.bathroom&&!h.bathroom) throw new Error('Construis d’abord la salle de bain.');
 
  if (h.expansion < (item.garden?.expansion ?? 0)) {
   throw new Error('Agrandis d’abord le jardin.');
@@ -633,6 +649,8 @@ export function toggleItem(
  if (!h.owned.includes(key)) {
   throw new Error('Objet non acheté.');
  }
+
+ if (itemById(key)?.bathroom&&!h.bathroom) throw new Error('Construis d’abord la salle de bain.');
 
  if (itemById(key)?.accessory) {
   throw new Error(
