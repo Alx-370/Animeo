@@ -717,9 +717,9 @@ export class WasteDisplay {
 
  // Visibilité selon le lieu.
 
- show(outside) {
-  this.room.visible = !outside;
-  this.outside.visible = outside;
+ show(outside,visible=true) {
+  this.room.visible = visible&&!outside;
+  this.outside.visible = visible&&outside;
  }
 
  // Actualisation des déjections.

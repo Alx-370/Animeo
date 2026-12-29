@@ -1,0 +1,27 @@
+import {isUnavailable} from './health.js?v=13.17';
+import {update} from './pet.js?v=13.17';
+
+const ACTIVITIES={
+ 'city-play':{log:'s’est amusé avec un visiteur.',effects:{play:16,love:4,sleep:-4}},
+ 'city-mirror':{log:'s’est amusé à imiter un visiteur.',effects:{play:13,love:6}},
+ 'city-hops':{log:'a fait des bonds avec un visiteur.',effects:{play:18,love:4,sleep:-5}},
+ 'city-group':{log:'a joué et fait des bonds en groupe.',effects:{play:12,sleep:-4}},
+ 'city-pond':{log:'a observé l’étang.',effects:{play:5}},
+ 'city-fountain':{log:'a écouté la fontaine.',effects:{play:6}},
+ 'city-shells':{log:'a exploré les coquillages.',effects:{play:7}},
+ 'city-water':{log:'a barboté au bord de l’eau.',effects:{play:9,wash:12,sleep:-3}}
+};
+
+export function completeCityActivity(pet,kind,now=Date.now(),equipped=[]){
+ const activity=Object.hasOwn(ACTIVITIES,kind)?ACTIVITIES[kind]:null;
+ if(!activity||!pet||isUnavailable(pet)||pet.resting)return null;
+ update(pet,now,equipped);
+ const changes={};
+ for(const [need,amount] of Object.entries(activity.effects)){
+  const before=pet.needs[need];
+  pet.needs[need]=Math.max(0,Math.min(100,before+amount));
+  changes[need]=pet.needs[need]-before;
+ }
+ pet.log=pet.name+' '+activity.log;
+ return {message:pet.log,changes};
+}

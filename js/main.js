@@ -3,6 +3,7 @@ import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
 import {mountPreferences} from './core/preferences.js?rev=vue-agrandie';
 import {read,write,writeGame} from './core/storage.js?v=13.17';
 import {mountDaily} from './core/daily-ui.js';
+import {mountCityMap} from './core/city-map.js?rev=sorties-ville-groupe';
 import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderTrophies} from './core/contest-ui.js';
 import {mountKitchen} from './core/kitchen-ui.js';
 import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
@@ -18,7 +19,9 @@ import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,CONTEST_ENE
 import {collectWaste,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?v=13.17';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
-import {AnimalScene} from './scene/animal-scene.js?v=13.17';
+import {AnimalScene} from './scene/animal-scene.js?rev=jeux-ville-groupe';
+import {cityAreaName} from './scene/city-areas.js';
+import {completeCityActivity} from './game/city-activities.js?rev=jeux-ville-groupe';
 const getById=id=>document.getElementById(id);
 function uiIcon(name){
  const ns='http://www.w3.org/2000/svg';
@@ -41,23 +44,57 @@ getById('themeSelect').addEventListener('change',()=>{theme=getById('themeSelect
 function toast(message){getById('toast').textContent=message;getById('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>getById('toast').hidden=true,3400);}
 const audio=mountPreferences(getById,{toast,onFullscreenChange:portraitGuard});
 const mobileActions=getById('mobileActions'),mobileLayout=matchMedia('(max-width: 1024px), (max-width: 1440px) and (pointer: coarse)');
+const mobileNav=[...document.querySelectorAll('.mobile-nav [data-section]')];
 const updateDialog=getById('updateDialog');
-const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),getById('kitchenDialog'),mobileActions,getById('rotateLock'),updateDialog];
+const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),getById('kitchenDialog'),getById('cityMap'),mobileActions,getById('rotateLock'),updateDialog];
 function syncModalLock(){
  const active=dialogs.some(d=>d.open);world?.setPaused(active||getById('home').hidden);
+ syncMobileNav();
  const lockScroll=active||getById('sceneFrame').hasAttribute('data-expanded-scene');
  if(lockScroll&&lockedScroll===null){lockedScroll=window.scrollY;document.documentElement.classList.add('modal-open');document.body.classList.add('modal-open');document.body.style.top='-'+lockedScroll+'px';}
  else if(!lockScroll&&lockedScroll!==null){const y=lockedScroll;lockedScroll=null;document.documentElement.classList.remove('modal-open');document.body.classList.remove('modal-open');document.body.style.top='';window.scrollTo(0,y);}
+}
+function syncMobileNav(){
+ const opened=mobileNav.find(button=>getById(button.dataset.section).open);
+ const section=opened?.dataset.section??(getById('kitchenDialog').open||!getById('trainingPanel').hidden?'mobileActions':
+  contestRunning?'contests':world?.outside?'cityMap':null);
+ for(const button of mobileNav){
+  if(button.dataset.section===section)button.setAttribute('aria-current','true');
+  else button.removeAttribute('aria-current');
+ }
 }
 function openModal(dialog){if(!dialog.open){dialog.showModal();syncModalLock();}}
 function closeModal(dialog){if(dialog.open)dialog.close();syncModalLock();}
 for(const dialog of dialogs)dialog.addEventListener('close',syncModalLock);
 const dailyUI=mountDaily({getHouse:()=>house,openModal,commit:commitDailyReward});
+const cityMap=mountCityMap({openModal,getTravel:cityTravelState,hasGroup:()=>(house?.pets.length??0)>1,travel(destination,group){
+ closeModal(getById('cityMap'));
+ const travelled=group?world.travelGroup(destination):world.travelTo(destination);
+ if(!travelled){toast('Le trajet est indisponible pour le moment.');return;}
+ const frame=getById('sceneFrame');
+ if(frame.dataset.fullscreen!=='true')frame.scrollIntoView({block:'center'});
+}});
+getById('cityMapOpen').addEventListener('click',()=>cityMap.open(world?.location));
+
+function cityTravelState(destination,group=false){
+ const current=!group&&world?.location===destination;
+ let reason='';
+ if(current)return {current,reason};
+ if(!world?.ready||world.contextLost||loadingWorld)reason='La scène 3D est en cours de chargement.';
+ else if(lesson||contestRunning||kitchenUI.isBusy()||world.action||world.state==='waking'||world.state==='sleepJourney'||world.state==='travel'&&world.arrival==='wakeExit')reason='Termine l’activité en cours avant de changer de lieu.';
+ else if(group){
+  if(!world.groupTravellers(destination).length)reason='Aucun compagnon disponible pour rejoindre ce lieu.';
+ }
+ else if(!pet||isUnavailable(pet)||destination!=='room'&&pet.health)reason='Ton compagnon doit être en forme pour faire le trajet.';
+ else if(pet.resting)reason='Attends que ton compagnon se réveille.';
+ else if(destination==='garden'&&pet.xp<OUTING_XP)reason='Le jardin se débloque à '+OUTING_XP+' XP.';
+ return {current,reason};
+}
 const kitchenUI=mountKitchen({getHouse:()=>house,getPet:()=>pet,isOutside:()=>Boolean(world?.outside),openModal,servePrepared:serveKitchenInScene,toast});
 const albumUI=mountPhotoAlbum({openModal,closeModal,toast,async capture(){
  const scene=world;
  if(!scene?.ready||scene.contextLost||!house)return null;
- const date=Date.now(),place=scene.contest?'Salle de concours':scene.outside?'Jardin':'Salon';
+ const date=Date.now(),place=scene.contest?'Salle de concours':scene.locationName;
  const runner=scene.contest?.current;
  const contestants=scene.contest?.ceremony??(runner?[runner]:null);
  const visible=new Set(scene.rigs.filter(rig=>rig.root.visible&&!rig.away).map(rig=>rig.petId));
@@ -65,6 +102,11 @@ const albumUI=mountPhotoAlbum({openModal,closeModal,toast,async capture(){
   house.pets.filter(companion=>visible.has(companion.id)).map(companion=>({
    name:companion.name,age:formatAge(growth(companion,date).age)
   }));
+ if(!contestants){
+  for(const {rig,pet:visitor} of scene.cityVisitors??[]){
+   if(rig.root.visible)companions.push({name:visitor.name,age:formatAge(rig.growth.age)});
+  }
+ }
  const photo=await scene.capturePhoto();
  return photo?{image:photo.image,entry:{date,place,companions,thumbnail:photo.thumbnail}}:null;
 }});
@@ -225,11 +267,13 @@ function render(){
  if(getById('profile').open)renderProfile();if(getById('shop').open)renderShopBalance();
  if(getById('contests').open)renderContestEvent();
  dailyUI.refresh();
+ cityMap.refresh();
  kitchenUI.refresh();
  if(!lesson&&!getById('trainingPanel').hidden)renderTrainingMenu();
  renderCleanliness();
 }
 function visibleWaste(){
+ if(world?.activeRig?.cityPlace)return [];
  return (house?.cleanliness?.drops??[]).filter(drop=>Boolean(world?.outside)===(drop.area!=='room'));
 }
 function renderCleanliness(){
@@ -256,7 +300,7 @@ getById('cleanNearest').addEventListener('click',()=>{
 });
 function saveWasteLocations(persist=false){
  let changed=false;
- for(const rig of world.rigs)if(setCleanlinessLocation(house,rig.petId,rig.outside))changed=true;
+ for(const rig of world.rigs)if(!rig.cityPlace&&setCleanlinessLocation(house,rig.petId,rig.outside))changed=true;
  if(changed||persist)save();
 }
 function renderTrainingMenu(){
@@ -344,6 +388,7 @@ getById('contestEnter').addEventListener('click',async()=>{
  }catch(error){console.error('Concours',error);toast('Le concours n’a pas pu être terminé.');}
  finally{
   contestRunning=false;
+  syncMobileNav();
   delete frame.dataset.contest;
   getById('sceneContestLabel').hidden=true;
   getById('sceneContestTurn').hidden=true;
@@ -395,13 +440,16 @@ function trainingTick(dt){
 }
 getById('trainingOpen').addEventListener('click',()=>{
  if(!pet||!world?.ready)return;
+ if(mobileActions.open)closeModal(mobileActions);
  getById('trainingPanel').hidden=false;renderTrainingMenu();getById('trainingSkill').focus();
+ syncMobileNav();
 });
 getById('trainingSkill').addEventListener('change',()=>{getById('trainingResult').textContent='';renderTrainingMenu();});
 getById('trainingClose').addEventListener('click',()=>{
  getById('trainingPanel').hidden=true;
+ syncMobileNav();
  if(lesson)endTraining();
- getById('trainingOpen').focus();
+ getById(mobileLayout.matches?'mobileActionsOpen':'trainingOpen').focus();
 });
 getById('trainingStart').addEventListener('click',()=>{
  if(!pet||!world||lesson)return;
@@ -478,7 +526,33 @@ function renderHealth(){
 }
 function updateActionButtons(enabled){
  const away=isUnavailable(pet),outside=Boolean(world?.outside);
+ const cityButtons=getById('cityActivities');
+ const groupPlay=getById('cityGroupPlay');
+ const city=world?.activeRig?.cityPlace;
+ const inGroup=Boolean(city&&world.rigs.filter(rig=>!rig.away&&rig.cityPlace===city).length>1);
+ groupPlay.hidden=!inGroup;
+ groupPlay.disabled=!enabled||away||Boolean(lesson);
+ const visitors=world?.cityVisitors??[];
+ const visitorButtons=getById('cityVisitorButtons');
+ const signature=JSON.stringify([inGroup,visitors.map(({pet})=>pet.id)]);
+ if(visitorButtons.dataset.signature!==signature){
+  visitorButtons.dataset.signature=signature;
+  getById('cityVisitorTitle').textContent=inGroup?'Inviter un visiteur à jouer':'Jouer avec';
+  visitorButtons.replaceChildren(...visitors.map(({pet})=>{
+   const button=document.createElement('button');button.type='button';button.className='call-button';
+   button.dataset.visitor=pet.id;
+   button.dataset.actionKind=inGroup?'city-group':'city-play';
+   const name=document.createElement('span');name.textContent=pet.name;
+   const species=document.createElement('small');species.textContent={cat:'Chat',dog:'Chien',pony:'Poney'}[pet.species];
+   button.append(name,species);
+   button.setAttribute('aria-label',(inGroup?'Inviter ':'Jouer avec ')+pet.name+' · '+species.textContent);
+   return button;
+  }));
+ }
+ getById('cityVisitorChoices').hidden=!visitors.length;
+ for(const button of visitorButtons.children)button.disabled=!enabled||away||Boolean(lesson);
  const kitchen=getById('kitchenOpen');
+ kitchen.hidden=outside;
  kitchen.disabled=!enabled||Boolean(lesson);
  getById('trainingOpen').disabled=!enabled||away||Boolean(lesson);
  getById('contestOpen').disabled=!enabled||away||Boolean(lesson);
@@ -486,21 +560,25 @@ function updateActionButtons(enabled){
  getById('mobileActionsOpen').disabled=!enabled||Boolean(lesson);
  for(const shortcut of document.querySelectorAll('[data-mobile-open]'))shortcut.disabled=getById(shortcut.dataset.mobileOpen).disabled;
  for(const button of document.querySelectorAll('[data-action]')){
-  if(lesson){button.disabled=true;continue;}
-  const kind=button.dataset.action,outing=kind==='outing';
-  if(kind==='outingGroup'){
-   button.hidden=(house?.pets.length??0)<2;
-   const available=world?.rigs.filter(rig=>world.canGoOut(rig)).length??0;
-   button.disabled=!enabled||away||(!outside&&!world?.canGoOut(world.activeRig))||available<(outside?1:2);
-   button.textContent=outside?'Inviter les autres au jardin':'Sortie en groupe';
+  const kind=button.dataset.action;
+  if(kind.startsWith('city-')){
+   button.hidden=!world?.area?.visits[kind];
+   button.disabled=!enabled||away||Boolean(lesson);
    continue;
   }
+  if(kind==='groupRoom'||kind==='groupGarden'){
+   button.hidden=(house?.pets.length??0)<2;
+   const destination=kind==='groupRoom'?'room':'garden';
+   button.disabled=!enabled||Boolean(lesson)||!world?.groupTravellers(destination).length;
+   continue;
+  }
+  if(lesson){button.disabled=true;continue;}
   if(kind==='carton'||kind==='cushion'||kind==='window'){
    button.hidden=outside||(kind==='carton'&&pet?.species!=='cat')||(kind==='cushion'&&pet?.species!=='dog');
   }
-  button.disabled=!enabled||away||(!outing&&outside&&!['play','love','call'].includes(kind))||(outing&&!outside&&(pet?.xp<OUTING_XP||Boolean(pet?.health)));
-  if(outing)button.textContent=outside?'Rentrer au salon':pet?.xp>=OUTING_XP?'Sortir':'Sortir · '+OUTING_XP+' XP';
+  button.disabled=!enabled||away||(outside&&!['play','love','call'].includes(kind));
  }
+ cityButtons.hidden=!inGroup&&!visitors.length&&!cityButtons.querySelector('[data-action]:not([hidden])');
 }
 function updatePortrait(img,species,coat,mane){
  const selected=coatFor(species,coat);
@@ -551,6 +629,12 @@ function loadWorld(){
  const active=new AnimalScene(getById('sceneHost'),{
  select:id=>selectPet(id),
  kitchen:openKitchen,
+ location:(id,name)=>{
+  const badge=getById('sceneCityPlace');
+  badge.hidden=!cityAreaName(id);badge.textContent=name;
+  syncMobileNav();
+ },
+ visitor:()=>updateActionButtons(Boolean(world?.ready&&!world.contextLost)),
   contestTurn:(entry,turn,count)=>{
    const label=getById('sceneContestTurn');
    label.textContent=turn+' / '+count+' · '+entry.name;
@@ -576,6 +660,29 @@ function loadWorld(){
  waterLevel:level=>{if(version===worldVersion&&house){house.waterLevel=level;save();}},
  wake:()=>{if(pet?.resting){update(pet,Date.now(),house.equipped);pet.resting=false;delete pet.sleepStartedAt;pet.log=pet.name+' se réveille.';render();save();queueSync();}},
  socialComplete:ids=>{if(version!==worldVersion||!house)return;if(socialPlay(house,ids)){render();save();queueSync();}},
+ cityActivity:(action,participant)=>{
+  if(version!==worldVersion||!house)return;
+  const now=Date.now();
+  if(Array.isArray(participant)){
+   const results=[];
+   for(const companion of house.pets){
+    if(!participant.includes(companion.id))continue;
+    const result=completeCityActivity(companion,action,now,house.equipped);
+    if(result)results.push([companion.name,Math.round(result.changes.play)]);
+   }
+   if(!results.length)return;
+   render();save();queueSync();void audio.effect();
+   feedback(results.map(([name,joy])=>name+(joy>0?' +'+joy+' en joie':' a déjà sa joie au maximum')).join(' · '));
+   return;
+  }
+  const result=completeCityActivity(house.pets.find(companion=>companion.id===participant),action,now,house.equipped);
+  if(!result)return;
+  render();save();queueSync();
+  const changes=Object.entries(result.changes).map(([key,amount])=>[key,Math.round(amount)])
+   .filter(([,amount])=>amount!==0)
+   .map(([key,amount])=>NEEDS[key][0]+' '+(amount>0?'+':'−')+Math.abs(amount));
+  if(participant===house.activeId){void audio.effect();feedback(changes.length?changes.join(' · '):result.message);}
+ },
  complete:(action,id=pet?.id)=>{if(!house||version!==worldVersion||!id)return;const target=house.pets.find(p=>p.id===id);if(!target)return;if(action==='call'){if(id===house.activeId)feedback(target.name+' est près de toi !');return;}const {message,earned}=care(house,id,action);render();save();queueSync();if(id===house.activeId){if(action!=='sleep')void audio.effect();feedback(message+(earned?' +'+earned+' pts':''));}}
  },house);
  world=active;await active.loadFamily(house.pets,house.activeId);
@@ -598,7 +705,11 @@ async function refreshSettings(){const options=await read('push')||{};getById('i
  getById('pushEnable').disabled=!pet||!push.configured||!pushSupported();getById('pushDisable').disabled=!options.enabled&&!options.pending;getById('pushTest').disabled=!pet||!options.enabled||!push.configured;getById('reset').disabled=!pet;getById('exportSave').disabled=!pet;}
 function renderFamily(){
  const select=getById('familySelect');
- const entries=house.pets.map(p=>[p.id,p.name,isDeceased(p)?'En souvenir':atVet(p)?'Chez le vétérinaire':world?.rigs.some(rig=>rig.petId===p.id&&rig.outside)?'Au jardin':SPECIES[p.species]]);
+ const entries=house.pets.map(p=>{
+  const rig=world?.rigs.find(animal=>animal.petId===p.id);
+  const place=rig?.outside?cityAreaName(rig.cityPlace)||'Au jardin':SPECIES[p.species];
+  return [p.id,p.name,isDeceased(p)?'En souvenir':atVet(p)?'Chez le vétérinaire':place];
+ });
  const signature=JSON.stringify(entries);
  if(select.dataset.signature!==signature){select.replaceChildren();for(const [id,name,label] of entries){const option=document.createElement('option');option.value=id;option.textContent=name+' · '+label;select.append(option);}select.dataset.signature=signature;}
  select.value=house.activeId;
@@ -948,7 +1059,16 @@ getById('adoptAfterLoss').addEventListener('click',()=>{
  if(house&&adoptionFee(house)===0&&idleForShop())startAdoption(true);
 });
 for(const button of document.querySelectorAll('[data-action]'))button.addEventListener('click',()=>{if(!pet||!world)return;if(mobileActions.open)closeModal(mobileActions);if(button.dataset.action==='play'&&pet.needs.sleep<12){toast('Il a besoin de repos avant de jouer.');return;}if(!world.requestAction(button.dataset.action))feedback('Patience, il est occupé.');});
-getById('careCancel').addEventListener('click',()=>world?.cancelAction());getById('zoomIn').addEventListener('click',()=>world?.zoom(-.65));getById('zoomOut').addEventListener('click',()=>world?.zoom(.65));getById('cameraHome').addEventListener('click',()=>{if(world?.ready)toast(world.toggleOverview()?(world.outside?'Vue d’ensemble du jardin':'Vue d’ensemble de ta maison'):'Caméra rapprochée');});
+getById('cityVisitorButtons').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-visitor]');
+ if(button&&world&&!world.requestAction(button.dataset.actionKind,button.dataset.visitor)){
+  feedback(button.dataset.actionKind==='city-group'?'Le groupe ne peut pas jouer pour le moment.':'Ton compagnon ne peut pas jouer pour le moment.');
+ }
+});
+getById('cityGroupPlay').addEventListener('click',()=>{
+ if(world&&!world.requestAction('city-group'))feedback('Il faut au moins deux compagnons disponibles et de la place pour jouer.');
+});
+getById('careCancel').addEventListener('click',()=>world?.cancelAction());getById('zoomIn').addEventListener('click',()=>world?.zoom(-.65));getById('zoomOut').addEventListener('click',()=>world?.zoom(.65));getById('cameraHome').addEventListener('click',()=>{if(world?.ready)toast(world.toggleOverview()?'Vue d’ensemble · '+world.locationName:'Caméra rapprochée');});
 getById('settingsOpen').addEventListener('click',()=>{openModal(getById('settings'));refreshSettings().catch(()=>toast('Paramètres locaux indisponibles.'));});
 getById('profileOpen').addEventListener('click',()=>{if(!pet)return;ensureProfile(pet);renderProfile();openModal(getById('profile'));});
 getById('advanceAge').addEventListener('click',()=>{if(!localDev||!pet)return;ensureProfile(pet);pet.profile.ageOffsetDays=Math.min(7300,pet.profile.ageOffsetDays+30);render();save();closeModal(getById('profile'));toast('Âge de test avancé de 30 jours de jeu.');});

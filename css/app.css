@@ -474,7 +474,7 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 @media (max-width: 1024px), (max-width: 1440px) and (pointer: coarse) {
   #home { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   #home .house-toolbar { grid-template-columns: minmax(0,1fr); }
-  #home .shop-select, #profileOpen, #roomActions #trainingOpen, #roomActions #contestOpen { display: none; }
+  #home .shop-select, #profileOpen, #cityMapOpen, #roomActions #contestOpen { display: none; }
   .mobile-nav { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; position: fixed; z-index: 4; inset: auto 0 0; padding: 5px max(5px,env(safe-area-inset-right),calc((100vw - 40rem) / 2)) calc(5px + env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left),calc((100vw - 40rem) / 2)); background: var(--paper); border-top: 1px solid var(--line); box-shadow: 0 -7px 22px var(--dialog-shadow); }
   .mobile-nav button { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; min-height: 48px; margin: 0; padding: 4px 1px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font-size: clamp(9px,2.7vw,12px); line-height: 1.15; white-space: nowrap; }
   .mobile-nav button:active, .mobile-nav button:focus-visible { background: var(--accent-bg); color: var(--accent-text); }
