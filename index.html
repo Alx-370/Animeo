@@ -8,8 +8,8 @@
 <link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=album">
 <link rel="stylesheet" href="./css/shop.css">
 <link rel="stylesheet" href="./css/kitchen.css?rev=recettes">
-<link rel="stylesheet" href="./css/profile-map.css?rev=sorties-ville-groupe">
-<link rel="stylesheet" href="./css/contests.css?rev=xp-classement">
+<link rel="stylesheet" href="./css/profile-map.css?rev=titre-concours">
+<link rel="stylesheet" href="./css/contests.css?rev=titre-concours">
 <title>Animéo • Marlex Studio</title>
 </head>
 <body>
@@ -160,11 +160,14 @@
 </nav>
 </section>
 </main>
-<dialog id="mobileActions" class="mobile-action-sheet" aria-labelledby="mobileActionsTitle">
+<dialog id="mobileActions" class="mobile-action-sheet tab-dialog" aria-labelledby="mobileActionsTitle">
+ <div class="tab-dialog-scroll">
  <form method="dialog" class="dialog-head"><h2 id="mobileActionsTitle">Actions</h2><button class="icon" aria-label="Fermer les actions"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
  <div id="mobileActionsBody"></div>
+ </div>
 </dialog>
-<dialog id="cityMap" class="city-dialog" aria-labelledby="cityMapTitle">
+<dialog id="cityMap" class="city-dialog tab-dialog" aria-labelledby="cityMapTitle">
+ <div class="tab-dialog-scroll">
  <form method="dialog" class="dialog-head"><h2 id="cityMapTitle">Carte de la ville</h2><button class="icon" aria-label="Fermer la carte"><svg class="ui-icon" aria-hidden="true"><use href="#ui-close"></use></svg></button></form>
  <div class="city-plan" role="group" aria-label="Lieux de la ville">
   <img src="./assets/town-map.webp" width="1350" height="900" alt="" loading="lazy" decoding="async">
@@ -183,6 +186,7 @@
   </div>
   <p id="cityTravelStatus" class="muted" hidden></p>
   <p id="cityTravelGroupStatus" class="muted" hidden></p>
+ </div>
  </div>
 </dialog>
 <dialog id="settings"><form method="dialog" class="dialog-head"><h2>Paramètres</h2><button class="icon" aria-label="Fermer"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form><section><h3>Apparence</h3><label for="themeSelect">Thème de l’interface</label><select id="themeSelect"><option value="light">Clair</option><option value="dark">Sombre</option><option value="system">Système</option></select><p class="muted theme-help">Le thème de l’application est indépendant de la lumière du salon.</p>
@@ -207,7 +211,7 @@
 <p id="updateProgress" class="hint" role="status" hidden></p>
 <div class="update-actions"><button class="primary" id="updateNow" type="button">Mettre à jour maintenant</button><button class="secondary" id="updateLater" type="button" autofocus>Plus tard</button></div>
 </dialog>
-<dialog id="profile" class="profile-dialog" aria-labelledby="profileTitle"><form method="dialog" class="dialog-head"><h2 id="profileTitle">Fiche du compagnon</h2><button class="icon" aria-label="Fermer la fiche"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
+<dialog id="profile" class="profile-dialog tab-dialog" aria-labelledby="profileTitle"><div class="tab-dialog-scroll"><form method="dialog" class="dialog-head"><h2 id="profileTitle">Fiche du compagnon</h2><button class="icon" aria-label="Fermer la fiche"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
 <div class="profile-hero"><div id="profileImage" class="animal-photo cat"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img id="profilePreview" src="./assets/cat-adoption.jpg" alt="Chat noir" width="1254" height="1254"></div><div><div id="profileSpecies" class="profile-species"></div><h3 id="profileName"></h3><div class="profile-tags"><span id="profileStage"></span><span id="profilePersonality"></span></div></div></div>
 <dl class="profile-overview"><div><dt>Âge</dt><dd id="profileAge"></dd></div><div><dt>Lien affectif</dt><dd id="profileBond"></dd></div><div><dt>Énergie</dt><dd id="profileEnergy"></dd></div></dl>
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-love"></use></svg><span>Santé</span><strong id="profileHealthValue" class="fold-meta"></strong></summary><div class="fold-content"><progress id="profileHealth" max="100" value="100" aria-label="Santé du compagnon"></progress><p id="profileHealthText" class="muted"></p></div></details>
@@ -220,9 +224,11 @@
 
 <details class="dialog-fold" id="profileMemorials" hidden><summary><span>En souvenir</span></summary><div class="fold-content"><ul id="memorialList" class="profile-training"></ul></div></details>
 <details class="dialog-fold" id="localAgeTest" hidden><summary><span>Test de croissance local</span></summary><div class="fold-content"><p class="muted">Avancer l’âge de cette sauvegarde de 30 jours de jeu pour vérifier la taille du modèle. Disponible uniquement en développement local.</p><button id="advanceAge" class="secondary" type="button">+ 1 mois simulé</button></div></details>
-</dialog>
-<dialog id="contests" class="contest-dialog" aria-labelledby="contestTitle">
+</div></dialog>
+<dialog id="contests" class="contest-dialog tab-dialog" aria-labelledby="contestTitle">
+ <div class="contest-panel">
  <form method="dialog" class="dialog-head"><h2 id="contestTitle">Concours</h2><button class="icon" aria-label="Fermer les concours"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
+ <div class="tab-dialog-scroll">
  <section class="contest-entry" aria-label="Inscription au concours">
   <fieldset class="contest-type">
    <legend>Type de concours</legend>
@@ -261,8 +267,11 @@
   <ol id="contestRanking" class="contest-ranking" aria-label="Classement de l’épreuve"></ol>
   <button id="contestBackToEvents" class="secondary" type="button">Retour aux épreuves</button>
  </section>
+ </div>
+ </div>
 </dialog>
-<dialog id="shop" class="shop-dialog" aria-labelledby="shopTitle">
+<dialog id="shop" class="shop-dialog tab-dialog" aria-labelledby="shopTitle">
+ <div class="tab-dialog-scroll">
  <form method="dialog" class="dialog-head shop-heading">
   <h2 id="shopTitle">Boutique</h2>
   <button class="icon" aria-label="Fermer la boutique"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button>
@@ -278,6 +287,7 @@
   <div id="shopProperty" class="shop-product-grid" hidden><div id="shopExpansion"></div><div id="shopKitchen"></div><div id="shopBathroom"></div><div id="shopAdoption"></div></div>
  </section>
  <details class="dialog-fold" id="localShopTest" hidden><summary>Test local</summary><div class="fold-content"><button class="secondary" id="testCoins" type="button">+ 100 points de test</button></div></details>
+ </div>
 </dialog>
 <dialog id="kitchenDialog" class="kitchen-dialog" aria-labelledby="kitchenTitle">
  <form method="dialog" class="dialog-head">
@@ -35212,5 +35222,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?rev=ruban-chien"></script>
+<script type="module" src="./js/main.js?rev=onglets-iphone"></script>
 </body></html>

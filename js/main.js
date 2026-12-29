@@ -1,10 +1,10 @@
 import {personalityOf} from './game/personality.js?v=13.17';
 import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
-import {mountPreferences} from './core/preferences.js?rev=vue-agrandie';
+import {mountPreferences} from './core/preferences.js?rev=vue-iphone';
 import {read,write,writeGame} from './core/storage.js?v=13.17';
 import {mountDaily} from './core/daily-ui.js';
 import {mountCityMap} from './core/city-map.js?rev=sorties-ville-groupe';
-import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=xp-classement';
+import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=onglets-iphone';
 import {mountKitchen} from './core/kitchen-ui.js';
 import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
 import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?v=13.17';
@@ -67,7 +67,16 @@ function syncMobileNav(){
   else button.removeAttribute('aria-current');
  }
 }
-function openModal(dialog){if(!dialog.open){dialog.showModal();syncModalLock();}}
+function resetTabScroll(dialog){
+ dialog.scrollTop=0;
+ const content=dialog.querySelector('.tab-dialog-scroll');
+ if(content)content.scrollTop=0;
+}
+function openModal(dialog){
+ if(dialog.open)return;
+ dialog.showModal();syncModalLock();
+ if(dialog.classList.contains('tab-dialog'))resetTabScroll(dialog);
+}
 function closeModal(dialog){if(dialog.open)dialog.close();syncModalLock();}
 for(const dialog of dialogs)dialog.addEventListener('close',syncModalLock);
 const dailyUI=mountDaily({getHouse:()=>house,openModal,commit:commitDailyReward});
@@ -374,13 +383,12 @@ getById('contestOpen').addEventListener('click',()=>{
  if(!pet||!world?.ready||world.contextLost||world.action||world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit'){toast('Termine d’abord l’activité en cours.');return;}
  getById('contestTitle').textContent='Concours · '+pet.name;
  refreshContestType();openModal(getById('contests'));
- getById('contests').scrollTop=0;
 });
 for(const control of document.querySelectorAll('input[name="contestType"]'))control.addEventListener('change',refreshContestType);
 getById('contestEvent').addEventListener('change',()=>{getById('contestResult').hidden=true;renderContestEvent();});
 getById('contestBackToEvents').addEventListener('click',()=>{
  getById('contestResult').hidden=true;
- getById('contests').scrollTop=0;
+ resetTabScroll(getById('contests'));
  (getById('contestTypeBeauty').checked?getById('contestTypeBeauty'):getById('contestTypeTraining')).focus({preventScroll:true});
 });
 function commitContest(performance){
@@ -438,7 +446,7 @@ getById('contestEnter').addEventListener('click',async()=>{
   getById('contestCancel').hidden=true;
  }
  if(result&&world===scene&&!getById('home').hidden){
-  renderContestEvent();openModal(dialog);renderContestResult(dialog,result);
+  renderContestEvent();openModal(dialog);renderContestResult(dialog,result);resetTabScroll(dialog);
  }
 });
 function setTrainingText(id,text){const node=getById(id);if(node.textContent!==text)node.textContent=text;}

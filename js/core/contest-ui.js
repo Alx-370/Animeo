@@ -93,7 +93,6 @@ export function renderContestResult(dialog,result){
  }));
  const section=dialog.querySelector('#contestResult');
  section.hidden=false;
- dialog.scrollTop=0;
  summary.focus({preventScroll:true});
 }
 

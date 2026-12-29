@@ -6,6 +6,7 @@ export function mountSceneDisplay(getById,{toast,onFullscreenChange}){
  }} */ (document);
  const scene=/** @type {HTMLElement & {webkitRequestFullscreen?: () => void}} */ (getById('sceneFrame'));
  const button=getById('fullscreenToggle'),icon=getById('fullscreenIcon'),status=getById('fullscreenStatus');
+ const hideHint=/iPhone/i.test(navigator.userAgent)||navigator.platform==='iPhone';
  const enter=scene.requestFullscreen??scene.webkitRequestFullscreen;
  const leave=documentWithFullscreen.exitFullscreen??documentWithFullscreen.webkitExitFullscreen;
  let nativeAvailable=Boolean(enter&&leave&&(documentWithFullscreen.fullscreenEnabled??documentWithFullscreen.webkitFullscreenEnabled??true));
@@ -32,7 +33,7 @@ export function mountSceneDisplay(getById,{toast,onFullscreenChange}){
   button.title=label;
   button.setAttribute('aria-label',label);
   icon.setAttribute('d',active?'M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5':'M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5');
-  status.hidden=nativeAvailable||active;
+  status.hidden=hideHint||nativeAvailable||active;
  }
 
  function setExpanded(value){

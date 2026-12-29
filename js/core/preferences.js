@@ -1,5 +1,5 @@
 import {createGameAudio,normalizeAudio} from './audio.js';
-import {mountSceneDisplay} from './scene-display.js';
+import {mountSceneDisplay} from './scene-display.js?rev=vue-iphone';
 
 export function mountPreferences(getById,{toast,onFullscreenChange}){
  const root=document.documentElement;

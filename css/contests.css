@@ -51,6 +51,35 @@
   font: 700 clamp(23px,6vw,32px)/1.12 var(--contest-serif);
   overflow-wrap: anywhere;
 }
+@media (max-width: 1024px), (max-width: 1440px) and (pointer: coarse) {
+  .contest-panel {
+    display: flex;
+    flex-direction: column;
+    align-self: center;
+    width: min(94vw,540px);
+    min-height: 0;
+    overflow: hidden;
+    margin-bottom: 8px;
+    border-radius: 23px;
+    background: var(--paper);
+    box-shadow: 0 10px 40px var(--dialog-shadow);
+  }
+  .contest-panel > .dialog-head {
+    flex: none;
+    position: static;
+    margin: 0;
+    padding: 12px clamp(13px,4vw,24px) 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .contest-panel > .tab-dialog-scroll {
+    width: 100%;
+    margin: 0;
+    padding-top: 10px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
 .contest-dialog h3 { margin: 0; font-size: 15px; }
 .contest-dialog p { margin: 0; }
 .contest-dialog .contest-entry {

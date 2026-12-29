@@ -109,15 +109,41 @@
   font-weight: 750;
 }
 @media (max-width: 1024px), (max-width: 1440px) and (pointer: coarse) {
-  :is(#shop,#profile,#cityMap,#contests,#mobileActions) {
-    --nav-clearance: calc(66px + env(safe-area-inset-bottom));
+  .tab-dialog[open] {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    overflow: hidden;
+    margin: 0;
+    padding: max(10px,env(safe-area-inset-top)) 0 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    scrollbar-gutter: auto;
   }
-  :is(#shop,#profile,#cityMap,#contests) {
-    max-height: calc(100dvh - var(--nav-clearance) - 16px);
-    margin-bottom: max(var(--nav-clearance), 6dvh);
+  .tab-dialog-scroll {
+    align-self: center;
+    width: min(94vw, var(--tab-width,560px));
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    margin-bottom: 8px;
+    padding: var(--tab-padding,clamp(13px,4vw,24px));
+    border-radius: 23px;
+    background: var(--menu-paper,var(--paper));
+    box-shadow: 0 10px 40px var(--dialog-shadow);
   }
-  #mobileActions { bottom: var(--nav-clearance); }
-  :is(#shop,#profile,#cityMap,#contests,#mobileActions)::backdrop {
-    background: linear-gradient(to bottom,#1b332f88 calc(100% - var(--nav-clearance)),transparent 0);
+  .shop-dialog { --tab-width: 650px; --tab-padding: 0 0 16px; }
+  .mobile-action-sheet { --tab-width: 520px; --tab-padding: 16px; }
+  .tab-dialog > .mobile-nav {
+    position: static;
+    flex: none;
   }
 }
