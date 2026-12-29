@@ -39,6 +39,18 @@ function plant(x,z,parent){
  for(let i=0;i<11;i++){const a=i*2.399, y=.57+(i%4)*.085, r=.14+(i%3)*.06;const leaf=sphere(.105,.025,.23,i%2?'rgb(98, 143, 97)':'rgb(121, 156, 101)',x+Math.cos(a)*r,y,z+Math.sin(a)*r,parent);leaf.rotation.set(.45*Math.sin(a),a,.6*Math.cos(a));const stem=cyl(.012,.012,y-.31,'rgb(101, 124, 78)',x+Math.cos(a)*r*.35,(y+.31)/2,z+Math.sin(a)*r*.35,parent,8);stem.rotation.z=-Math.cos(a)*.25;}
 }
 
+/**
+ * @typedef {object} FeedingBowl
+ * @property {T.Group} group
+ * @property {T.Group} fill
+ * @property {number} level
+ * @property {number} radius
+ * @property {number} inner
+ * @property {T.Vector3} point
+ * @property {(value: number) => void} setLevel
+ */
+
+/** @returns {FeedingBowl} */
 function bowl(x,z,color,parent,water=false){
  const group=new T.Group();group.position.set(x,0,z);group.scale.set(.80,1,.80);parent.add(group);
  const pts=[new T.Vector2(.03,.02),new T.Vector2(.23,.02),new T.Vector2(.31,.075),new T.Vector2(.32,.14),new T.Vector2(.29,.145),new T.Vector2(.24,.065),new T.Vector2(.03,.065)];
@@ -220,12 +232,13 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   kitchenStation=createKitchenStation();kitchenStation.position.set(x,0,z);group.add(kitchenStation);
   const dish=bowl(x,-.78,'#f1dfbd',group);
   dish.group.visible=false;
-  dish.showMeal=(id)=>{
-   const colors=MEAL_COLORS[id];
-   if(colors)dish.fill.children.forEach((piece,i)=>piece.material.color.set(colors[i%3===0?1:0]));
-   dish.group.visible=true;dish.setLevel(1);
-  };
-  kitchenBowl=dish;
+  kitchenBowl=Object.assign(dish,{
+   showMeal(id){
+    const colors=MEAL_COLORS[id];
+    if(colors)dish.fill.children.forEach((piece,i)=>piece.material.color.set(colors[i%3===0?1:0]));
+    dish.group.visible=true;dish.setLevel(1);
+   }
+  });
   extensionFurniture.push({id:kitchenStation.name,shape:'rect',minX:x-1.25,maxX:x+1.25,minZ:z-.385,maxZ:z+.385});
  }
 

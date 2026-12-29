@@ -357,9 +357,12 @@ export class AnimalScene {
 
  path(start,end,rig=this.activeRig,serving=false){return floorPath(start,end,this.obstacles(rig,serving),this.walkingBounds(rig)).map(p=>new T.Vector3(p.x,p.y??.015,p.z));}
 
+ /** @returns {import('./room.js').FeedingBowl | null} */
  feedingBowl(){
   if(this.action==='kitchenMeal')return this.room.kitchenBowl;
-  return this.action==='food'||this.action==='water'?this.room[this.action]:null;
+  if(this.action==='food')return this.room.food;
+  if(this.action==='water')return this.room.water;
+  return null;
  }
 
  bowlPoint(bowl,kind,front=false){
