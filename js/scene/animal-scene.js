@@ -1,9 +1,9 @@
 import {roamDelay} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
-import {createRoom,createGarden,createToyBall} from './room.js?rev=finitions-jouets';
+import {createRoom,createGarden,createToyBall} from './room.js?rev=xp-fenetre';
 import {cityAreaName,createCityArea} from './city-areas.js';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
-import {RoomLighting} from './lighting.js?v=13.17';
+import {RoomLighting} from './lighting.js?rev=xp-fenetre';
 import {OutdoorWeather,WEATHER_LABELS} from './weather.js?v=13.17';
 import {encodePhoto} from './scene-photo.js?v=13.17';
 import {CareEffects} from './care-effects.js?rev=gouttes-douche';
@@ -18,7 +18,7 @@ import {feedingTarget,applyFeedingPose,snapshotFeedingPose,restoreFeedingPose} f
 import {OUTING_XP} from '../game/household.js?v=13.17';
 import {isDeceased,isUnavailable} from '../game/health.js?v=13.17';
 import {ballFor,COATS,coatFor,ITEMS,PONY_MANES,toyFor} from '../game/catalog.js?rev=jouets';
-import {createPet} from '../game/pet.js?v=13.17';
+import {createPet} from '../game/pet.js?rev=xp-fenetre';
 import {WasteDisplay} from './cleaning.js?rev=litiere-visite';
 import {applyCoatDirt,coatDirtLevels} from './coat-dirt.js?v=13.17';
 import {setContestRibbonHidden,syncAccessories} from './accessories.js?v=13.17';
@@ -283,7 +283,7 @@ export class AnimalScene {
   rig.destination=null;rig.route=[];this.effects.clearSleep(rig.petId);
   if(!away){rig.root.position.copy(this.safePoint(.15,.55,rig));rig.idleFor=3;rigPlay(rig,'idle');}
   if(!active)return;
-  this.room.rain.visible=false;this.area.target.visible=false;this.visit=null;
+  this.area.target.visible=false;this.visit=null;
   this.resting=false;this.action=null;this.destination=null;this.route=[];this.pending=null;this.turnTarget=null;
   this.state=away?'away':'idle';this.idleFor=3;this.anim=rig.anim;
   this.callbacks.sleep?.(false);this.callbacks.mode?.(null);this.clearReport();
@@ -1067,6 +1067,7 @@ export class AnimalScene {
   const [,message,duration,pose]=FURNITURE[this.action];
   this.visit.phase='stay';this.visit.timer=duration;this.status(message);this.play(pose);
   if(this.action==='window'&&this.weather?.kind==='rain')this.status('Il regarde tomber la pluie.');
+  if(this.action==='window'&&this.weather?.kind==='snow')this.status('Il regarde tomber la neige.');
   if(this.action==='cushion')this.root.position.y=furniture.point.y;
  }
 
@@ -1081,12 +1082,7 @@ export class AnimalScene {
     furniture.object.rotation.z=Math.sin(elapsed*8)*.21*weight;
     furniture.object.position.y=.023+bounce*.035*weight;
    }
-   if(furniture.lookAt){
-    this.turnTo(furniture.lookAt,dt);
-    const rain=this.weather?.rainAmount??0;
-    this.room.rain.visible=rain>.02;
-    if(this.room.rain.visible){this.room.rain.material.opacity=rain*.64;this.room.animateRain(dt);}
-   }
+   if(furniture.lookAt)this.turnTo(furniture.lookAt,dt);
    visit.timer-=dt;if(visit.timer>0)return;
    if(!furniture.inside&&!furniture.steps){this.finishFurniture();return;}
    visit.phase='exit';visit.steps=[...(furniture.steps??[]).slice(0,-1).reverse(),furniture.point];
@@ -1123,7 +1119,7 @@ export class AnimalScene {
    if(completed)message='Il s’est bien amusé !';
   }
   if(completed&&action==='city-water')message='De retour sur le sable.';
-  this.visit=null;this.room.rain.visible=false;this.action=null;this.state='idle';
+  this.visit=null;this.action=null;this.state='idle';
   this.root.position.y=.015;this.idleFor=4;this.play(pose);this.status(message);
   if(completed&&action?.startsWith('city-'))this.callbacks.cityActivity?.(action,this.activeRig.petId);
   if(completed&&toy?.toy)this.callbacks.toyPlayed?.(action,this.activeRig.petId);
@@ -1342,7 +1338,7 @@ export class AnimalScene {
   this.area.update?.(dt,this.action==='city-water'?this.root.position:null);
   this.root.updateMatrixWorld(true);
   this.weather.update(dt,this.area.roofs);this.updateWeatherLabel();
-  this.lighting.update(dt,this.weather.clouds);
+  this.lighting.update(dt,this.weather.clouds,this.weather);
   for(const rig of this.rigs){if(this.outside||rig.away||(!rig.resting&&!this.social?.napping(rig))){rig.zTimer=0;continue;}rig.zTimer=(rig.zTimer||0)-dt;if(rig.zTimer<=0){const p=rig.headBone.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.20,0));this.effects.emitSleep(p,rig.petId);rig.zTimer=.88;}}
   this.effects.update(dt);
  }

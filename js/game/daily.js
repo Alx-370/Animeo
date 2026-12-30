@@ -1,5 +1,5 @@
 import {itemById} from './catalog.js?v=13.17';
-import {XP_PER_LEVEL} from './pet.js?v=13.17';
+import {XP_PER_LEVEL} from './pet.js?rev=xp-fenetre';
 import {localDay} from './local-day.js';
 export {localDay};
 

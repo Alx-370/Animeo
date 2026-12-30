@@ -147,3 +147,30 @@
     flex: none;
   }
 }
+
+.profile-level-perks {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px;
+}
+.profile-level-perks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: .86rem;
+}
+.profile-level-perks small {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.profile-level-perks small[data-active="true"] {
+  color: var(--accent-text);
+  font-weight: 700;
+}

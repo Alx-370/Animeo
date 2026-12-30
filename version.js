@@ -1,1 +1,1 @@
-globalThis.ANIMEO_VERSION = '15.61';
+globalThis.ANIMEO_VERSION = '15.62';

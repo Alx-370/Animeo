@@ -1,5 +1,5 @@
 import {isUnavailable} from './health.js?v=13.17';
-import {update} from './pet.js?v=13.17';
+import {update} from './pet.js?rev=xp-fenetre';
 import {itemById} from './catalog.js?rev=jouets';
 
 /** @type {Record<string, {log: string, effects: Record<string, number>}>} */

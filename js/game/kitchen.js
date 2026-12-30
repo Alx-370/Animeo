@@ -1,7 +1,7 @@
 
 import {localDay} from './daily.js?v=13.17';
 import {atVet, isDeceased, isUnavailable} from './health.js?v=13.17';
-import {NEEDS, update} from './pet.js?v=13.17';
+import {NEEDS, update} from './pet.js?rev=xp-fenetre';
 import {KITCHEN_EXTENSION} from './catalog.js?v=13.17';
 
 /**

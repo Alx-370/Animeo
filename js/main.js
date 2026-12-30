@@ -13,8 +13,8 @@ import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
 import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?rev=missions-jour';
 import {mountPhotoAlbum} from './core/photo-album.js?rev=album';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
-import {levelProgress,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?v=13.17';
-import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,toyFor,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,BATHROOM_EXTENSION,capacity,recoveryPerMinute} from './game/catalog.js?rev=boutique-jouets';
+import {levelProgress,LEVEL_PERKS,recoveryFor,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?rev=xp-fenetre';
+import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,toyFor,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,BATHROOM_EXTENSION,capacity} from './game/catalog.js?rev=boutique-jouets';
 import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?rev=demarrage-1560';
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
@@ -22,7 +22,7 @@ import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,beautyCrite
 import {collectWaste,finishLitterVisit,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?rev=sommeil';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
-import {AnimalScene} from './scene/animal-scene.js?rev=finitions-jouets';
+import {AnimalScene} from './scene/animal-scene.js?rev=xp-fenetre';
 import {cityAreaName} from './scene/city-areas.js';
 import {completeCityActivity,completeToyPlay} from './game/city-activities.js?rev=jouets';
 const getById=id=>document.getElementById(id);
@@ -295,7 +295,7 @@ function render(){
  if(!pet||!house)return;const g=growth(pet,pet.deceasedAt||Date.now());world?.updateFamily(house.pets,house.friendships);renderFamily();renderCompanionActivities();getById('wallet').textContent=house.wallet+' pts';
  getById('petTitle').textContent=pet.name;getById('petSubtitle').textContent=SPECIES[pet.species].toUpperCase()+' · '+g.stage.toUpperCase();
  getById('mood').textContent=isDeceased(pet)?'En souvenir':atVet(pet)?'Chez le vétérinaire':pet.health?.kind==='critical'?'État critique':pet.health?'Malade':mood(pet);getById('timeLabel').textContent=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'}).format(new Date());
- getById('level').textContent='Niv. '+levelProgress(pet).level;const days=Math.max(0,Math.floor(((pet.deceasedAt||Date.now())-pet.created)/86400000));getById('age').textContent=!isDeceased(pet)&&days===0?'Adopté aujourd’hui':days+' j à tes côtés';getById('bond').textContent=pet.xp+' pts de lien';getById('sleepHint').hidden=!pet.resting;getById('sleepHint').textContent='Récupération : +'+recoveryPerMinute(house.equipped).toLocaleString('fr-FR')+' point d’énergie par minute.';
+ getById('level').textContent='Niv. '+levelProgress(pet).level;const days=Math.max(0,Math.floor(((pet.deceasedAt||Date.now())-pet.created)/86400000));getById('age').textContent=!isDeceased(pet)&&days===0?'Adopté aujourd’hui':days+' j à tes côtés';getById('bond').textContent=pet.xp+' pts de lien';getById('sleepHint').hidden=!pet.resting;getById('sleepHint').textContent='Récupération : +'+recoveryFor(pet,house.equipped).toLocaleString('fr-FR',{maximumFractionDigits:2})+' point d’énergie par minute.';
  for(const key of Object.keys(NEEDS)){const el=getById('need-'+key);el.querySelector('progress').value=pet.needs[key];el.querySelector('progress').classList.toggle('low',pet.needs[key]<40);el.querySelector('.value').textContent=needPercent(pet.needs[key])+' %';}getById('journalText').textContent=pet.log;
  if(getById('profile').open)renderProfile();if(getById('shop').open)renderShopBalance();
  if(getById('contests').open)renderContestEvent();
@@ -697,6 +697,18 @@ function renderProfile(){
  getById('profileGrowth').value=g.ratio*100;getById('profileGrowthLabel').textContent=g.ratio>=1?'Taille adulte atteinte':Math.round(g.ratio*100)+' % du temps de croissance';
  getById('profileSex').textContent={male:'Mâle',female:'Femelle',unknown:'Non précisé'}[p.sex];getById('profileAdopted').textContent=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(pet.created));getById('profileDays').textContent=days===0?'Aujourd’hui':days+' jour'+(days>1?'s':'');getById('profileLevel').textContent='Niv. '+levelProgress(pet).level;getById('profileBond').textContent=pet.xp+' pts';getById('profileEnergy').textContent=needPercent(pet.needs.sleep)+' %';
  const xp=levelProgress(pet);getById('profileXp').max=xp.next;getById('profileXp').value=xp.current;getById('profileXpLabel').textContent=xp.current+' / '+xp.next+' XP · Niveau '+(xp.level+1)+' dans '+(xp.next-xp.current)+' XP';
+ const perks=getById('profileLevelPerks');
+ if(perks.dataset.level!==String(xp.level)){
+  perks.dataset.level=String(xp.level);
+  perks.replaceChildren(...LEVEL_PERKS.map(perk=>{
+   const row=document.createElement('li'),badge=document.createElement('small');
+   const unlocked=xp.level>=perk.level;
+   badge.textContent=unlocked?'Actif · Niv. '+perk.level:'Niv. '+perk.level;
+   badge.dataset.active=String(unlocked);
+   row.append(perk.label,badge);
+   return row;
+  }));
+ }
  const names={food:'Repas',water:'Gamelles d’eau',play:'Parties de jeu',love:'Câlins',sleep:'Repos',wash:'Toilettes'};getById('profileCounts').replaceChildren();for(const [k,name] of Object.entries(names)){const box=document.createElement('div'),label=document.createElement('small'),n=document.createElement('strong');label.textContent=name;n.textContent=p.counts[k];box.append(label,n);getById('profileCounts').append(box);}getById('localAgeTest').hidden=!localDev;
  const training=getById('profileTraining');training.replaceChildren();
  for(const [id,skill] of skillsFor(pet.species)){const row=document.createElement('li');row.textContent=skill.label+' · '+(p.skills?.[id]??0)+' %';training.append(row);}

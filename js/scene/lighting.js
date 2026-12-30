@@ -30,23 +30,25 @@ export class RoomLighting {
  constructor(scene,room,hemisphere,sun,fill){
   Object.assign(this,{scene,room,hemisphere,sun,fill});
   this.value=0;this.target=0;this.outside=false;this.clouds=0;this.clock=0;
-  this.daylight=daylightAt(localHour(new Date()));
+  this.hour=localHour(new Date());
+  this.daylight=daylightAt(this.hour);
   this.moon=new T.DirectionalLight('#a6c9ff',0);this.moon.position.set(1.5,3.2,1.4);scene.add(this.moon);
   this.lamp=new T.PointLight('#ffcc91',.7,4,2);this.lamp.position.set(2.87,1.55,-2.72);scene.add(this.lamp);
   this.apply();
  }
  setSleeping(active,instant=false){this.target=active?1:0;if(instant){this.value=this.target;this.apply();}}
  setOutside(active){this.outside=active;this.apply();}
- update(dt,clouds=0){
+ update(dt,clouds=0,weather){
   this.clock-=dt;
   const sleeping=this.value!==this.target,changing=Math.abs(this.clouds-clouds)>.002;
   if(sleeping)this.value=Math.abs(this.value-this.target)<.002?this.target:T.MathUtils.lerp(this.value,this.target,1-Math.exp(-dt*1.9));
   if(changing)this.clouds=clouds;
-  if(this.clock<=0){this.daylight=daylightAt(localHour(new Date()));this.clock=1;this.apply();}
+  if(this.clock<=0){this.hour=localHour(new Date());this.daylight=daylightAt(this.hour);this.clock=1;this.apply();}
   else if(sleeping||changing)this.apply();
+  this.room.windowView?.update(dt,weather,this.daylight,this.hour);
  }
  apply(){
-  const {night,sun,colors:[background,hemi,sky,hills,sunColor]}=this.daylight;
+  const {night,sun,colors:[background,hemi,,,sunColor]}=this.daylight;
   const sleep=this.outside?0:this.value,clouds=this.clouds;
   this.hemisphere.intensity=T.MathUtils.lerp(1.65,.88,night)-sleep*.17;
   this.hemisphere.color.copy(hemi);
@@ -57,11 +59,6 @@ export class RoomLighting {
   this.scene.background.copy(background).lerp(cloud,clouds*.32);
   if(this.scene.fog)this.scene.fog.color.copy(this.scene.background);
   const r=this.room;
-  r.sky.material.color.copy(sky).lerp(cloud,clouds*.46);
-  r.hill.material.color.copy(hills).lerp(cloud,clouds*.20);
-  r.moon.material.opacity=night*(1-clouds*.85);
-  r.stars.visible=night>.63&&clouds<.45;
-  for(const star of r.stars.children)star.material.opacity=T.MathUtils.smoothstep(night,.63,.90)*(1-clouds);
   r.lampShade.material.emissiveIntensity=(.53+night*.30)*(1-sleep);
   r.curtains[0].position.x=.02+.35*sleep;r.curtains[1].position.x=2.20-.35*sleep;
  }

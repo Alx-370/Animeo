@@ -8,7 +8,7 @@ import {
  act,
  nextReminder,
  XP_PER_LEVEL
-} from './pet.js?v=13.17';
+} from './pet.js?rev=xp-fenetre';
 
 import {
  ensureProfile,

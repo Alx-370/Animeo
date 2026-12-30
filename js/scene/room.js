@@ -6,6 +6,8 @@ import {createRoomFinishes,finishParts,tagFinish} from './room-finishes.js?rev=s
 import {createCleaningItem,LITTER} from './cleaning.js?rev=litiere-visite';
 import {placeSpeciesToys} from './species-toys.js?rev=finitions-jouets';
 
+import {createWindowView} from './window-view.js';
+
 const colors={cream:'rgb(249, 238, 220)',wood:'rgb(183, 133, 87)',sage:'rgb(142, 170, 141)',clay:'rgb(197, 113, 83)',white:'rgb(251, 248, 237)',wall:'rgb(230, 225, 211)'};
 
 const material=(color,roughness=.85)=>new T.MeshStandardMaterial({color,roughness});
@@ -233,12 +235,10 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  tagFinish(side,sideId,bathroom?'side':'back');
  tagFinish(box(.07,.14,6.5,'rgb(245, 235, 217)',3.68+right,.068,-.05,group),sideId,'trim',false);
 
- // Window with a sunlit blue sky and divided frame.
+ // Animated view behind the divided window frame.
  tagFinish(box(2.08,1.45,.065,'rgb(234, 227, 210)',1.11,1.85,-3.065,group),'window','frame');
- const sky=new T.Mesh(new T.PlaneGeometry(1.86,1.23),new T.MeshBasicMaterial({color:'rgb(184, 220, 240)'}));sky.position.set(1.11,1.85,-3.018);group.add(sky);
- const hill=new T.Mesh(new T.CircleGeometry(.65,32,0,Math.PI),new T.MeshBasicMaterial({color:'rgb(168, 199, 162)'}));hill.position.set(.9,1.25,-3.013);group.add(hill);
- const moon=new T.Mesh(new T.CircleGeometry(.12,32),new T.MeshBasicMaterial({color:'rgb(233, 239, 255)',transparent:true,opacity:0}));moon.position.set(1.63,2.23,-3.006);group.add(moon);
- const stars=new T.Group();stars.visible=false;for(let i=0;i<8;i++){const star=new T.Mesh(new T.CircleGeometry(.011+(i%3)*.004,8),new T.MeshBasicMaterial({color:'rgb(186, 214, 255)',transparent:true,opacity:0}));star.position.set(.27+(i*.247)%1.63,1.67+(i*.191)%.65,-3.009);stars.add(star);}group.add(stars);
+ const windowView=createWindowView(),sky=windowView.mesh;
+ group.add(sky);
  tagFinish(box(.055,1.25,.04,'rgb(248, 242, 231)',1.11,1.85,-2.98,group),'window','bars');
  tagFinish(box(1.88,.055,.04,'rgb(248, 242, 231)',1.11,1.85,-2.98,group),'window','bars');
  tagFinish(rounded(2.19,.075,.22,.025,'rgb(247, 240, 226)',1.11,1.11,-2.98,group),'window','sill');
@@ -459,27 +459,6 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  // ANIMATION DE LA PLUIE
  // ==========================================
 
- const rainGeometry = new T.BufferGeometry();
- const rainPositions = new Float32Array(20 * 6);
-
- const rainAttribute = new T.BufferAttribute(
-     rainPositions,
-     3
- );
-
- rainAttribute.setUsage(
-     /** @type {Parameters<typeof rainAttribute.setUsage>[0]} */
-     (T.DynamicDrawUsage)
- );
-
- rainGeometry.setAttribute(
-     'position',
-     rainAttribute
- );
-
- const rain=new T.LineSegments(rainGeometry,new T.LineBasicMaterial({color:'rgb(235, 248, 255)',transparent:true,opacity:.72}));
- rain.position.set(1.11,1.85,-3.004);rain.frustumCulled=false;rain.visible=false;group.add(rain);
-
  const visits={
   carton:{species:['cat'],object:carton,point:new T.Vector3(carton.position.x+(bathroom?0:-1.24),.015,carton.position.z+(bathroom?1.24:0)),inside:new T.Vector3(carton.position.x,.027,carton.position.z)},
   cushion:{species:['dog'],object:cushion,point:new T.Vector3(.16,.103,1.90)},
@@ -488,17 +467,6 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  placeSpeciesToys(group,visits,equipped,'room');
 
  const cushionSurface={x:.16,z:1.90,hx:.78,hz:.49,y:.09};
-
- let rainTime=0;
-
- function animateRain(dt){
-  rainTime=(rainTime+dt)%20;
-  for(let i=0;i<20;i++){
-   const x=-.87+(i*.317)%1.70,y=.59-((i*.367+rainTime*.55)%1.17),length=Math.min(.09,.60+y),j=i*6;
-   rainPositions.set([x,y,0,x-.027,y-length,0],j);
-  }
-  rainGeometry.attributes.position.needsUpdate=true;
- }
 
  // Footprints match actual furniture dimensions; padding depends on animal size.
  const rect=(id,x,z,hx,hz)=>({id,shape:'rect',minX:x-hx,maxX:x+hx,minZ:z-hz,maxZ:z+hz});
@@ -534,8 +502,6 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   kitchenBowl,
   visits,
   cushionSurface,
-  rain,
-  animateRain,
   bounds:{
    minX:-2.70-left,
    maxX:2.70+right,
@@ -548,10 +514,7 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   washPoint,
   brush,
   brushHome:brush.position.clone(),
-  sky,
-  hill,
-  moon,
-  stars,
+  windowView,
   curtains,
   lampShade,
   target
