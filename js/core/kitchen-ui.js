@@ -1,5 +1,5 @@
 import {kitchenBlock,MIX_COUNT,recipesFor} from '../game/kitchen.js';
-import {NEEDS} from '../game/pet.js?rev=xp-fenetre';
+import {NEEDS} from '../game/pet.js?rev=paliers';
 
 /** @typedef {import('../game/kitchen.js').KitchenRecipe} KitchenRecipe */
 

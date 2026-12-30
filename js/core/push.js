@@ -1,7 +1,7 @@
 import {PUSH_API,VAPID_PUBLIC_KEY} from '../config.js';
 import {pushSupported} from './platform.js?v=13.17';
 import {read,write} from './storage.js?v=13.17';
-import {nextReminder} from '../game/pet.js?rev=xp-fenetre';
+import {nextReminder} from '../game/pet.js?rev=paliers';
 import {householdReminder} from '../game/household.js?v=13.17';
 export const configured=Boolean(PUSH_API&&VAPID_PUBLIC_KEY);
 const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));

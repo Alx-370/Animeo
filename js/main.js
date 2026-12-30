@@ -1,30 +1,33 @@
+import {bondPoints,hasLevel,hasAuroraBed,displaysLegendTrophy,levelUpNotice,ACCESSORY_LEVEL,BED_LEVEL,LEGEND_LEVEL,LEGEND_TITLE} from './game/levels.js';
+import {levelRewardImage} from './core/level-reward-art.js?rev=pendentif';
 import {personalityOf} from './game/personality.js?v=13.17';
 import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
 import {mountPreferences} from './core/preferences.js?rev=vue-iphone';
 import {read,write,writeGame} from './core/storage.js?rev=missions-connexion';
-import {mountDaily} from './core/daily-ui.js?rev=missions-connexion';
+import {mountDaily} from './core/daily-ui.js?rev=rail-quetes';
 import {mountCityMap} from './core/city-map.js?rev=sorties-ville-groupe';
-import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=onglets-iphone';
+import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=saisons';
 import {mountKitchen} from './core/kitchen-ui.js';
-import {mountRoomCustomization} from './core/room-customization-ui.js?rev=demarrage-1560';
+import {mountRoomCustomization} from './core/room-customization-ui.js?rev=apercu-agrandi';
 import {drawFinishPreview,drawRoomPreview} from './scene/finish-preview.js?rev=atelier-camera';
-import {normalizeRoomFinishes} from './game/room-customization.js?rev=demarrage-1560';
+import {normalizeRoomFinishes} from './game/room-customization.js?rev=jouets-salon';
 import {kitchenBlock,mergeKitchen,serveMeal} from './game/kitchen.js';
-import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?rev=missions-jour';
+import {claimDaily,mergeDaily,recordDaily,spinDaily} from './game/daily.js?rev=rail-quetes';
 import {mountPhotoAlbum} from './core/photo-album.js?rev=album';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
-import {levelProgress,LEVEL_PERKS,recoveryFor,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?rev=xp-fenetre';
-import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,itemById,toyFor,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,BATHROOM_EXTENSION,capacity} from './game/catalog.js?rev=boutique-jouets';
-import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?rev=demarrage-1560';
+import {levelProgress,LEVEL_PERKS,recoveryFor,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?rev=paliers';
+import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,AURORA_PENDANT,itemById,toyFor,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,BATHROOM_EXTENSION,capacity} from './game/catalog.js?rev=boutique-jouets';
+import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,ownsAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?rev=catalogue-type';
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
 import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,beautyCriteria,beautyAccessoryBonus,toggleContestRibbon,contestXpToday,mergeContestXp,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,CONTEST_ENERGY,CONTEST_XP_BY_PLACE,DAILY_CONTEST_XP_CAP} from './game/contests.js?v=13.17';
 import {collectWaste,finishLitterVisit,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?rev=sommeil';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
-import {AnimalScene} from './scene/animal-scene.js?rev=xp-fenetre';
-import {cityAreaName} from './scene/city-areas.js';
-import {completeCityActivity,completeToyPlay} from './game/city-activities.js?rev=jouets';
+import {AnimalScene,gardenActions} from './scene/animal-scene.js?rev=chapeau-agrandi';
+import {cityAreaName} from './scene/city-areas.js?rev=activites-place';
+import {newYearFireworksAt} from './scene/new-year-fireworks.js?rev=activites-place';
+import {completeCityActivity,completeToyPlay} from './game/city-activities.js?rev=controle-jouet';
 const getById=id=>document.getElementById(id);
 function uiIcon(name){
  const ns='http://www.w3.org/2000/svg';
@@ -51,7 +54,14 @@ const mobileNavigation=document.querySelector('.mobile-nav');
 const mobileNavHome=mobileNavigation.parentElement;
 const mobileNav=[...mobileNavigation.querySelectorAll('[data-section]')];
 const updateDialog=getById('updateDialog');
-const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('photoAlbum'),getById('photoViewer'),getById('kitchenDialog'),getById('cityMap'),mobileActions,getById('rotateLock'),updateDialog];
+const levelUpDialog=getById('levelUpDialog'),pendingLevelUps=[];
+const salonRewards=[
+ {level:BED_LEVEL,buttonId:'levelUpInstallBed',field:'auroraBed',isPlaced:hasAuroraBed,
+  place:'Installer le couchage Aurore',remove:'Retirer le couchage Aurore',placed:'Couchage installé'},
+ {level:LEGEND_LEVEL,buttonId:'levelUpPlaceTrophy',field:'legendTrophy',isPlaced:displaysLegendTrophy,
+  place:'Poser le trophée au salon',remove:'Retirer le trophée du salon',placed:'Trophée posé au salon'}
+];
+const dialogs=[getById('settings'),getById('profile'),getById('shop'),getById('contests'),getById('dailyDialog'),getById('seasonalDialog'),getById('photoAlbum'),getById('photoViewer'),getById('kitchenDialog'),getById('cityMap'),mobileActions,getById('rotateLock'),updateDialog,levelUpDialog];
 function syncModalLock(){
  const active=dialogs.some(d=>d.open);world?.setPaused(active||getById('home').hidden);
  syncMobileNav();
@@ -81,7 +91,63 @@ function openModal(dialog){
  if(dialog.classList.contains('tab-dialog'))resetTabScroll(dialog);
 }
 function closeModal(dialog){if(dialog.open)dialog.close();syncModalLock();}
-for(const dialog of dialogs)dialog.addEventListener('close',syncModalLock);
+function queueLevelUp(previousXp,companion){
+ const notice=levelUpNotice(previousXp,companion);
+ if(!notice)return;
+ pendingLevelUps.push({...notice,companionId:companion.id});
+ showLevelUp();
+}
+function showLevelUp(){
+ if(!pendingLevelUps.length||document.visibilityState!=='visible'||getById('home').hidden||
+  dialogs.some(dialog=>dialog.open&&dialog.id!=='contests'))return;
+ const {name,species,level,unlocked,next,xpToNext,companionId}=pendingLevelUps.shift();
+ getById('levelUpTitle').textContent='Niveau '+level+' atteint !';
+ getById('levelUpName').textContent=name;
+ const detail=getById('levelUpDetail'),rewards=getById('levelUpRewards'),remaining=getById('levelUpRemaining');
+ detail.hidden=!unlocked.length&&!next;
+ getById('levelUpRewardTitle').textContent=unlocked.length
+  ?unlocked.length===1?'Avantage débloqué':'Avantages débloqués'
+  :next?'Prochain palier · Niveau '+next.level:'';
+ const perks=unlocked.length?unlocked:next?[next]:[];
+ rewards.replaceChildren(...perks.map(perk=>{
+  const item=document.createElement('li');
+  item.textContent=perk.label;
+  const image=levelRewardImage(perk.level,species);
+  if(image)item.append(image);
+  return item;
+ }));
+ remaining.hidden=Boolean(unlocked.length)||!next;
+ remaining.textContent=remaining.hidden?'':'Encore '+xpToNext+' XP';
+ const equip=getById('levelUpEquip');
+ const companion=house?.pets.find(p=>p.id===companionId);
+ equip.hidden=!companion||isDeceased(companion)||!unlocked.some(perk=>perk.level===ACCESSORY_LEVEL);
+ equip.onclick=null;
+ if(!equip.hidden){
+  const alreadyWearing=companion.profile.accessories?.neck===AURORA_PENDANT.id;
+  equip.disabled=alreadyWearing;
+  equip.textContent=alreadyWearing?'Pendentif équipé':'Équiper le pendentif Aurore';
+  equip.onclick=()=>{
+   if(!equipCompanionItem(AURORA_PENDANT.id,companionId))return;
+   equip.disabled=true;equip.textContent='Pendentif équipé';
+   getById('levelUpContinue').focus();
+  };
+ }
+ for(const reward of salonRewards){
+  const place=getById(reward.buttonId);
+  place.hidden=!companion||isDeceased(companion)||!unlocked.some(perk=>perk.level===reward.level);
+  place.onclick=null;
+  if(place.hidden)continue;
+  place.disabled=reward.isPlaced(companion);
+  place.textContent=place.disabled?reward.placed:reward.place;
+  place.onclick=()=>{
+   if(!setSalonReward(companionId,reward,true))return;
+   place.disabled=true;place.textContent=reward.placed;
+   getById('levelUpContinue').focus();
+  };
+ }
+ openModal(levelUpDialog);
+}
+for(const dialog of dialogs)dialog.addEventListener('close',()=>{syncModalLock();showLevelUp();});
 const dailyUI=mountDaily({
  getHouse:()=>house,openModal,commit:commitDailyReward,
  canAutoOpen:()=>Boolean(pet&&world?.ready&&!world.contextLost&&!getById('home').hidden&&
@@ -93,10 +159,14 @@ const cityMap=mountCityMap({openModal,getTravel:cityTravelState,hasGroup:()=>(ho
  closeModal(getById('cityMap'));
  const travelled=group?world.travelGroup(destination):world.travelTo(destination);
  if(!travelled){toast('Le trajet est indisponible pour le moment.');return;}
- const frame=getById('sceneFrame');
- if(frame.dataset.fullscreen!=='true')frame.scrollIntoView({block:'center'});
+ showSceneFrame();
 }});
 getById('cityMapOpen').addEventListener('click',()=>cityMap.open(world?.location));
+
+function showSceneFrame(){
+ const frame=getById('sceneFrame');
+ if(frame.dataset.fullscreen!=='true')frame.scrollIntoView({block:'center'});
+}
 
 function cityTravelState(destination,group=false){
  const current=!group&&world?.location===destination;
@@ -201,7 +271,10 @@ mobileNavigation.addEventListener('click',event=>{
  const opened=mobileNav.find(button=>getById(button.dataset.section).open);
  if(opened)getById(opened.dataset.section).close();
  if(shortcut!==opened){
-  if(shortcut.dataset.section==='mobileActions')openModal(mobileActions);
+  if(shortcut.dataset.section==='mobileActions'){
+   updateActionButtons(Boolean(world?.ready&&!world.contextLost));
+   openModal(mobileActions);
+  }
   else getById(shortcut.dataset.mobileOpen).click();
  }
  syncModalLock();
@@ -214,7 +287,7 @@ function portraitGuard(){
 }
 function tryNativePortrait(){try{if(installed()&&screen.orientation?.lock)screen.orientation.lock('portrait').catch(()=>{});}catch{}}
 window.addEventListener('resize',portraitGuard);screen.orientation?.addEventListener?.('change',portraitGuard);
-function view(id){for(const key of ['install','adopt','home'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
+function view(id){for(const key of ['install','adopt','home'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';if(id!=='home')getById('seasonalOpen').hidden=true;world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
 function mergeSavedRewards(snapshot,previous){mergeDaily(snapshot,previous);mergeKitchen(snapshot,previous);mergeContestXp(snapshot,previous);}
 function save(){
  const current=house;
@@ -295,11 +368,13 @@ function render(){
  if(!pet||!house)return;const g=growth(pet,pet.deceasedAt||Date.now());world?.updateFamily(house.pets,house.friendships);renderFamily();renderCompanionActivities();getById('wallet').textContent=house.wallet+' pts';
  getById('petTitle').textContent=pet.name;getById('petSubtitle').textContent=SPECIES[pet.species].toUpperCase()+' · '+g.stage.toUpperCase();
  getById('mood').textContent=isDeceased(pet)?'En souvenir':atVet(pet)?'Chez le vétérinaire':pet.health?.kind==='critical'?'État critique':pet.health?'Malade':mood(pet);getById('timeLabel').textContent=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'}).format(new Date());
- getById('level').textContent='Niv. '+levelProgress(pet).level;const days=Math.max(0,Math.floor(((pet.deceasedAt||Date.now())-pet.created)/86400000));getById('age').textContent=!isDeceased(pet)&&days===0?'Adopté aujourd’hui':days+' j à tes côtés';getById('bond').textContent=pet.xp+' pts de lien';getById('sleepHint').hidden=!pet.resting;getById('sleepHint').textContent='Récupération : +'+recoveryFor(pet,house.equipped).toLocaleString('fr-FR',{maximumFractionDigits:2})+' point d’énergie par minute.';
+ getById('level').textContent='Niv. '+levelProgress(pet).level;const days=Math.max(0,Math.floor(((pet.deceasedAt||Date.now())-pet.created)/86400000));getById('age').textContent=!isDeceased(pet)&&days===0?'Adopté aujourd’hui':days+' j à tes côtés';getById('bond').textContent=bondPoints(pet)+' pts de lien';getById('sleepHint').hidden=!pet.resting;getById('sleepHint').textContent='Récupération : +'+recoveryFor(pet,house.equipped).toLocaleString('fr-FR',{maximumFractionDigits:2})+' point d’énergie par minute.';
  for(const key of Object.keys(NEEDS)){const el=getById('need-'+key);el.querySelector('progress').value=pet.needs[key];el.querySelector('progress').classList.toggle('low',pet.needs[key]<40);el.querySelector('.value').textContent=needPercent(pet.needs[key])+' %';}getById('journalText').textContent=pet.log;
  if(getById('profile').open)renderProfile();if(getById('shop').open)renderShopBalance();
  if(getById('contests').open)renderContestEvent();
  dailyUI.refresh();
+ world?.room.refreshSeason();
+ for(const area of world?.cityAreas?.values()??[])area.refreshSeason();
  cityMap.refresh();
  kitchenUI.refresh();
  if(!lesson&&!getById('trainingPanel').hidden)renderTrainingMenu();
@@ -480,6 +555,7 @@ getById('contestEnter').addEventListener('click',async()=>{
  }
  if(result&&world===scene&&!getById('home').hidden){
   renderContestEvent();openModal(dialog);renderContestResult(dialog,result);resetTabScroll(dialog);
+  queueLevelUp(pet.xp-result.earnedXp,pet);
  }
 });
 function setTrainingText(id,text){const node=getById(id);if(node.textContent!==text)node.textContent=text;}
@@ -621,6 +697,16 @@ function updateActionButtons(enabled){
  const cityButtons=getById('cityActivities');
  const groupPlay=getById('cityGroupPlay');
  const city=world?.activeRig?.cityPlace;
+ const cityName=cityAreaName(city);
+ getById('cityActivitiesTitle').textContent=cityName;
+ const cityDestination={park:'au parc',square:'sur la place du village',beach:'à la plage'}[city];
+ const gather=getById('groupCurrentCity');
+ gather.hidden=!cityDestination||(house?.pets.length??0)<2;
+ gather.disabled=!enabled||gather.hidden||Boolean(cityTravelState(city,true).reason);
+ if(cityDestination)gather.textContent='Réunir tout le monde '+cityDestination;
+ const fireworks=getById('watchFireworks');
+ fireworks.hidden=!pet||!newYearFireworksAt();
+ fireworks.disabled=!enabled||away||Boolean(lesson);
  const inGroup=Boolean(city&&world.rigs.filter(rig=>!rig.away&&rig.cityPlace===city).length>1);
  groupPlay.hidden=!inGroup;
  groupPlay.disabled=!enabled||away||Boolean(lesson);
@@ -644,8 +730,25 @@ function updateActionButtons(enabled){
  getById('cityVisitorChoices').hidden=!visitors.length;
  for(const button of visitorButtons.children)button.disabled=!enabled||away||Boolean(lesson);
  const kitchen=getById('kitchenOpen');
- kitchen.hidden=outside;
+ kitchen.hidden=outside||!house?.kitchen;
  kitchen.disabled=!enabled||Boolean(lesson);
+ getById('bathroomAction').hidden=outside||!house?.bathroom;
+ const garden=getById('gardenActions'),gardenButtons=getById('gardenActionButtons');
+ const available=world?.location==='garden'?gardenActions(house,pet?.species):[];
+ const gardenSignature=available.map(({id})=>id).join(',');
+ if(gardenButtons.dataset.signature!==gardenSignature){
+  gardenButtons.dataset.signature=gardenSignature;
+  gardenButtons.replaceChildren(...available.map(({id,label})=>{
+   const button=document.createElement('button');
+   button.className='call-button';button.type='button';
+   button.dataset.gardenAction=id;button.textContent=label;
+   return button;
+  }));
+ }
+ garden.hidden=!available.length;
+ for(const button of gardenButtons.children){
+  button.disabled=!enabled||away||Boolean(lesson);
+ }
  getById('trainingOpen').disabled=!enabled||away||Boolean(lesson);
  getById('contestOpen').disabled=!enabled||away||Boolean(lesson);
  getById('familySelect').disabled=Boolean(lesson);
@@ -666,7 +769,7 @@ function updateActionButtons(enabled){
    continue;
   }
   if(kind==='groupRoom'||kind==='groupGarden'){
-   button.hidden=(house?.pets.length??0)<2;
+   button.hidden=(house?.pets.length??0)<2||kind==='groupGarden'&&world?.location!=='garden';
    const destination=kind==='groupRoom'?'room':'garden';
    button.disabled=!enabled||Boolean(lesson)||!world?.groupTravellers(destination).length;
    continue;
@@ -675,9 +778,10 @@ function updateActionButtons(enabled){
   if(kind==='carton'||kind==='cushion'||kind==='window'){
    button.hidden=outside||(kind==='carton'&&pet?.species!=='cat')||(kind==='cushion'&&pet?.species!=='dog');
   }
+  if(kind==='reading-nook'||kind==='play-room')button.hidden=outside||!world?.room?.visits[kind];
   button.disabled=!enabled||away||(outside&&!['play','love','call'].includes(kind));
  }
- cityButtons.hidden=!inGroup&&!visitors.length&&!cityButtons.querySelector('[data-action]:not([hidden])');
+ cityButtons.hidden=!cityName||!inGroup&&!visitors.length&&!cityButtons.querySelector('[data-action]:not([hidden])');
 }
 function updatePortrait(img,species,coat,mane){
  const selected=coatFor(species,coat);
@@ -695,24 +799,57 @@ function renderProfile(){
  getById('profilePersonality').textContent=personalityOf(pet).label;
  getById('profileAge').textContent=formatAge(g.age);getById('profileAgeInfo').textContent='1 jour réel = '+AGE_RATE+' jours de jeu · âge initial : '+p.adoptionMonths+' mois.';
  getById('profileGrowth').value=g.ratio*100;getById('profileGrowthLabel').textContent=g.ratio>=1?'Taille adulte atteinte':Math.round(g.ratio*100)+' % du temps de croissance';
- getById('profileSex').textContent={male:'Mâle',female:'Femelle',unknown:'Non précisé'}[p.sex];getById('profileAdopted').textContent=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(pet.created));getById('profileDays').textContent=days===0?'Aujourd’hui':days+' jour'+(days>1?'s':'');getById('profileLevel').textContent='Niv. '+levelProgress(pet).level;getById('profileBond').textContent=pet.xp+' pts';getById('profileEnergy').textContent=needPercent(pet.needs.sleep)+' %';
+ getById('profileSex').textContent={male:'Mâle',female:'Femelle',unknown:'Non précisé'}[p.sex];getById('profileAdopted').textContent=new Intl.DateTimeFormat('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(pet.created));getById('profileDays').textContent=days===0?'Aujourd’hui':days+' jour'+(days>1?'s':'');getById('profileLevel').textContent='Niv. '+levelProgress(pet).level;getById('profileBond').textContent=bondPoints(pet)+' pts';getById('profileEnergy').textContent=needPercent(pet.needs.sleep)+' %';
  const xp=levelProgress(pet);getById('profileXp').max=xp.next;getById('profileXp').value=xp.current;getById('profileXpLabel').textContent=xp.current+' / '+xp.next+' XP · Niveau '+(xp.level+1)+' dans '+(xp.next-xp.current)+' XP';
+ const title=getById('profileLegendTitle');
+ title.hidden=!hasLevel(pet,LEGEND_LEVEL);
+ title.textContent=LEGEND_TITLE;
+ const pendantEquipped=p.accessories?.neck===AURORA_PENDANT.id;
  const perks=getById('profileLevelPerks');
- if(perks.dataset.level!==String(xp.level)){
-  perks.dataset.level=String(xp.level);
+ const perkSignature=JSON.stringify([pet.id,pet.species,xp.level,...salonRewards.map(reward=>reward.isPlaced(pet)),pendantEquipped,pet.deceasedAt]);
+ if(perks.dataset.signature!==perkSignature){
+  perks.dataset.signature=perkSignature;
+  const focused=perks.contains(document.activeElement)?document.activeElement.dataset.levelReward:null;
   perks.replaceChildren(...LEVEL_PERKS.map(perk=>{
    const row=document.createElement('li'),badge=document.createElement('small');
    const unlocked=xp.level>=perk.level;
    badge.textContent=unlocked?'Actif · Niv. '+perk.level:'Niv. '+perk.level;
    badge.dataset.active=String(unlocked);
-   row.append(perk.label,badge);
+   const label=document.createElement('span');
+   label.textContent=perk.label;
+   row.append(label,badge);
+   const image=levelRewardImage(perk.level,pet.species);
+   if(image){
+    row.classList.add('profile-perk-art');
+    row.append(image);
+   }
+   const reward=salonRewards.find(reward=>reward.level===perk.level);
+   if(unlocked&&!isDeceased(pet)&&(perk.level===ACCESSORY_LEVEL||reward)){
+    const button=document.createElement('button'),companionId=pet.id;
+    button.type='button';
+    button.className='call-button profile-perk-action';
+    button.dataset.levelReward=String(perk.level);
+    if(reward){
+     const placed=reward.isPlaced(pet);
+     button.textContent=placed?reward.remove:reward.place;
+     button.onclick=()=>setSalonReward(companionId,reward,!placed);
+    }else{
+     button.textContent=pendantEquipped?'Retirer le pendentif Aurore':'Équiper le pendentif Aurore';
+     button.onclick=()=>equipCompanionItem(AURORA_PENDANT.id,companionId);
+    }
+    row.append(button);
+   }
    return row;
   }));
+  if(focused)perks.querySelector('[data-level-reward="'+focused+'"]')?.focus({preventScroll:true});
  }
  const names={food:'Repas',water:'Gamelles d’eau',play:'Parties de jeu',love:'Câlins',sleep:'Repos',wash:'Toilettes'};getById('profileCounts').replaceChildren();for(const [k,name] of Object.entries(names)){const box=document.createElement('div'),label=document.createElement('small'),n=document.createElement('strong');label.textContent=name;n.textContent=p.counts[k];box.append(label,n);getById('profileCounts').append(box);}getById('localAgeTest').hidden=!localDev;
  const training=getById('profileTraining');training.replaceChildren();
  for(const [id,skill] of skillsFor(pet.species)){const row=document.createElement('li');row.textContent=skill.label+' · '+(p.skills?.[id]??0)+' %';training.append(row);}
- renderTrophies(getById('profileTrophies'),getById('profileTrophyEmpty'),pet,equipCompanionRibbon);
+ renderTrophies(getById('profileTrophies'),getById('profileTrophyEmpty'),pet,equipCompanionRibbon,()=>{
+  const reward=salonRewards.find(reward=>reward.level===LEGEND_LEVEL);
+  setSalonReward(pet.id,reward,!reward.isPlaced(pet));
+ });
  renderBeautyProfile(getById('profileBeautyScore'),getById('profileBeautyCriteria'),pet);
  const health=healthValue(pet);
  getById('profileHealth').value=health;getById('profileHealthValue').textContent=Math.round(health)+' %';
@@ -811,7 +948,20 @@ function loadWorld(){
    .map(({key,amount})=>NEEDS[key][0]+' '+(amount>0?'+':'−')+Math.abs(amount));
   if(participant===house.activeId){void audio.effect();feedback(changes.length?changes.join(' · '):result.message);}
  },
- complete:(action,id=pet?.id)=>{if(!house||version!==worldVersion||!id)return;const target=house.pets.find(p=>p.id===id);if(!target)return;if(action==='call'){if(id===house.activeId)feedback(target.name+' est près de toi !');return;}const {message,earned}=care(house,id,action);render();save();queueSync();if(id===house.activeId){if(action!=='sleep')void audio.effect();feedback(message+(earned?' +'+earned+' pts':''));}}
+ complete:(action,id=pet?.id)=>{
+  if(!house||version!==worldVersion||!id)return;
+  const target=house.pets.find(p=>p.id===id);
+  if(!target)return;
+  if(action==='call'){if(id===house.activeId)feedback(target.name+' est près de toi !');return;}
+  const previousXp=target.xp;
+  const {message,earned}=care(house,id,action);
+  render();save();queueSync();
+  if(id===house.activeId){
+   if(action!=='sleep')void audio.effect();
+   feedback(message+(earned?' +'+earned+' pts':''));
+  }
+  queueLevelUp(previousXp,target);
+ }
  },house);
  world=active;await active.loadFamily(house.pets,house.activeId);
  }
@@ -988,20 +1138,22 @@ function equipCompanionRibbon(eventId,place){
   toast(equipped?'Ruban équipé sur '+pet.name+'.':'Ruban retiré.');
  }catch(error){toast(error.message);}
 }
-function equipCompanionItem(id){
- if(!pet||!house)return;
+function equipCompanionItem(id,companionId=pet?.id){
+ const companion=house?.pets.find(p=>p.id===companionId);
+ if(!companion)return false;
  try{
   const active=getById('profile').open&&document.activeElement?.closest('[data-profile-accessory]');
-  const equipped=toggleAccessory(house,pet.id,id);
+  const equipped=toggleAccessory(house,companionId,id);
   render();save();
   if(getById('shop').open)renderShop();
   if(active)getById('profileAccessories').querySelector('[data-profile-accessory="'+id+'"] button')?.focus({preventScroll:true});
-  toast(equipped?itemById(id).name+' équipé sur '+pet.name+'.':itemById(id).name+' retiré.');
- }catch(error){toast(error.message);}
+  toast(equipped?itemById(id).name+' équipé sur '+companion.name+'.':itemById(id).name+' retiré.');
+  return equipped;
+ }catch(error){toast(error.message);return false;}
 }
 function renderProfileAccessories(){
  const host=getById('profileAccessories');
- const items=ITEMS.filter(item=>house.owned.includes(item.id)&&accessoryFits(item,pet.species));
+ const items=[...ITEMS,AURORA_PENDANT].filter(item=>ownsAccessory(house.owned,pet,item.id)&&accessoryFits(item,pet.species));
  const worn=pet.profile.accessories||{},memorial=isDeceased(pet);
  const signature=JSON.stringify([pet.id,memorial,items.map(item=>[item.id,worn[item.accessory.slot]===item.id])]);
  if(host.dataset.signature===signature)return;
@@ -1009,7 +1161,7 @@ function renderProfileAccessories(){
  getById('profileAccessoriesEmpty').hidden=items.length>0;
  for(const item of items){
   const equipped=worn[item.accessory.slot]===item.id;
-  const row=shopRow('paw',item.name,item.description,equipped?'Retirer':'Équiper',memorial,()=>equipCompanionItem(item.id),{owned:equipped,preview:item.id});
+  const row=shopRow('paw',item.name,item.description,equipped?'Retirer':'Équiper',memorial,()=>equipCompanionItem(item.id),{owned:equipped,preview:item===AURORA_PENDANT?undefined:item.id});
   row.dataset.profileAccessory=item.id;host.append(row);
  }
 }
@@ -1112,7 +1264,7 @@ function renderShop(){
   adoption.dataset.shopItem='adoption';
   getById('shopAdoption').replaceChildren(adoption);
  }else{
-  const products=ITEMS.filter(item=>item.section===shopCategory);
+  const products=ITEMS.filter(item=>item.section===shopCategory&&(!item.seasonal||house.owned.includes(item.id)));
   const items=products.map(item=>{
    const owned=house.owned.includes(item.id);
    const requiredExpansion=item.garden?.expansion??0;
@@ -1256,18 +1408,68 @@ for(const button of document.querySelectorAll('[data-action]'))button.addEventLi
  if(!kind)return;
  if(mobileActions.open)closeModal(mobileActions);
  if(!world.requestAction(kind))feedback('Patience, il est occupé.');
+ else if(kind.startsWith('city-'))showSceneFrame();
+});
+getById('groupCurrentCity').addEventListener('click',()=>{
+ const destination=world?.activeRig?.cityPlace;
+ if(!cityAreaName(destination))return;
+ if(mobileActions.open)closeModal(mobileActions);
+ const {reason}=cityTravelState(destination,true);
+ if(reason){toast(reason);return;}
+ if(!world.travelGroup(destination)){toast('Le trajet est indisponible pour le moment.');return;}
+ showSceneFrame();
+});
+getById('watchFireworks').addEventListener('click',()=>{
+ if(!newYearFireworksAt()){
+  getById('watchFireworks').hidden=true;
+  return;
+ }
+ if(mobileActions.open)closeModal(mobileActions);
+ const {current,reason}=cityTravelState('square');
+ if(reason){toast(reason);return;}
+ if(!current&&!world.travelTo('square')){toast('Le trajet est indisponible pour le moment.');return;}
+ showSceneFrame();
+});
+getById('gardenActionButtons').addEventListener('click',event=>{
+ const button=event.target.closest('button[data-garden-action]');
+ if(!button||!world?.ready||world.location!=='garden'||!pet)return;
+ if(mobileActions.open)closeModal(mobileActions);
+ if(!world.requestAction(button.dataset.gardenAction)){feedback('Cette activité est indisponible pour le moment.');return;}
+ showSceneFrame();
 });
 getById('cityVisitorButtons').addEventListener('click',event=>{
  const button=event.target.closest('button[data-visitor]');
- if(button&&world&&!world.requestAction(button.dataset.actionKind,button.dataset.visitor)){
+ if(!button||!world)return;
+ if(mobileActions.open)closeModal(mobileActions);
+ if(!world.requestAction(button.dataset.actionKind,button.dataset.visitor)){
   feedback(button.dataset.actionKind==='city-group'?'Le groupe ne peut pas jouer pour le moment.':'Ton compagnon ne peut pas jouer pour le moment.');
- }
+ }else showSceneFrame();
 });
 getById('cityGroupPlay').addEventListener('click',()=>{
- if(world&&!world.requestAction('city-group'))feedback('Il faut au moins deux compagnons disponibles et de la place pour jouer.');
+ if(!world)return;
+ if(mobileActions.open)closeModal(mobileActions);
+ if(!world.requestAction('city-group'))feedback('Il faut au moins deux compagnons disponibles et de la place pour jouer.');
+ else showSceneFrame();
 });
 getById('careCancel').addEventListener('click',()=>world?.cancelAction());getById('zoomIn').addEventListener('click',()=>world?.zoom(-.65));getById('zoomOut').addEventListener('click',()=>world?.zoom(.65));getById('cameraHome').addEventListener('click',()=>{if(world?.ready)toast(world.toggleOverview()?'Vue d’ensemble · '+world.locationName:'Caméra rapprochée');});
 getById('settingsOpen').addEventListener('click',()=>{openModal(getById('settings'));refreshSettings().catch(()=>toast('Paramètres locaux indisponibles.'));});
+function setSalonReward(companionId,reward,enabled){
+ const current=house?.pets.find(p=>p.id===companionId);
+ if(!hasLevel(current,reward.level)||isDeceased(current))return false;
+ if(reward.isPlaced(current)===enabled)return true;
+ if(!idleForShop(true))return false;
+ try{
+  const draft=structuredClone(house);
+  const companion=draft.pets.find(p=>p.id===companionId);
+  companion.profile[reward.field]=enabled;
+  world.reconfigureRoom(draft);
+  house=draft;pet=activePet(house);
+  render();save();queueSync();
+  if(!enabled)toast(reward.level===BED_LEVEL?'Couchage Aurore retiré.':'Trophée retiré du salon.');
+  else toast(reward.placed+'.');
+  return true;
+ }catch(error){toast(error.message);return false;}
+}
 getById('profileOpen').addEventListener('click',()=>{if(!pet)return;ensureProfile(pet);renderProfile();openModal(getById('profile'));});
 getById('advanceAge').addEventListener('click',()=>{if(!localDev||!pet)return;ensureProfile(pet);pet.profile.ageOffsetDays=Math.min(7300,pet.profile.ageOffsetDays+30);render();save();closeModal(getById('profile'));toast('Âge de test avancé de 30 jours de jeu.');});
 getById('pushEnable').addEventListener('click',async()=>{if(!pet)return;getById('pushEnable').disabled=true;try{updateCurrentHouse();await push.activate(getById('invite').value,getById('quiet').checked,house);toast('Rappels activés.');}catch(e){toast(e.message);}finally{await refreshSettings();}});
@@ -1284,14 +1486,14 @@ getById('importSave').addEventListener('change',async e=>{
   const imported=normalizeHouse(JSON.parse(await file.text()));
   if(!imported){toast('Sauvegarde invalide.');return;}
   if(!confirm('Remplacer toute ta maison et tes animaux par cette sauvegarde ?'))return;
-  destroyWorld();house=imported;home();closeModal(getById('settings'));toast('Sauvegarde importée.');
+  pendingLevelUps.length=0;destroyWorld();house=imported;home();closeModal(getById('settings'));toast('Sauvegarde importée.');
  }catch(err){toast(err.message);}
  finally{editingSave=false;e.target.value='';}
 });
 getById('reset').addEventListener('click',async()=>{
  if(!house||!confirm('Supprimer définitivement tous les animaux, achats et points de ta maison ? Tu retourneras au refuge. Le thème sera conservé.'))return;
  editingSave=true;
- getById('reset').disabled=true;clearTimeout(syncTimer);destroyWorld();enableActions(false);pet=null;house=null;
+ getById('reset').disabled=true;clearTimeout(syncTimer);pendingLevelUps.length=0;destroyWorld();enableActions(false);pet=null;house=null;
  try{await saveQueue.catch(()=>{});await write('pet',null);const options=await read('push');if(options?.enabled||options?.pending){try{await push.disable();}catch(e){toast('Sauvegarde effacée ; les rappels devront être resynchronisés.');}}closeModal(getById('settings'));startAdoption(false);toast('Sauvegarde supprimée. Choisis un nouveau compagnon !');}
  catch(e){toast('La suppression locale n’a pas été effectuée. Recharge le jeu.');}
  finally{editingSave=false;}
@@ -1302,6 +1504,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 document.addEventListener('visibilitychange',()=>{
  if(!house)return;
  if(document.visibilityState==='visible'){
+  showLevelUp();
   dailyUI.requestAutoOpen();
   if(updateState?.busy)return;
   updateCurrentHouse();if(!adding)render();syncModalLock();save();queueSync();

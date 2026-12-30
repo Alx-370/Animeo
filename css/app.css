@@ -141,6 +141,9 @@ progress { height: 5px; margin-top: 6px; }
 .actions button > .ui-icon { width: 23px; height: 23px; color: var(--green); }
 .actions button:disabled, .call-button:disabled { opacity: .45; cursor: default; }
 .room-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.garden-actions { flex: 0 0 100%; grid-column: 1 / -1; margin-top: 6px; }
+.garden-actions h3 { margin: 0 0 7px; font-size: .95rem; }
+#gardenActionButtons { display: flex; flex-wrap: wrap; gap: 7px; }
 .health-panel { display: grid; gap: 7px; margin-top: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
 .health-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
 .health-heading h2 { margin: 0; font-size: 15px; }
@@ -525,6 +528,7 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
   .mobile-action-sheet { position: fixed; inset: auto 0 0; width: min(100%,520px); margin: 0 auto; padding: 16px 16px calc(17px + env(safe-area-inset-bottom)); border-radius: 19px 19px 0 0; }
   #mobileActions .room-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   #mobileActions .room-actions button { min-height: 44px; margin: 0; white-space: normal; }
+  #mobileActions #gardenActionButtons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   body:has(#home:not([hidden])) #toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 

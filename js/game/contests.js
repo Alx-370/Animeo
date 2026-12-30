@@ -138,7 +138,7 @@ export function contestScore(pet,event,random=Math.random){
 }
 
 function beautyOutfitsFor(species){
- const choices=ITEMS.filter(item=>accessoryFits(item,species));
+ const choices=ITEMS.filter(item=>!item.seasonal&&accessoryFits(item,species));
  const outfits=[];
  for(const [index,first] of choices.entries()){
   outfits.push({[first.accessory.slot]:first.id});

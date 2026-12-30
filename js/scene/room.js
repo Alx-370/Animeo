@@ -7,6 +7,8 @@ import {createCleaningItem,LITTER} from './cleaning.js?rev=litiere-visite';
 import {placeSpeciesToys} from './species-toys.js?rev=finitions-jouets';
 
 import {createWindowView} from './window-view.js';
+import {createSeasonDecoration,createLegendTrophy} from './salon-rewards.js?rev=geometries-fetes';
+import {SEASONAL_EVENTS,seasonalEventAt} from '../game/seasonal-events.js?rev=rail-quetes';
 
 const colors={cream:'rgb(249, 238, 220)',wood:'rgb(183, 133, 87)',sage:'rgb(142, 170, 141)',clay:'rgb(197, 113, 83)',white:'rgb(251, 248, 237)',wall:'rgb(230, 225, 211)'};
 
@@ -209,7 +211,7 @@ function createTowelShelf(parent,x,z){
  tagFinish(rounded(.34,.045,.30,.02,'#dfbc89',.40,1.46,.005,shelf),'towelBox','lid');
 }
 
-export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],kitchen=false,bathroom=false,roomFinishes={}}={}){
+export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=[],auroraBeds=[],legendTrophies=[],kitchen=false,bathroom=false,roomFinishes={}}={}){
  const group=new T.Group();scene.add(group);const has=id=>equipped.includes(id);
  const left=(expansion>=1?2.8:0)+(kitchen?3.2:0),playWidth=expansion>=2?3.6:0;
  const right=playWidth+(bathroom?3.2:0),width=7.5+left+right,mid=(right-left)/2;
@@ -273,6 +275,39 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  rounded(.50,.055,.65,.02,'rgb(201, 139, 101)',.40,.73,.08,sofa).userData.finishTarget='throw';
  picture(-2.2,1.94,.69,.65,group,'rgb(131, 161, 125)');picture(-1.32,1.94,.61,.53,group,'rgb(191, 142, 105)');
 
+ if(legendTrophies.some(Boolean)){
+  const shelf=new T.Group();shelf.name='legendary-trophy-shelf';
+  shelf.position.set(-1.65,2.32,-2.83);group.add(shelf);
+  rounded(2.30,.075,.49,.022,'#a97b54',0,0,0,shelf);
+  for(const x of [-.88,.88])box(.095,.12,.19,'#78553e',x,-.08,-.13,shelf);
+  const displayed=legendTrophies.filter(Boolean).length;
+  for(let i=0;i<displayed;i++){
+   const trophy=createLegendTrophy();
+   trophy.scale.setScalar(.28);trophy.position.set((i-(displayed-1)/2)*.52,.038,0);
+   shelf.add(trophy);
+  }
+ }
+
+ const seasonalShelf=new T.Group();seasonalShelf.name='seasonal-decoration-shelf';
+ seasonalShelf.position.set(3.04,1.41,-2.82);group.add(seasonalShelf);
+ rounded(1.38,.075,.49,.022,'#a97b54',0,0,0,seasonalShelf);
+ const seasonalDecor=Object.values(SEASONAL_EVENTS).map(({id,item},index)=>{
+  const model=createSeasonDecoration(id);
+  model.position.set((index-1.5)*.34,.038,0);
+  model.scale.setScalar(.51);
+  seasonalShelf.add(model);
+  return {id,item,model};
+ });
+ let displayedSeason;
+ function refreshSeason(){
+  const active=seasonalEventAt()?.id??null;
+  if(active===displayedSeason)return;
+  displayedSeason=active;
+  for(const {id,item,model} of seasonalDecor)model.visible=id===active||has(item);
+  seasonalShelf.visible=seasonalDecor.some(({model})=>model.visible);
+ }
+ refreshSeason();
+
  // Small table, plant, books.
  const tableStart=group.children.length;
  cyl(.37,.37,.075,'rgb(182, 135, 86)',-3.0,.62,-1.7,group);for(let i=0;i<3;i++){const a=i*Math.PI*2/3;cyl(.035,.045,.58,'rgb(170, 121, 75)',-3+Math.cos(a)*.23,.29,-1.7+Math.sin(a)*.23,group,12);}
@@ -293,37 +328,48 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  function makeBed(x,z,rotation=0){
   const bed=new T.Group();bed.position.set(x,0,z);bed.rotation.y=rotation;group.add(bed);
   const pony=speciesBySlot[beds.length]==='pony';
+  const aurora=auroraBeds[beds.length]===true;
+  const base=aurora?'#24585d':has('bed')?'#718d9e':'#b78d68';
+  const edge=aurora?'#367d79':has('bed')?'#607b8b':'#a77b58';
+  const cushion=aurora?'#a2d9bf':has('bed')?'#d4e5e8':'#e3c7a5';
 
   if(pony){
-   rounded(2.04,.17,1.22,.13,'rgb(151, 110, 75)',0,.085,0,bed);
+   rounded(2.04,.17,1.22,.13,aurora?base:'#976e4b',0,.085,0,bed);
    rounded(1.86,.13,1.05,.10,'rgb(218, 180, 103)',0,.205,0,bed);
    for(let i=0;i<16;i++){
     const straw=box(.26,.008,.022,i%2?'rgb(232, 199, 129)':'rgb(188, 144, 78)',-.70+(i%5)*.33,.274,-.40+Math.floor(i/5)*.25,bed);
     straw.rotation.y=(i%4-1.5)*.32;
    }
-   rounded(2,.23,.22,.07,'rgb(170, 127, 78)',0,.26,-.53,bed);
-   for(const a of [-.94,.94])rounded(.20,.20,1.07,.07,'rgb(170, 127, 78)',a,.24,0,bed);
+   rounded(2,.23,.22,.07,aurora?edge:'#aa7f4e',0,.26,-.53,bed);
+   for(const a of [-.94,.94])rounded(.20,.20,1.07,.07,aurora?edge:'#aa7f4e',a,.24,0,bed);
   }else{
-   rounded(2.04,.17,1.22,.22,has('bed')?'rgb(113, 141, 158)':'rgb(183, 141, 104)',0,.085,0,bed);
-   rounded(1.86,.13,1.05,.20,has('bed')?'rgb(212, 229, 232)':'rgb(227, 199, 165)',0,.205,0,bed);
-   rounded(2.00,.23,.22,.085,has('bed')?'rgb(96, 123, 139)':'rgb(167, 123, 88)',0,.26,-.53,bed);
-   for(const a of [-.94,.94])rounded(.20,.20,1.07,.08,has('bed')?'rgb(96, 123, 139)':'rgb(167, 123, 88)',a,.24,0,bed);
-   rounded(.41,.07,.45,.045,has('bed')?'rgb(173, 203, 209)':'rgb(204, 164, 125)',-.58,.29,-.16,bed);
+   rounded(2.04,.17,1.22,.22,base,0,.085,0,bed);
+   rounded(1.86,.13,1.05,.20,cushion,0,.205,0,bed);
+   rounded(2.00,.23,.22,.085,edge,0,.26,-.53,bed);
+   for(const a of [-.94,.94])rounded(.20,.20,1.07,.08,edge,a,.24,0,bed);
+   rounded(.41,.07,.45,.045,aurora?'#f0ca82':has('bed')?'#adcbd1':'#cca47d',-.58,.29,-.16,bed);
+  }
+  const firstInlay=bed.children.length;
+  if(aurora)for(const x of [-.23,0,.23]){
+   const inlay=box(.067,.067,.012,'#f0ca82',x,.13,.614,bed);
+   inlay.rotation.z=Math.PI/4;
   }
 
   const bedId='bed'+(beds.length+1);
   for(const [index,mesh] of bed.children.entries()){
-   const detail=pony?index>=2&&index<18:index===5;
+   const detail=index>=firstInlay||(pony?index>=2&&index<18:index===5);
    tagFinish(mesh,bedId,index===1?'cushion':detail?'detail':'base',index===1);
   }
   beds.push({group:bed,pony,point:new T.Vector3(x,.263,z),approach:new T.Vector3(x+Math.sin(rotation)*1.36,.015,z+Math.cos(rotation)*1.36),angle:-Math.PI/2+rotation,rotation});
  }
 
  makeBed(1.88,-2.02);if(count>=2)makeBed(-1.65,2.60,Math.PI);
+ const extensionVisits={};
 
  if(expansion>=1){
   // Extension 1: a narrow, warm reading/rest nook with an orthogonal woven rug.
   const mat=rounded(2.14,.026,2.50,.06,'rgb(154, 181, 173)',-4.88,.006,-.34,group);mat.receiveShadow=true;
+  extensionVisits['reading-nook']={object:mat,point:new T.Vector3(-4.88,.015,-.22)};
   tagFinish(mat,'readingRug','body');
   for(let k=0;k<8;k++)tagFinish(box(2.02,.005,.028,'rgb(192, 208, 193)',-4.88,.022,-1.43+k*.30,group),'readingRug','stripes',false);
   extensionSurfaces.push({shape:'rect',x:-4.88,z:-.34,hx:1.07,hz:1.25,y:.025});
@@ -347,6 +393,7 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  if(expansion>=2){
   // Extension 2: a wider, open play area, round rug and colorful toy storage.
   const rugPlay=new T.Mesh(new T.CircleGeometry(1,64),material('rgb(215, 174, 118)'));rugPlay.rotation.x=-Math.PI/2;rugPlay.scale.set(1.55,1.23,1);rugPlay.position.set(4.99,.016,-.63);rugPlay.receiveShadow=true;group.add(rugPlay);
+  extensionVisits['play-room']={object:rugPlay,point:new T.Vector3(5.55,.015,-.08)};
   tagFinish(rugPlay,'playRug','center');
   const border=new T.Mesh(new T.RingGeometry(.87,.94,64),material('rgb(241, 215, 168)'));border.rotation.x=-Math.PI/2;border.scale.set(1.55,1.23,1);border.position.set(4.99,.020,-.63);group.add(border);
   tagFinish(border,'playRug','edge',false);
@@ -389,8 +436,9 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  }
 
  // A small wall lamp: a visible shade that switches off at bedtime.
- tagFinish(box(.18,.22,.07,'rgb(157, 119, 81)',2.87,1.75,-3.02,group),'lamp','mount',false);
- const lampShade=new T.Mesh(new T.CylinderGeometry(.15,.26,.30,24,1,true),new T.MeshStandardMaterial({color:'rgb(245, 223, 186)',emissive:'rgb(255, 204, 137)',emissiveIntensity:.75,side:T.DoubleSide,roughness:.8}));lampShade.position.set(2.87,1.66,-2.88);group.add(lampShade);
+ const lampHeight=2.38;
+ tagFinish(box(.18,.22,.07,'rgb(157, 119, 81)',2.87,lampHeight+.09,-3.02,group),'lamp','mount',false);
+ const lampShade=new T.Mesh(new T.CylinderGeometry(.15,.26,.30,24,1,true),new T.MeshStandardMaterial({color:'rgb(245, 223, 186)',emissive:'rgb(255, 204, 137)',emissiveIntensity:.75,side:T.DoubleSide,roughness:.8}));lampShade.position.set(2.87,lampHeight,-2.88);group.add(lampShade);
  tagFinish(lampShade,'lamp','shade');
 
  let washMat=null,washStation=null,showerOutlet=null;
@@ -462,7 +510,8 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  const visits={
   carton:{species:['cat'],object:carton,point:new T.Vector3(carton.position.x+(bathroom?0:-1.24),.015,carton.position.z+(bathroom?1.24:0)),inside:new T.Vector3(carton.position.x,.027,carton.position.z)},
   cushion:{species:['dog'],object:cushion,point:new T.Vector3(.16,.103,1.90)},
-  window:{object:sky,point:new T.Vector3(.18,.015,-.88),lookAt:sky.position}
+  window:{object:sky,point:new T.Vector3(.18,.015,-.88),lookAt:sky.position},
+  ...extensionVisits
  };
  placeSpeciesToys(group,visits,equipped,'room');
 
@@ -515,6 +564,7 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
   brush,
   brushHome:brush.position.clone(),
   windowView,
+  refreshSeason,
   curtains,
   lampShade,
   target
@@ -790,13 +840,17 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
   box(1.46,.17,.42,wood,-4.1,.48,2.43,group);
   for(const x of [-4.67,-3.53])box(.12,.47,.33,wood,x,.235,2.43,group);
   barrier('gardenBench',-4.1,2.43,1.46,.42);
+  visits['garden-bench']={object:benchPad,point:new T.Vector3(-4.1,.015,1.53)};
  }
 
  if(expansion>=2){
-  const railPad=rounded(2.25,.018,1.40,.008,'#d9bd88',-3.45,.006,-2.29,group);railPad.name='gardenRailPad';
-  for(const x of [-4.21,-2.69])box(.12,.48,.12,wood,x,.24,-2.42,group);
-  box(1.65,.095,.095,rail,-3.45,.36,-2.42,group);
-  barrier('practiceRail',-3.45,-2.42,1.65,.14);
+  const railX=-4,railZ=-2.42;
+  const railPad=rounded(2.25,.018,1.40,.008,'#d9bd88',railX,.006,railZ-.24,group);railPad.name='gardenRailPad';
+  for(const x of [railX-.76,railX+.76])box(.12,.48,.12,wood,x,.24,railZ,group);
+  box(1.65,.095,.095,rail,railX,.36,railZ,group);
+  barrier('practiceRail',railX,railZ,1.65,.14);
+  // The plants in front of the rail can close that side to an adult pony.
+  visits['practice-rail']={object:railPad,species:['pony'],point:new T.Vector3(railX+.95,.015,railZ-1.08),steps:[new T.Vector3(railX-.95,.015,railZ-1.08)],through:true,pose:'run'};
  }
 
  if(expansion>=3){
@@ -845,7 +899,12 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
     steps:[point(-1.06,2),point(-1.06,1),point(1.06,1),point(1.06,0),point(1.06,-1),point(-1.06,-1),point(-1.06,-2),point(-1.06,-2.52)]};
   }else footprint(prop);
 
-  if(item.id==='garden-pergola')roofs.push({minX:x-.88,maxX:x+.88,minZ:z-.64,maxZ:z+.64});
+  if(item.id==='garden-flowers')visits[item.id]={object:prop,point:point(.33,1.04),face:prop.position};
+  if(item.id==='garden-fountain')visits[item.id]={object:prop,point:point(0,-1.28),face:prop.position};
+  if(item.id==='garden-pergola'){
+   roofs.push({minX:x-.88,maxX:x+.88,minZ:z-.64,maxZ:z+.64});
+   visits[item.id]={object:prop,point:point(0,1.32),steps:[point(0,.27)],enterProp:true};
+  }
   if(item.id==='garden-kennel'){
    roofs.push({minX:x-.68,maxX:x+.68,minZ:z-.72,maxZ:z+.72});
    visits[item.id]={species:['dog'],object:prop,point:point(0,1.58),steps:[point(0,.64,.131),point(0,-.12,.131)],enterProp:true};

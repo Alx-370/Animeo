@@ -1,22 +1,18 @@
 import {drawPersonality} from './personality.js?v=13.17';
 import {ensureProfile,recordCare} from './profile.js?v=13.17';
 import {decayMultiplier,recoveryPerMinute,isSpecies} from './catalog.js?v=13.17';
+import {levelProgress,careGain,playEnergyCost} from './levels.js';
+export {XP_PER_LEVEL,levelProgress,LEVEL_PERKS} from './levels.js';
 export const NEEDS={food:['Satiété',5],water:['Hydratation',6],play:['Joie',3],love:['Affection',2],sleep:['Énergie',4],wash:['Hygiène',2]};
-export const XP_PER_LEVEL=40;
 export const CARE_XP=4;
-export const LEVEL_PERKS=[
- {level:2,label:'Accès au jardin'},
- {level:3,label:'Joie · baisse 10 % moins vite'},
- {level:5,label:'Repos · récupération 15 % plus rapide'},
- {level:8,label:'Hygiène · baisse 15 % moins vite'}
-];
-export function levelProgress(pet){const xp=pet.xp||0;return {level:1+Math.floor(xp/XP_PER_LEVEL),current:xp%XP_PER_LEVEL,next:XP_PER_LEVEL};}
+const decayPerks={play:[3,.90],wash:[8,.85],food:[10,.90],love:[12,.90],water:[18,.90]};
 export function recoveryFor(pet,upgrades=[]){
  return recoveryPerMinute(upgrades)*(levelProgress(pet).level>=5?1.15:1);
 }
 function needDecay(pet,key,upgrades){
  const {level}=levelProgress(pet);
- const bonus=key==='play'&&level>=3?.90:key==='wash'&&level>=8?.85:1;
+ const perk=decayPerks[key];
+ const bonus=perk&&level>=perk[0]?perk[1]:1;
  const species=key==='play'&&pet.species==='dog'?1.5:1;
  return NEEDS[key][1]*species*bonus*decayMultiplier(key,upgrades);
 }
@@ -32,13 +28,17 @@ export function update(pet,now=Date.now(),upgrades=[]){
  if(pet.resting&&pet.needs.sleep>=100){pet.resting=false;delete pet.sleepStartedAt;pet.log=pet.name+" a récupéré toute son énergie et se réveille.";}
  pet.last=Math.max(now,pet.last);return pet;
 }
+export function baseCareGain(key,upgrades=[]){
+ const wash=35+(upgrades.includes('groom')?10:0)+(upgrades.includes('bath-brush')?5:0);
+ return {food:32,water:36,play:26,love:24,sleep:0,wash}[key];
+}
 export function act(pet,key,now=Date.now(),upgrades=[]){
  if(!Object.hasOwn(NEEDS,key))throw new Error('Action inconnue');
  update(pet,now,upgrades);
- const start=pet.needs[key],washGain=35+(upgrades.includes('groom')?10:0)+(upgrades.includes('bath-brush')?5:0);
- const gain={food:32,water:36,play:26,love:24,sleep:0,wash:washGain}[key];
+ const start=pet.needs[key],base=baseCareGain(key,upgrades);
+ const gain=key==='play'?base:careGain(pet,base);
  if(key==='sleep'){pet.resting=true;pet.sleepStartedAt=now;}
- else if(key==='play'){pet.resting=false;delete pet.sleepStartedAt;if(pet.needs.sleep<12)return 'Il a besoin de repos avant de jouer.';pet.needs.sleep=clamp(pet.needs.sleep-8);pet.needs.food=clamp(pet.needs.food-3);}
+ else if(key==='play'){pet.resting=false;delete pet.sleepStartedAt;if(pet.needs.sleep<12)return 'Il a besoin de repos avant de jouer.';pet.needs.sleep=clamp(pet.needs.sleep-playEnergyCost(pet,8));pet.needs.food=clamp(pet.needs.food-3);}
  pet.needs[key]=clamp(start+gain);if(pet.needs[key]>start+1)pet.xp+=CARE_XP;recordCare(pet,key);
  if(key==='wash')pet.profile.coatCleanAt=pet.needs.wash;
  const msg={food:'a bien mangé.',water:'s’est désaltéré.',play:'s’est bien amusé !',love:'a apprécié tes câlins.',sleep:'se repose tranquillement.',wash:'est tout propre !'}[key];pet.log=pet.name+' '+msg;return pet.log;

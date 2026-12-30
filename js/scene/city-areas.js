@@ -1,5 +1,8 @@
 import * as T from '../../vendor/three.module.js';
 import {createToyBall} from './room.js?v=13.17';
+import {seasonalEventAt} from '../game/seasonal-events.js?rev=rail-quetes';
+import {createCityFestivities} from './salon-rewards.js?rev=geometries-fetes';
+import {createNewYearFireworks} from './new-year-fireworks.js?rev=activites-place';
 
 const NAMES={park:'Parc',square:'Place du village',beach:'Plage'};
 export const cityAreaName=id=>NAMES[id]??'';
@@ -150,10 +153,31 @@ export function createCityArea(scene,id,equipped=[]){
  target.rotation.x=-Math.PI/2;target.visible=false;group.add(target);
  const splashes=id==='beach'?Array.from({length:3},()=>put(new T.RingGeometry(.105,.13,24),'#e2efe5',0,0,0)):[];
  for(const splash of splashes){splash.rotation.x=-Math.PI/2;splash.visible=false;splash.castShadow=false;}
+ const fireworks=id==='square'?createNewYearFireworks():null;
+ if(fireworks)group.add(fireworks.group);
  scene.add(group);
  let time=0;
+ let displayedSeason=null,festivities=null;
+ function refreshSeason(now=Date.now()){
+  const active=seasonalEventAt(now)?.id??null;
+  if(active===displayedSeason)return;
+  if(festivities){
+   festivities.group.removeFromParent();
+   festivities.group.traverse(object=>{
+    object.geometry?.dispose();object.material?.dispose();
+   });
+   for(const obstacle of festivities.obstacles)furniture.splice(furniture.indexOf(obstacle),1);
+  }
+  displayedSeason=active;
+  festivities=active?createCityFestivities(id,active):null;
+  if(!festivities)return;
+  group.add(festivities.group);furniture.push(...festivities.obstacles);
+ }
+ refreshSeason();
  return {group,outdoor:true,width:bounds.maxX-bounds.minX,centerX:(bounds.minX+bounds.maxX)/2,furniture,visits,roofs:[],ball,target,bounds,
-  update(dt,bather){
+  refreshSeason,fireworks,
+  update(dt,bather,now=Date.now()){
+   fireworks?.update(dt,now);
    time+=dt;
    for(const motion of motions)motion(time);
    for(const [i,splash] of splashes.entries()){

@@ -2,18 +2,21 @@ import * as T from '../../vendor/three.module.js';
 import {normalizeAccessories} from '../game/catalog.js?v=13.17';
 import {BEAUTY_EVENT_ID} from '../game/contests.js?v=13.17';
 import {createRibbonModel,ribbonBandColors} from './contest-ribbon.js';
+import {mark2027} from './year-mark.js';
 
 const GOLD='#dab675';
 const LEATHER='#855137';
 const fits={
- cat:{neck:['Neck2',[0,-.003,.002],[.047,.052,.052],-.65]},
+ cat:{neck:['Neck2',[0,-.003,.002],[.047,.052,.052],-.65],hat:['Head',[0,.044,.058],[.031,.044,.020],.11]},
  dog:{
   neck:['Neck2',[0,-.013,.009],[.111,.116,.112],-.78],
+  hat:['Head',[0,.062,.020],[.071,.082,.062],.055],
   body:['Chest',[0,-.040,-.009],[.119,.184,.146],0]
  },
  pony:{
   neck:['Neck2',[0,.062,-.083],[.159,.184,.17],-.94],
   head:['Head',[0,-.195,.145],[.066,.101,.118],0],
+  hat:['Head',[0,.095,-.011],[.099,.099,.099],0],
   pad:['Spine',[0,.090,-.093],[.277,.245,.238],0],
   saddle:['Spine',[0,.146,-.082],[.249,.207,.214],0]
  }
@@ -86,6 +89,58 @@ function bowTie(group,bandColor='#344861',cloth='#476887',fold='#304d6b',center=
   sphere(group,fold,side*.19,-1.05,.32,.16,.080,.035).rotation.z=side*.28;
  }
  sphere(group,center,0,-1.07,.35,.12,.17,.105);
+}
+function auroraPendant(group){
+ band(group,'#215b60',1,1,.20);
+ for(const depth of [-.09,.09])band(group,'#83c8ba',1.012,1.012,.025,0,0,depth);
+ metalRing(group,0,-1.05,.23,.105,.023);
+ const gem=new T.OctahedronGeometry(.245);
+ const setting=mesh(group,gem,GOLD,0,-1.33,.27,true);
+ setting.scale.set(.88,1.16,.33);
+ const crystal=mesh(group,gem.clone(),'#acf0d9',0,-1.33,.33,true);
+ crystal.scale.set(.71,.95,.27);
+}
+const seasonalBands={
+ 'season-bell':['#a93846','#edca79'],
+ 'season-egg-charm':['#8c6ba6','#e7c7eb'],
+ 'season-pumpkin-charm':['#56355f','#ba83b6']
+};
+function seasonalCharm(id){
+ const charm=new T.Group();charm.name='seasonal-charm';
+ metalRing(charm,0,.03,.01,.085,.020);
+ if(id==='season-bell'){
+  const profile=[[0,-.37],[.19,-.37],[.21,-.33],[.14,-.27],[.11,-.13],[.066,-.067],[0,-.047]];
+  mesh(charm,new T.LatheGeometry(profile.map(([radius,height])=>new T.Vector2(radius,height)),28),GOLD,0,0,.052,true);
+  sphere(charm,'#9b682d',0,-.385,.053,.051,.056,.045);
+  const rim=mesh(charm,new T.TorusGeometry(.181,.025,8,28),'#f4d18b',0,-.35,.052,true);
+  rim.rotation.x=Math.PI/2;
+ }else if(id==='season-egg-charm'){
+  sphere(charm,'#b4e1d1',0,-.233,.061,.142,.197,.09);
+  for(const [x,y,tint] of [[-.056,-.18,'#f3d9b1'],[.057,-.22,'#daa7d0'],[-.043,-.27,'#f3d9b1'],[.029,-.32,'#d7b6dc']]){
+   sphere(charm,tint,x,y,.145,.028,.027,.014);
+  }
+ }else{
+  for(const off of [-.08,0,.08]){
+   sphere(charm,off?'#e98e36':'#f3a448',off,-.25,.056,.094,.112,.075);
+  }
+  box(charm,'#6d8951',.046,.075,.05,0,-.129,.068).rotation.z=-.20;
+  for(const x of [-.047,.047])mesh(charm,new T.CircleGeometry(.022,3),'#542d21',x,-.232,.13);
+  strap(charm,[[-.055,-.267,.128],[0,-.296,.132],[.055,-.267,.128]],.012,'#542d21');
+ }
+ return charm;
+}
+function seasonalNeckwear(group,id){
+ const [fabric,edge]=seasonalBands[id];
+ band(group,fabric,1,1,.20);
+ for(const depth of [-.09,.09])band(group,edge,1.012,1.012,.025,0,0,depth);
+ const charm=seasonalCharm(id);charm.position.set(0,-1.10,.23);group.add(charm);
+}
+function midnightHat(group){
+ const navy='#292f52',gold='#eac265';
+ mesh(group,new T.CylinderGeometry(1,1,.12,36),navy,0,.06,0);
+ mesh(group,new T.CylinderGeometry(.69,.61,.90,36),navy,0,.56,0);
+ mesh(group,new T.CylinderGeometry(.637,.62,.18,36),gold,0,.23,0,true);
+ mark2027(group,'#ffdf95',.57,.668,.17);
 }
 function moonCollar(group){
  band(group,'#3b3d64',1,1,.21);
@@ -180,7 +235,7 @@ function saddle(group){
   stirrup.rotation.y=Math.PI/2;stirrup.scale.y=1.14;
  }
 }
-const models={collar,bandana,medallion,harness,halter,'saddle-pad':saddlePad,saddle,
+const models={collar,bandana,medallion,harness,halter,'saddle-pad':saddlePad,saddle,'aurora-pendant':auroraPendant,'season-midnight-hat':midnightHat,
  'bow-tie':bowTie,'pearl-collar':pearlCollar,'pony-rosette':ponyRosette,'moon-collar':moonCollar,
  'rose-bow':group=>bowTie(group,'#97617c','#db9cae','#b5718e','#fff1e0'),
  'ivory-halter':group=>halter(group,'#ead3b0','#aa7952'),
@@ -188,7 +243,8 @@ const models={collar,bandana,medallion,harness,halter,'saddle-pad':saddlePad,sad
 
 export function createAccessoryModel(id){
  const group=new T.Group();group.name='accessory-'+id;
- models[id]?.(group);
+ if(Object.hasOwn(seasonalBands,id))seasonalNeckwear(group,id);
+ else models[id]?.(group);
  return group;
 }
 
@@ -202,7 +258,7 @@ const awardFit={
  pony:{center:[-.152,-.012,-.023],scale:.56,yaw:-1.11,bandDepth:.29}
 };
 
-function mountNeckRibbon(rig,ribbon,metal,edge,name){
+function mountNeckOrnament(rig,ornament,metal,edge,name,bandName='contest-neck-band'){
  const [bone,position,size,tilt]=fits[rig.species].neck;
  const {center,scale,yaw=0,bandDepth=.37}=awardFit[rig.species];
  const anchor=rig.model.getObjectByName(bone);
@@ -210,11 +266,11 @@ function mountNeckRibbon(rig,ribbon,metal,edge,name){
  award.name=name;
  const loop=new T.Group();
  loop.position.fromArray(position);loop.rotation.x=tilt;loop.scale.fromArray(size);
- band(loop,metal,1.05,1.05,bandDepth).name='contest-neck-band';
+ band(loop,metal,1.05,1.05,bandDepth).name=bandName;
  const borderOffset=bandDepth/2-.012;
  for(const depth of [-borderOffset,borderOffset])band(loop,edge,1.059,1.059,.028,0,0,depth);
  award.add(loop);
- ribbon.position.fromArray(center);ribbon.rotation.y=yaw;ribbon.scale.setScalar(scale);award.add(ribbon);
+ ornament.position.fromArray(center);ornament.rotation.y=yaw;ornament.scale.setScalar(scale);award.add(ornament);
  anchor.add(award);
  return award;
 }
@@ -231,7 +287,7 @@ export function setContestRibbonHidden(rig,hidden){
 }
 
 export function attachContestRibbon(rig,ribbon,metal,edge){
- const award=mountNeckRibbon(rig,ribbon,metal,edge,'contest-neck-award');
+ const award=mountNeckOrnament(rig,ribbon,metal,edge,'contest-neck-award');
  rig.ceremonyRibbon=award;refreshNeckwear(rig);
  return ()=>{
   disposeAccessory(award);
@@ -251,9 +307,19 @@ export function syncAccessories(rig,pet){
   if(!worn.has(slot)){
    const anchor=rig.model.getObjectByName(bone);
    if(!anchor)continue;
-   const group=createAccessoryModel(id);group.userData.accessory=id;
-   group.position.fromArray(position);group.scale.fromArray(scale);group.rotation.x=tilt;
-   anchor.add(group);worn.set(slot,group);
+   let group;
+   if(rig.species==='pony'&&Object.hasOwn(seasonalBands,id)){
+    const attachment=new T.Group(),charm=seasonalCharm(id);
+    charm.scale.setScalar(.43);attachment.add(charm);
+    const [fabric,edge]=seasonalBands[id];
+    group=mountNeckOrnament(rig,attachment,fabric,edge,'accessory-'+id,'seasonal-neck-band');
+   }else{
+    group=createAccessoryModel(id);
+    group.position.fromArray(position);group.scale.fromArray(scale);group.rotation.x=tilt;
+    anchor.add(group);
+   }
+   group.userData.accessory=id;
+   worn.set(slot,group);
   }
   if(slot==='saddle')worn.get(slot).position.y=position[1]+(gear.pad ? .026 : 0);
  }
@@ -266,7 +332,7 @@ export function syncAccessories(rig,pet){
    const beauty=selection.eventId===BEAUTY_EVENT_ID;
    const {metal,edge}=ribbonBandColors(selection.place,beauty);
    const ribbon=createRibbonModel(selection.place,beauty);
-   rig.wornRibbon=mountNeckRibbon(rig,ribbon,metal,edge,'worn-contest-ribbon');
+   rig.wornRibbon=mountNeckOrnament(rig,ribbon,metal,edge,'worn-contest-ribbon');
    rig.wornRibbon.userData.key=ribbonKey;
   }
  }

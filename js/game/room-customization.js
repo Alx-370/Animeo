@@ -1,4 +1,8 @@
-import {ITEMS,itemById} from './catalog.js?rev=jouets';
+import {ITEMS} from './catalog.js?rev=jouets';
+
+const toyNames=Object.fromEntries(
+ ITEMS.filter(item=>'toy' in item && item.toy).map(({id,name})=>[id,name])
+);
 
 /** @type {Record<string, {name:string, objects:Record<string,string>}>} */
 export const ROOM_FINISHES = {
@@ -13,7 +17,7 @@ export const ROOM_FINISHES = {
   readingRug:'Tapis du coin détente',bookcase:'Bibliothèque',readingBooks:'Livres de la bibliothèque',
   readingPlant:'Pot du coin détente',playRug:'Tapis de la salle de jeux',playStorage:'Meuble à jouets',
   playToys:'Jouets de la salle de jeux',
-  ...Object.fromEntries(ITEMS.filter(item=>item.toy).map(({id,name})=>[id,name]))
+  ...toyNames
  }},
  cuisine:{name:'Cuisine',objects:{
   kitchenFloor:'Sol de la cuisine',kitchenWall:'Mur de la cuisine',cabinets:'Meuble de cuisine',counter:'Plan de travail',
@@ -124,6 +128,6 @@ export function roomFinishObjects(room,house){
   }
  };
  return Object.entries(ROOM_FINISHES[room].objects).filter(([id])=>
-  requirements[room]?.[id]!==false&&(!itemById(id)?.toy||equipped.includes(id))
+   requirements[room]?.[id]!==false&&(!Object.hasOwn(toyNames,id)||equipped.includes(id))
  );
 }

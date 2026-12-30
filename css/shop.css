@@ -172,25 +172,6 @@
 }
 .finish-view-options + figcaption { margin-top: 0; }
 .finish-preview .finish-view-options button { min-width: 44px; }
-.finish-camera-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin: 8px 0;
-}
-.finish-camera-step, .finish-camera-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 3px;
-}
-.finish-camera-step {
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.finish-camera-actions { grid-column: 1 / -1; gap: 6px; }
-.shop-customization .finish-camera-controls button { width: 100%; }
-.finish-camera-step button { font-size: 17px; }
 .finish-manual {
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -201,7 +182,7 @@
 .finish-preview canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 2 / 1;
+  aspect-ratio: 4 / 3;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #c7bcaa;

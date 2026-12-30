@@ -1,4 +1,6 @@
 import {eventsFor,medalFor,beautyCriteria,beautyScore,beautyAccessoryBonus,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,CONTEST_XP_BY_PLACE,DAILY_CONTEST_XP_CAP} from '../game/contests.js?v=13.17';
+import {hasLevel,displaysLegendTrophy,LEGEND_LEVEL,LEGEND_TITLE} from '../game/levels.js';
+import {levelRewardImage} from './level-reward-art.js?rev=pendentif';
 
 const scoreFormat=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1});
 export const contestScoreLabel=score=>scoreFormat.format(score)+' / 100';
@@ -96,12 +98,33 @@ export function renderContestResult(dialog,result){
  summary.focus({preventScroll:true});
 }
 
-export function renderTrophies(list,empty,pet,onToggleRibbon){
+export function renderTrophies(list,empty,pet,onToggleRibbon,onToggleLegend){
  const {contests,wornRibbon}=pet.profile;
- const signature=JSON.stringify([pet.id,pet.deceasedAt,contests,wornRibbon]);
+ const legendary=hasLevel(pet,LEGEND_LEVEL);
+ const legendPlaced=displaysLegendTrophy(pet);
+ const signature=JSON.stringify([pet.id,pet.deceasedAt,contests,wornRibbon,legendary,legendPlaced]);
  if(list.dataset.signature===signature)return;
  list.dataset.signature=signature;
  const rows=[];
+ const focusLegend=list.contains(document.activeElement)&&document.activeElement.hasAttribute('data-place-legend');
+ if(legendary){
+  const row=document.createElement('li');
+  row.className='contest-trophy profile-legend-trophy';
+  const artwork=levelRewardImage(LEGEND_LEVEL);
+  const content=document.createElement('div');
+  const title=document.createElement('strong');title.textContent=LEGEND_TITLE;
+  const level=document.createElement('small');level.textContent='Trophée du niveau '+LEGEND_LEVEL;
+  content.append(title,level);
+  if(!pet.deceasedAt){
+   const action=document.createElement('button');
+   action.type='button';action.className='call-button';
+   action.dataset.placeLegend='';
+   action.textContent=legendPlaced?'Retirer le trophée du salon':'Poser le trophée au salon';
+   action.addEventListener('click',onToggleLegend);
+   const actions=document.createElement('div');actions.className='contest-trophy-actions';actions.append(action);content.append(actions);
+  }
+  row.append(artwork,content);rows.push(row);
+ }
  for(const [id,event] of eventsFor(pet.species)){
   const record=pet.profile.contests?.[id];
   if(!record)continue;
@@ -138,6 +161,7 @@ export function renderTrophies(list,empty,pet,onToggleRibbon){
   rows.push(row);
  }
  list.replaceChildren(...rows);
+ if(focusLegend)list.querySelector('[data-place-legend]')?.focus({preventScroll:true});
  list.hidden=!rows.length;
  empty.hidden=rows.length>0;
 }

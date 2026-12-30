@@ -1,13 +1,15 @@
+import {hasAuroraBed,displaysLegendTrophy} from '../game/levels.js';
 import {roamDelay} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
-import {createRoom,createGarden,createToyBall} from './room.js?rev=xp-fenetre';
-import {cityAreaName,createCityArea} from './city-areas.js';
+import {createRoom,createGarden,createToyBall} from './room.js?rev=lampe-haute';
+import {cityAreaName,createCityArea} from './city-areas.js?rev=activites-place';
+import {newYearFireworksAt} from './new-year-fireworks.js?rev=activites-place';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
-import {RoomLighting} from './lighting.js?rev=xp-fenetre';
-import {OutdoorWeather,WEATHER_LABELS} from './weather.js?v=13.17';
+import {RoomLighting} from './lighting.js?rev=lampe-haute';
+import {OutdoorWeather,WEATHER_LABELS} from './weather.js?rev=meteo-saison';
 import {encodePhoto} from './scene-photo.js?v=13.17';
 import {CareEffects} from './care-effects.js?rev=gouttes-douche';
-import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?rev=litiere';
+import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?rev=chapeau-agrandi';
 import {growth} from '../game/profile.js?v=13.17';
 import {ballScale,gripPosition,approachDistance} from './ball.js?v=13.17';
 import {nearestBrushSample} from './grooming.js?v=13.17';
@@ -18,15 +20,35 @@ import {feedingTarget,applyFeedingPose,snapshotFeedingPose,restoreFeedingPose} f
 import {OUTING_XP} from '../game/household.js?v=13.17';
 import {isDeceased,isUnavailable} from '../game/health.js?v=13.17';
 import {ballFor,COATS,coatFor,ITEMS,PONY_MANES,toyFor} from '../game/catalog.js?rev=jouets';
-import {createPet} from '../game/pet.js?rev=xp-fenetre';
+import {createPet} from '../game/pet.js?rev=paliers';
 import {WasteDisplay} from './cleaning.js?rev=litiere-visite';
 import {applyCoatDirt,coatDirtLevels} from './coat-dirt.js?v=13.17';
-import {setContestRibbonHidden,syncAccessories} from './accessories.js?v=13.17';
+import {setContestRibbonHidden,syncAccessories} from './accessories.js?rev=chapeau-agrandi';
 import {createContestArena} from './contest-arena.js?rev=rubans-portes';
 
 const clamp=T.MathUtils.clamp;
 const SESSION_THROWS=3;
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const forward=new T.Vector3(0,0,1);
+const lookDirection=new T.Vector3(),lookRotation=new T.Quaternion(),lookOffset=new T.Quaternion();
+
+function restoreFireworksPose(rig){
+ if(!rig?.fireworksHead)return;
+ rig.headBone.quaternion.copy(rig.fireworksHead);
+ rig.fireworksHead=null;
+}
+
+function aimAtFireworks(rig,target,dt){
+ const head=rig.headBone;
+ if(!head)return;
+ rig.fireworksHead=head.quaternion.clone();
+ lookDirection.copy(target);
+ head.worldToLocal(lookDirection).normalize();
+ lookRotation.setFromUnitVectors(forward,lookDirection);
+ rig.fireworksBlend=T.MathUtils.lerp(rig.fireworksBlend??0,1,1-Math.exp(-dt*5));
+ lookOffset.identity().rotateTowards(lookRotation,.82*rig.fireworksBlend);
+ head.quaternion.multiply(lookOffset);
+}
 
 const ACTIONS={food:['Vers la gamelle…','Bon appétit !',3.3,'eat'],water:['Vers son eau…','Il se désaltère…',3,'eat'],wash:['Il rejoint son tapis de toilette…','Brosse doucement son pelage',0,'idle'],love:['Un petit câlin','Caresse doucement son pelage',0,'happy'],sleep:['Il rejoint son panier…','Il s’installe…',1.45,'lie'],call:['Il vient vers toi…','Il est près de toi !',.8,'happy']};
 ACTIONS.kitchenMeal=['Direction la cuisine…','Il déguste son plat !',4.2,'eat'];
@@ -35,6 +57,13 @@ const FURNITURE={
  carton:['Vers le carton…','Il se cache dans le carton.',6,'idle'],
  cushion:['Vers le coussin…','Il se repose sur le coussin.',8,'sleep'],
  window:['Vers la fenêtre…','Il regarde par la fenêtre.',9,'idle'],
+ 'reading-nook':['Vers le coin détente…','Il se repose dans le coin détente.',5,'lie'],
+ 'play-room':['Vers la salle de jeux…','Il découvre la salle de jeux.',4,'happy'],
+ 'garden-bench':['Vers le banc…','Il se repose près du banc.',5,'lie'],
+ 'practice-rail':['Vers la barre d’exercice…','Il trotte le long de la barre.',0,'happy','Il a terminé son exercice !'],
+ 'garden-flowers':['Vers la jardinière…','Il renifle les fleurs.',4,'sniff'],
+ 'garden-fountain':['Vers la fontaine…','Il écoute le bruit de l’eau.',4,'idle'],
+ 'garden-pergola':['Vers la pergola…','Il se repose à l’ombre.',5,'lie'],
  'garden-kennel':['Vers la niche…','Il se repose dans sa niche.',6,'lie'],
  'garden-tunnel':['Vers le tunnel…','Il traverse le tunnel.',0,'happy','Il est ressorti du tunnel !'],
  'garden-cat-tree':['Vers l’arbre à chat…','Il observe le jardin depuis son perchoir.',5,'sit'],
@@ -48,6 +77,32 @@ const FURNITURE={
  'city-shells':['Vers les coquillages…','Il renifle les coquillages.',3,'sniff'],
  'city-water':['Vers le bord de l’eau…','Il barbote dans les petites vagues !',4,'happy']
 };
+const GARDEN_ACTIONS=[
+ {id:'garden-cat-tree',label:'Grimper dans l’arbre à chat',species:['cat']},
+ {id:'garden-kennel',label:'Se reposer dans la niche',species:['dog']},
+ {id:'garden-tunnel',label:'Traverser le tunnel',species:['cat','dog']},
+ {id:'garden-agility',label:'Faire le parcours d’agilité',species:['dog']},
+ {id:'garden-bench',label:'Se reposer près du banc',expansion:1},
+ {id:'practice-rail',label:'Trotter le long de la barre',expansion:2,species:['pony']},
+ {id:'orchard-tree',label:'Renifler près du pommier',expansion:3},
+ {id:'meadow-bench',label:'Se reposer dans la prairie',expansion:4},
+ {id:'garden-flowers',label:'Renifler les fleurs'},
+ {id:'garden-fountain',label:'Observer la fontaine'},
+ {id:'garden-pergola',label:'Se reposer sous la pergola'},
+ {id:'garden-birdbath',label:'Observer le bain d’oiseaux'},
+ {id:'garden-lavender',label:'Renifler la lavande'}
+];
+const gardenItems=new Map(ITEMS.filter(item=>item.garden).map(item=>[item.id,item.garden]));
+
+export function gardenActions(house,species){
+ if(!house||!species)return [];
+ return GARDEN_ACTIONS.filter(({id,species:allowed,expansion})=>{
+  if(allowed&&!allowed.includes(species))return false;
+  if(expansion)return house.expansion>=expansion;
+  return house.equipped.includes(id)&&house.expansion>=(gardenItems.get(id).expansion??0);
+ });
+}
+
 for(const item of ITEMS){
  if(item.toy)FURNITURE[item.id]=['Il rejoint son jouet…',item.toy.message,3.2,item.toy.pose];
 }
@@ -87,7 +142,7 @@ export class AnimalScene {
   const hemi=new T.HemisphereLight('rgb(255, 247, 230)','rgb(154, 167, 149)',1.65);this.scene.add(hemi);
   const sun=new T.DirectionalLight('rgb(255, 230, 188)',2.2);sun.position.set(-4.2,6,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-7,right:7,top:5,bottom:-5,near:.5,far:16});sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;sun.shadow.radius=3;this.scene.add(sun);
   const fill=new T.DirectionalLight('rgb(219, 232, 255)',.55);fill.position.set(3,3,-2);this.scene.add(fill);
-  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom,roomFinishes:house.roomFinishes});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
+  this.room=createRoom(this.scene,{expansion:this.expansion,equipped:house.equipped||[],count:house.pets?.length||1,speciesBySlot:house.pets?.map(p=>p.species),auroraBeds:house.pets?.map(hasAuroraBed),legendTrophies:house.pets?.map(displaysLegendTrophy),kitchen:Boolean(house.kitchen),bathroom:house.bathroom,roomFinishes:house.roomFinishes});this.lighting=new RoomLighting(this.scene,this.room,hemi,sun,fill);this.effects=new CareEffects(this.scene,this.room);this.room.water.setLevel(house.waterLevel??1);
   this.root=new T.Group();this.root.position.set(.1,.015,.7);this.root.rotation.y=.72;this.scene.add(this.root);
   this.ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));this.plane=new T.Plane(new T.Vector3(0,1,0),0);
   this.host.replaceChildren(this.canvas);
@@ -108,6 +163,7 @@ export class AnimalScene {
   this.pointerCancel=()=>{this.drag=null;};
   this.wheel=e=>{e.preventDefault();if(!this.paused&&!this.contest)this.zoom(e.deltaY*.005);};
   for(const [name,fn] of Object.entries({pointerdown:this.pointerDown,pointermove:this.pointerMove,pointerup:this.pointerUp,pointercancel:this.pointerCancel,wheel:this.wheel}))this.canvas.addEventListener(name,fn,{passive:false});
+  this.fireworksCameraActive=false;
   this.observer=new ResizeObserver(()=>this.resize());this.observer.observe(this.host);this.resize();this.clock=performance.now();this.scheduleFrame();
  }
 
@@ -133,7 +189,7 @@ export class AnimalScene {
  reconfigureRoom(house){
   if(this.disposed||!this.ready)throw new Error('La maison n’est pas encore prête.');
   this.social?.stop(this);const staging=new T.Group();let next;
-  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),kitchen:Boolean(house.kitchen),bathroom:house.bathroom,roomFinishes:house.roomFinishes});}
+  try{next=createRoom(staging,{expansion:house.expansion,equipped:house.equipped,count:house.pets.length,speciesBySlot:house.pets.map(p=>p.species),auroraBeds:house.pets.map(hasAuroraBed),legendTrophies:house.pets.map(displaysLegendTrophy),kitchen:Boolean(house.kitchen),bathroom:house.bathroom,roomFinishes:house.roomFinishes});}
   catch(e){this.disposeObject(staging);throw e;}
   const old=this.room,oldGarden=this.garden;
   let nextGarden,nextGardenBall;
@@ -292,12 +348,19 @@ export class AnimalScene {
 
  updateLighting(instant=false){const home=this.rigs.filter(r=>!r.away);this.lighting.setSleeping(home.length>0&&home.every(r=>r===this.activeRig?this.resting:r.resting),instant);}
 
- animateOthers(dt){
+ animateOthers(dt,fireworksTarget){
   for(const rig of [...this.rigs,...(this.cityVisitors??[]).map(visitor=>visitor.rig)]){
-   if(rig===this.activeRig||rig.away)continue;applyGrowth(rig,rig.growth,Math.min(1,dt*1.1));
+   if(rig===this.activeRig)continue;
+   restoreFireworksPose(rig);
+   if(rig.away)continue;
+   applyGrowth(rig,rig.growth,Math.min(1,dt*1.1));
+   const watching=fireworksTarget&&rig.root.visible&&rig.cityPlace==='square'&&!rig.resting&&!rig.waking&&!rig.bedJourney&&!rig.social&&!this.social?.participant(rig);
    if(rig===this.litterVisit?.rig){/* The litter visit handles movement. */}
    else if(rig.bedJourney)this.advanceBedJourney(rig,dt);
    else if(rig.social){/* The social scheduler moves both participants. */}
+   else if(watching){
+    rig.destination=null;rig.route=[];rigPlay(rig,'idle');this.turnTo(fireworksTarget,dt,rig);
+   }
    else if(rig.cityGuest&&this.social?.participant(this.activeRig)){
     rig.destination=null;rig.route=[];rigPlay(rig,'idle');
    }
@@ -318,10 +381,17 @@ export class AnimalScene {
     }
    }
    rig.mixer.update(dt);if(!rig.resting&&!rig.waking&&!this.inLitter(rig)&&(!rig.bedJourney||rig.bedJourney.phase==='approach'))groundRig(rig,this.areaFor(rig),dt);else clearGrounding(rig);
+   if(watching)aimAtFireworks(rig,fireworksTarget,dt);else rig.fireworksBlend=0;
   }
  }
 
- resize(force=false){const w=this.host.clientWidth,h=this.host.clientHeight;if(!w||!h||!force&&w===this.lastWidth&&h===this.lastHeight)return;this.lastWidth=w;this.lastHeight=h;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);}
+ resize(force=false){
+  const w=this.host.clientWidth,h=this.host.clientHeight;
+  if(!w||!h||!force&&w===this.lastWidth&&h===this.lastHeight)return;
+  this.lastWidth=w;this.lastHeight=h;
+  if(this.fireworksCameraActive)this.firstView=true;
+  this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);
+ }
 
  setGrowth(g,instant=false){if(!g)return;this.growth=g;if(this.activeRig){this.activeRig.growth=g;if(instant)applyGrowth(this.activeRig,g,1);}}
 
@@ -476,7 +546,7 @@ export class AnimalScene {
 
  walkTo(point){if(!this.ready||this.paused||this.activeRig?.away)return false;if(this.social?.participant(this.activeRig))this.social.stop(this);if(this.resting){this.beginWake(true,{point:point.clone()});return true;}if(this.action||this.state==='waking'||this.state==='travel'&&this.arrival==='wakeExit')return false;this.move(this.bounded(point.x,point.z),1.25,'roam',true);this.status('Il explore les alentours…');return true;}
 
- turnTo(point,dt){const x=point.x-this.root.position.x,z=point.z-this.root.position.z;if(Math.hypot(x,z)<.02)return;const a=Math.atan2(x,z);this.root.rotation.y+=angleDelta(this.root.rotation.y,a)*Math.min(1,dt*9);}
+ turnTo(point,dt,rig=this.activeRig){const {root}=rig;const x=point.x-root.position.x,z=point.z-root.position.z;if(Math.hypot(x,z)<.02)return;const a=Math.atan2(x,z);root.rotation.y+=angleDelta(root.rotation.y,a)*Math.min(1,dt*9);}
 
  syncArea(){
   this.outside=Boolean(this.activeRig?.outside);
@@ -1271,14 +1341,35 @@ export class AnimalScene {
   if(arrival==='returnBall'){this.dropBall();return;}
   if(arrival==='action'){this.beginTimed();return;}
   if(arrival==='furniture'){this.beginFurniture();return;}
-  this.state='idle';this.idleFor=this.roamPause();this.play('idle');this.status(this.outside?'Il observe le jardin':'Il observe les alentours');
+  const observation={
+   garden:'Il observe le jardin',
+   park:'Il observe le parc',
+   square:'Il observe la place du village',
+   beach:'Il observe la plage'
+  };
+  this.state='idle';this.idleFor=this.roamPause();this.play('idle');this.status(observation[this.location]??'Il observe les alentours');
  }
 
  animate(dt,now){
+  restoreFireworksPose(this.activeRig);
   if(this.activeRig){restoreFeedingPose(this.activeRig);applyGrowth(this.activeRig,this.growth,Math.min(1,dt*1.1));}
-  this.social?.update(this,dt);
+  const fireworks=this.area.fireworks;
+  const fireworksTarget=fireworks&&newYearFireworksAt()?fireworks.lookTarget:null;
+  if(!fireworksTarget||this.social?.session)this.social?.update(this,dt);
   this.advanceLitterVisit(dt);
-  if(this.state==='litter'){/* The litter visit handles movement. */}
+  const roaming=this.state==='travel'&&this.arrival==='roam'&&!this.area.target.visible;
+  const watching=fireworksTarget&&this.activeRig&&!this.activeRig.away&&!this.resting&&!this.action&&
+   (this.state==='idle'||this.state==='fireworks'||roaming);
+  if(this.state==='fireworks'&&!watching){
+   this.state='idle';this.idleFor=this.roamPause();this.status('Il observe la place du village');
+  }
+  if(watching){
+   if(this.state!=='fireworks'){
+    this.destination=null;this.route=[];this.state='fireworks';this.play('idle');this.status('Il regarde le feu d’artifice');
+   }
+   this.turnTo(fireworksTarget,dt);
+  }
+  else if(this.state==='litter'){/* The litter visit handles movement. */}
   else if(this.state==='training'){this.advanceTraining(dt);}
   else if(this.state==='sleepJourney'){this.advanceBedJourney(this.activeRig,dt);}
   else if(this.state==='furniture'){this.advanceFurniture(dt);}
@@ -1334,11 +1425,13 @@ export class AnimalScene {
    const inBed=this.resting||this.state==='waking'||this.inLitter(this.activeRig)||(this.activeRig.bedJourney&&this.activeRig.bedJourney.phase!=='approach')||(this.state==='travel'&&this.arrival==='wakeExit');
    if(inBed||feedingBowl&&this.species!=='pony'||this.state==='training'&&(this.trainingMotion?.pose==='jump'||this.trainingPose==='lie')||this.state==='furniture'&&(this.area.visits[this.action]?.hop||this.action==='city-water'))clearGrounding(this.activeRig);else if(!this.activeRig.away)groundRig(this.activeRig,this.area,dt);
   }
-  this.animateOthers(dt);this.updateBall(dt);
+  if(watching)aimAtFireworks(this.activeRig,fireworksTarget,dt);
+  else if(this.activeRig)this.activeRig.fireworksBlend=0;
+  this.animateOthers(dt,fireworksTarget);this.updateBall(dt);
   this.area.update?.(dt,this.action==='city-water'?this.root.position:null);
   this.root.updateMatrixWorld(true);
   this.weather.update(dt,this.area.roofs);this.updateWeatherLabel();
-  this.lighting.update(dt,this.weather.clouds,this.weather);
+  this.lighting.update(dt,this.weather.clouds,this.weather,Boolean(this.area.fireworks?.active));
   for(const rig of this.rigs){if(this.outside||rig.away||(!rig.resting&&!this.social?.napping(rig))){rig.zTimer=0;continue;}rig.zTimer=(rig.zTimer||0)-dt;if(rig.zTimer<=0){const p=rig.headBone.getWorldPosition(new T.Vector3()).add(new T.Vector3(0,.20,0));this.effects.emitSleep(p,rig.petId);rig.zTimer=.88;}}
   this.effects.update(dt);
  }
@@ -1383,18 +1476,24 @@ export class AnimalScene {
   const width=this.area.width,mid=this.outside?this.area.centerX:this.room.floor.position.x;
   const bowlFocus=this.state==='interact'?this.feedingBowl()?.group.position:null,mealFocus=Boolean(bowlFocus);
   const groomingFocus=this.action==='wash'&&['care','rinse','dry','careFinish'].includes(this.state),overview=this.overview&&!groomingFocus;
+  const fireworksFocus=Boolean(this.area.fireworks?.active);
+  const enteringFireworks=fireworksFocus&&(this.firstView||!this.fireworksCameraActive);
+  this.fireworksCameraActive=fireworksFocus;
   const rinseOutlet=groomingFocus&&this.state==='rinse'?this.room.showerOutlet:null;
   const game=this.social?.session;
   const groupPlan=!overview&&game?.activity==='city-group'&&game.phase!=='meet'?game.plan:null;
   const groupCenter=groupPlan?.center;
   const wanted=rinseOutlet?this.backPoint().lerp(rinseOutlet.getWorldPosition(new T.Vector3()),.46):groomingFocus?this.root.position.clone().add(new T.Vector3(0,(this.species==='dog'?.40:.24)*this.growth.factor,.10)):overview?new T.Vector3(mid,.25,-.2):mealFocus?new T.Vector3((this.root.position.x+bowlFocus.x)/2,.40,(this.root.position.z+bowlFocus.z)/2+.13):groupCenter?new T.Vector3(groupCenter.x,.55,groupCenter.z):new T.Vector3(this.root.position.x*(bedFocus?.93:.9),bedFocus?.54:.64,this.root.position.z*(bedFocus?.89:.65)+(bedFocus?.16:.25));
-  this.center.lerp(wanted,1-Math.exp(-dt*(mealFocus||groomingFocus?8:4.5)));
+  if(fireworksFocus)wanted.set(0,3.55,-.65);
+  this.center.lerp(wanted,enteringFireworks?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:4.5)));
   const groupDistance=groupPlan?(groupCenter.distanceTo(groupPlan.meet[0])+.65)/(Math.tan(43*Math.PI/360)*Math.min(aspect,1)):0;
   const careDistance=rinseOutlet?3.2:Math.min(this.radius,this.species==='dog'?2.65:2.05);
-  const distance=overview?Math.max(7.5,width/(2*Math.tan(43*Math.PI/360)*aspect)*.93):(groomingFocus?careDistance:Math.max(this.radius,groupDistance))*(aspect<.75?1.12:1);
-  const angle=overview?-.10:rinseOutlet?-.35:this.angle;
-  const desired=this.center.clone().add(this.cameraOffset.set(Math.sin(angle)*distance,distance*(overview?.84:.45),Math.cos(angle)*distance));
-  this.camera.position.lerp(desired,this.firstView?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:5)));this.firstView=false;this.camera.lookAt(this.center);
+  const overviewDistance=Math.max(7.5,width/(2*Math.tan(43*Math.PI/360)*aspect)*.93);
+  const normalDistance=(groomingFocus?careDistance:Math.max(this.radius,groupDistance))*(aspect<.75?1.12:1);
+  const distance=fireworksFocus?Math.max(9.8,10.2/aspect,overview?overviewDistance:this.radius):overview?overviewDistance:normalDistance;
+  const angle=fireworksFocus?T.MathUtils.clamp(this.angle,-.12,.12):overview?-.10:rinseOutlet?-.35:this.angle;
+  const desired=this.center.clone().add(this.cameraOffset.set(Math.sin(angle)*distance,distance*(fireworksFocus?.13:overview?.84:.45),Math.cos(angle)*distance));
+  this.camera.position.lerp(desired,this.firstView||enteringFireworks?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:5)));this.firstView=false;this.camera.lookAt(this.center);
   if(this.ready&&document.visibilityState==='visible'&&!this.paused&&!this.contextLost)this.renderer.render(this.scene,this.camera);
  }
 

@@ -1,8 +1,9 @@
 
 import {localDay} from './daily.js?v=13.17';
 import {atVet, isDeceased, isUnavailable} from './health.js?v=13.17';
-import {NEEDS, update} from './pet.js?rev=xp-fenetre';
+import {NEEDS, update} from './pet.js?rev=paliers';
 import {KITCHEN_EXTENSION} from './catalog.js?v=13.17';
+import {careGain} from './levels.js';
 
 /**
  * Effets nutritionnels d'une recette.
@@ -257,7 +258,7 @@ export function serveMeal(
  for (const [key, amount] of Object.entries(recipe.effects)) {
   const before = pet.needs[key];
 
-  pet.needs[key] = Math.min(100, before + amount);
+  pet.needs[key] = Math.min(100, before + careGain(pet,amount));
   gains[key] = pet.needs[key] - before;
  }
 

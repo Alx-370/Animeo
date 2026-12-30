@@ -1,7 +1,7 @@
 import * as T from '../../vendor/three.module.js';
 import {clearGrounding,rigPlay} from './rig.js?v=13.17';
 import {ADULT_MODEL_LENGTH} from '../game/profile.js?v=13.17';
-import {attachContestRibbon} from './accessories.js?v=13.17';
+import {attachContestRibbon} from './accessories.js?rev=chapeau-agrandi';
 import {createRibbonModel,ribbonMetal,ribbonBandColors} from './contest-ribbon.js';
 
 const STEPS=[{x:0,height:.93},{x:-1.76,height:.66},{x:1.76,height:.49}];

@@ -1,3 +1,5 @@
+import {hasLevel} from './levels.js';
+
 const COMMANDS={
  left:{label:'Gauche',pose:'left'},right:{label:'Droite',pose:'right'},
  walk:{label:'Marche',pose:'walk'},stop:{label:'Arrêt',pose:'idle'},
@@ -36,6 +38,9 @@ export function normalizeSkills(species,data){
   const score=data?.[id];
   return [id,Number.isSafeInteger(score)?clamp(score,0,100):0];
  }));
+}
+export function normalizeTrainingBonus(species,data){
+ return Object.fromEntries(skillsFor(species).map(([id])=>[id,Number.isSafeInteger(data?.[id])?clamp(data[id],0,9):0]));
 }
 export function trainingBlock(pet){
  if(pet?.deceasedAt)return 'Ton compagnon ne peut plus s’entraîner.';
@@ -115,9 +120,13 @@ export function saveLesson(pet,lesson){
  lesson.committed=true;
  const levels=normalizeSkills(pet.species,pet.profile?.skills),before=levels[lesson.id];
  const gain=lesson.successes*Math.round(3+lesson.aptitude*3);
- levels[lesson.id]=Math.min(100,before+gain);
  pet.profile??={};
+ const bonus=normalizeTrainingBonus(pet.species,pet.profile.trainingBonus);
+ const accumulated=bonus[lesson.id]+(hasLevel(pet,15)?Math.min(gain,100-before):0);
+ levels[lesson.id]=Math.min(100,before+gain+Math.floor(accumulated/10));
+ bonus[lesson.id]=levels[lesson.id]===100?0:accumulated%10;
  pet.profile.skills=levels;
- pet.needs.sleep=Math.max(0,pet.needs.sleep-(1+lesson.successes));
+ pet.profile.trainingBonus=bonus;
+ pet.needs.sleep=Math.max(0,pet.needs.sleep-(1+lesson.successes)*(hasLevel(pet,20)?.90:1));
  return {gain:levels[lesson.id]-before,level:levels[lesson.id],successes:lesson.successes,total:lesson.total};
 }

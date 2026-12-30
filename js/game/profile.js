@@ -1,6 +1,7 @@
-import {normalizeSkills} from './training.js?v=13.17';
+import {normalizeSkills,normalizeTrainingBonus} from './training.js?v=13.17';
+import {hasLevel,ACCESSORY_LEVEL,hasAuroraBed,displaysLegendTrophy} from './levels.js';
 import {normalizeContests,normalizeContestRibbon,normalizeContestXp} from './contests.js?v=13.17';
-import {normalizeAccessories} from './catalog.js?v=13.17';
+import {normalizeAccessories,AURORA_PENDANT} from './catalog.js?v=13.17';
 import {normalizePersonality} from './personality.js?v=13.17';
 const DAY=86400000;
 export const ADULT_MODEL_LENGTH=Object.freeze({cat:.98,dog:1.78,pony:1.82});
@@ -14,18 +15,23 @@ export function ensureProfile(pet){
  const data=pet.profile||{};
  const age=Number.isFinite(data.adoptionMonths)?Math.min(240,Math.max(1,Math.floor(data.adoptionMonths))):3;
  const contests=normalizeContests(pet.species,data.contests);
+ const accessories=normalizeAccessories(pet.species,data.accessories);
+ if(accessories.neck===AURORA_PENDANT.id&&!hasLevel(pet,ACCESSORY_LEVEL))delete accessories.neck;
  pet.profile={
   adoptionMonths:age,
   sex:isAdoptionSex(data.sex)?data.sex:'unknown',
   ageOffsetDays:Number.isFinite(data.ageOffsetDays)?Math.min(7300,Math.max(0,Math.floor(data.ageOffsetDays))):0,
   counts:Object.fromEntries(CARE_KEYS.map(k=>[k,Number.isSafeInteger(data.counts?.[k])&&data.counts[k]>=0?data.counts[k]:0])),
   skills:normalizeSkills(pet.species,data.skills),
+  trainingBonus:normalizeTrainingBonus(pet.species,data.trainingBonus),
+  auroraBed:hasAuroraBed(pet),
+  legendTrophy:displaysLegendTrophy(pet),
   contests,
   contestXp:normalizeContestXp(data.contestXp),
   wornRibbon:normalizeContestRibbon(contests,data.wornRibbon),
   coatCleanAt:Number.isFinite(data.coatCleanAt)?Math.max(1,Math.min(100,data.coatCleanAt)):85,
   personality:normalizePersonality(pet),
-  accessories:normalizeAccessories(pet.species,data.accessories)
+  accessories
  };
  return pet;
 }

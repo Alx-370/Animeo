@@ -46,6 +46,23 @@ export const EXPANSIONS=[
 export const EXPANSION_COSTS=EXPANSIONS.map(expansion=>expansion.price);
 export const KITCHEN_EXTENSION={expansion:2,price:145};
 export const BATHROOM_EXTENSION={expansion:2,price:160};
+/**
+ * @typedef {object} CatalogItem
+ * @property {string} id
+ * @property {string} name
+ * @property {string} description
+ * @property {string} [section]
+ * @property {number} [price]
+ * @property {boolean} [bathroom]
+ * @property {boolean} [cleaning]
+ * @property {string} [seasonal]
+ * @property {{body: string, stripe: string}} [ball]
+ * @property {{species: string, pose: string, joy: number, message: string}} [toy]
+ * @property {{x: number, z: number, width: number, depth: number, expansion?: number}} [garden]
+ * @property {{slot: string, species: string[]}} [accessory]
+ */
+
+/** @type {Array<CatalogItem & {section: string, price: number}>} */
 export const ITEMS=[
  {id:'bowls',section:'Soins',name:'Gamelles confort',description:'Faim et soif baissent 20 % moins vite. Gamelles en céramique claire.',price:30},
  {id:'bed',section:'Soins',name:'Panier douillet',description:'Récupération d’énergie +50 %. Un coussin moelleux pour chaque animal.',price:40},
@@ -55,6 +72,14 @@ export const ITEMS=[
  {id:'rug',section:'Décoration',name:'Tapis terracotta',description:'Remplace le tapis vert par une version chaleureuse.',price:25},
  {id:'plant',section:'Décoration',name:'Coin végétal',description:'Ajoute plantes et décoration au salon.',price:25},
  {id:'cushion',section:'Décoration',name:'Salon bleu nuit',description:'Une nouvelle couleur pour le canapé et les coussins.',price:35},
+ {id:'season-fir',section:'Décoration',name:'Sapin étoilé',description:'Un petit sapin orné de boules et d’une étoile. Récompense de Noël.',price:25,seasonal:'christmas'},
+ {id:'season-eggs',section:'Décoration',name:'Nid de Pâques',description:'Trois œufs pastel dans un nid tressé. Récompense de Pâques.',price:25,seasonal:'easter'},
+ {id:'season-pumpkin',section:'Décoration',name:'Citrouille-lanterne',description:'Une citrouille souriante pour décorer le salon. Récompense d’Halloween.',price:25,seasonal:'halloween'},
+ {id:'season-newyear-star',section:'Décoration',name:'Étoile dorée 2027',description:'Une étoile dorée qui souhaite « Bonne année 2027 ». Récompense du Nouvel An.',price:25,seasonal:'newyear'},
+ {id:'season-midnight-hat',section:'Accessoires',name:'Chapeau 2027',description:'Un chapeau bleu nuit marqué 2027, pour chat, chien ou poney. Récompense du Nouvel An.',price:25,seasonal:'newyear',accessory:{slot:'hat',species:['cat','dog','pony']}},
+ {id:'season-bell',section:'Accessoires',name:'Clochette de Noël',description:'Une clochette dorée sur un ruban rouge liseré d’or. Récompense de Noël.',price:25,seasonal:'christmas',accessory:{slot:'neck',species:['cat','dog','pony']}},
+ {id:'season-egg-charm',section:'Accessoires',name:'Médaillon de Pâques',description:'Un œuf pastel monté sur un ruban lilas. Récompense de Pâques.',price:25,seasonal:'easter',accessory:{slot:'neck',species:['cat','dog','pony']}},
+ {id:'season-pumpkin-charm',section:'Accessoires',name:'Breloque citrouille',description:'Une petite citrouille sur un ruban prune. Récompense d’Halloween.',price:25,seasonal:'halloween',accessory:{slot:'neck',species:['cat','dog','pony']}},
  {id:'bath-towels',section:'Décoration',name:'Étagère de serviettes',description:'Des serviettes pastel et un panier sur une étagère de la salle de bain.',price:28,bathroom:true},
  {id:'bath-tiles',section:'Décoration',name:'Carrelage lagon',description:'Habille le sol de la salle de bain d’une mosaïque bleu lagon.',price:32,bathroom:true},
  {id:'ball-mint',section:'Jouets',name:'Balle menthe',description:'Balle vert menthe à coutures crème, pour le salon et le jardin.',price:20,ball:{body:'#427f6c',stripe:'#f2dfa6'}},
@@ -92,11 +117,16 @@ export const ITEMS=[
  {id:'emerald-pad',section:'Accessoires',name:'Tapis de selle émeraude',description:'Un tapis vert profond à bordure dorée pour le Shetland, avec ou sans selle.',price:38,accessory:{slot:'pad',species:['pony']}},
  {id:'saddle',section:'Accessoires',name:'Selle noisette',description:'Une selle en cuir avec étriers pour le Shetland.',price:55,accessory:{slot:'saddle',species:['pony']}}
 ];
-export const itemById=id=>ITEMS.find(i=>i.id===id);
+export const AURORA_PENDANT={
+ id:'aurora-pendant',name:'Pendentif Aurore',description:'Un cristal opalin monté sur un ruban turquoise.',
+ accessory:{slot:'neck',species:['cat','dog','pony']}
+};
+/** @returns {CatalogItem | undefined} */
+export const itemById=id=>id===AURORA_PENDANT.id?AURORA_PENDANT:ITEMS.find(i=>i.id===id);
 export const toyFor=(equipped,species)=>ITEMS.find(item=>item.toy&&item.toy.species===species&&equipped.includes(item.id));
 export const accessoryFits=(item,species)=>Boolean(item?.accessory?.species.includes(species));
 export function normalizeAccessories(species,gear){
- return Object.fromEntries(ITEMS.filter(item=>accessoryFits(item,species)&&gear?.[item.accessory.slot]===item.id)
+ return Object.fromEntries([...ITEMS,AURORA_PENDANT].filter(item=>accessoryFits(item,species)&&gear?.[item.accessory.slot]===item.id)
   .map(item=>[item.accessory.slot,item.id]));
 }
 export const ballFor=(equipped=[])=>ITEMS.find(item=>item.ball&&equipped.includes(item.id))?.ball??{body:'#d98752',stripe:'#f6d49a'};

@@ -1,4 +1,4 @@
-import {FINISH_TEXTURES,ROOM_FINISHES,finishPartOptions,normalizeRoomFinish,roomFinishObjects} from '../game/room-customization.js?rev=demarrage-1560';
+import {FINISH_TEXTURES,ROOM_FINISHES,finishPartOptions,normalizeRoomFinish,roomFinishObjects} from '../game/room-customization.js?rev=jouets-salon';
 
 const PALETTE=[
  ['Lin','#dfd1b5'],['Sable','#be9b75'],['Terracotta','#bd745d'],['Rose poudré','#cb9faa'],
@@ -15,15 +15,12 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
  const compare=byId('finishCompare'),applyButton=byId('finishApply'),resetButton=byId('finishReset');
  const status=byId('finishStatus'),discard=byId('finishDiscard');
  const part=byId('finishPart'),partField=byId('finishPartField');
- const roomView=byId('finishViewRoom'),objectView=byId('finishViewObject'),angles=byId('finishAngles');
- const left=byId('finishViewLeft'),right=byId('finishViewRight');
- const zoomIn=byId('finishViewPlus'),zoomOut=byId('finishViewMinus'),recenter=byId('finishViewReset');
- const panButton=byId('finishViewPan');
+ const roomView=byId('finishViewRoom'),objectView=byId('finishViewObject');
  /** @type {Map<string,string>} */
  const selectedObjects=new Map();
  const drafts=new Map();
  let roomId='salon',showOriginal=false,frame=0,mode='room',angle=0,pitch=.49,zoom=1,focusId='';
- let pickPreview=null,drag=null,suppressPick=false,pan=false,panX=0,panZ=0;
+ let pickPreview=null,drag=null,suppressPick=false,panX=0,panZ=0;
  const touches=new Map();
  let multiTouch=false;
  const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
@@ -107,16 +104,11 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   resetButton.disabled=!Object.hasOwn(values,key);
   roomView.setAttribute('aria-pressed',String(mode==='room'));
   objectView.setAttribute('aria-pressed',String(mode==='object'));
-  angles.hidden=mode!=='room';
-  left.disabled=angle<=-.65;
-  right.disabled=angle>=.65;
-  zoomIn.disabled=zoom>=2.6;
-  zoomOut.disabled=zoom<=1;
-  recenter.disabled=angle===0&&pitch===.49&&zoom===1&&panX===0&&panZ===0;
-  panButton.setAttribute('aria-pressed',String(pan));
   sample.style.touchAction=mode==='room'?'none':'pan-y';
   pickHint.textContent=mode!=='room'?'Touche une partie de l’objet pour la choisir.':
-   'Touche pour sélectionner. À deux doigts, pince pour zoomer ou glisse pour déplacer la vue.';
+   matchMedia('(pointer: coarse)').matches
+    ?'Touche pour sélectionner ou glisse pour tourner. À deux doigts, pince pour zoomer ou glisse pour déplacer la vue.'
+    :'Glisse pour tourner, utilise la molette pour zoomer ou maintiens Maj en glissant pour déplacer la vue.';
   pickPreview=null;
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(()=>{
@@ -168,7 +160,7 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   selectItem(selection?.part);
  }
  function resetCamera(){
-  angle=0;pitch=.49;zoom=1;focusId='';panX=0;panZ=0;pan=false;
+  angle=0;pitch=.49;zoom=1;focusId='';panX=0;panZ=0;
   marker.hidden=true;
  }
  function changeCamera(turn=0,tilt=0,scale=0,dx=0,dy=0){
@@ -220,7 +212,7 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   drag.moved=true;
   drag.x=event.clientX;drag.y=event.clientY;
   sample.parentElement.classList.add('is-dragging');
-  if(pan||event.shiftKey)changeCamera(0,0,0,dx,dy);
+  if(event.shiftKey)changeCamera(0,0,0,dx,dy);
   else changeCamera(-dx*.006,dy*.005);
  });
  function endDrag(event){
@@ -245,6 +237,12 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
  },{passive:false});
  sample.addEventListener('keydown',event=>{
   if(mode!=='room')return;
+  if(event.key==='Home'){
+   event.preventDefault();
+   resetCamera();
+   refresh();
+   return;
+  }
   const command={ArrowLeft:[-.16],ArrowRight:[.16],ArrowUp:[0,.09],ArrowDown:[0,-.09],'+':[0,0,.4],'-':[0,0,-.4]}[event.key];
   if(!command)return;
   event.preventDefault();
@@ -286,15 +284,6 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
  compare.addEventListener('click',()=>{showOriginal=!showOriginal;refresh();});
  roomView.addEventListener('click',()=>{marker.hidden=true;mode='room';refresh();});
  objectView.addEventListener('click',()=>{marker.hidden=true;mode='object';refresh();});
- left.addEventListener('click',()=>changeCamera(-.18));
- right.addEventListener('click',()=>changeCamera(.18));
- zoomIn.addEventListener('click',()=>changeCamera(0,0,.4));
- zoomOut.addEventListener('click',()=>changeCamera(0,0,-.4));
- panButton.addEventListener('click',()=>{
-  pan=!pan;
-  refresh();
- });
- recenter.addEventListener('click',()=>{resetCamera();refresh();});
  applyButton.addEventListener('click',()=>{
   if(!apply(selections(),new Set([...drafts.keys()].map(id=>id.split(':')[0]))))return;
   drafts.clear();

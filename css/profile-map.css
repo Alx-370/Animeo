@@ -86,8 +86,11 @@
 .city-travel-actions button { min-width: 90px; margin: 0; }
 .city-travel-actions :is(#cityTravel, #cityTravelGroup) { flex: 1 1 100%; }
 .city-travel-actions button:disabled { opacity: .58; }
-.city-activities { display:flex; flex-wrap:wrap; gap:7px; margin:9px 0; }
+.city-activities { display:flex; flex-wrap:wrap; flex:0 0 100%; gap:7px; grid-column:1 / -1; margin:6px 0; }
+.city-activities h3 { flex:0 0 100%; margin:0; font-size:.95rem; }
 .city-activities button { min-height:44px; margin:0; }
+#mobileActions .city-activities { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#mobileActions .city-activities :is(h3,.city-visitor-choices) { grid-column:1 / -1; }
 .city-visitor-choices {
   display: grid;
   flex: 1 1 100%;
@@ -174,3 +177,66 @@
   color: var(--accent-text);
   font-weight: 700;
 }
+
+#profileLegendTitle {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f5dfaa;
+  color: #57380e;
+  font-weight: 750;
+}
+.level-reward-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 9px;
+}
+.profile-level-perks .profile-perk-art {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.profile-perk-art > .level-reward-image {
+  grid-column: 1 / -1;
+  width: min(100%, 120px);
+  justify-self: center;
+}
+.profile-legend-trophy .level-reward-image {
+  width: clamp(40px, 12vw, 55px);
+  flex: 0 0 auto;
+}
+.profile-perk-action { grid-column: 1 / -1; justify-self: center; }
+
+.level-up-dialog {
+  width: min(91vw, 370px);
+  padding: clamp(16px, 5vw, 24px);
+  border: 1px solid var(--line);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.level-up-close { position: absolute; top: 10px; right: 10px; }
+.level-up-close .icon { display: grid; place-items: center; padding: 0; }
+.level-up-medallion {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 10px;
+  border: 3px double #a87030;
+  border-radius: 50%;
+  background: #f5dfaa;
+  color: #57380e;
+}
+.level-up-medallion .ui-icon { width: 27px; height: 27px; }
+.level-up-name { margin: 0; color: var(--accent-text); font-weight: 750; }
+.level-up-dialog h2 { margin: 3px 0 15px; font-size: clamp(22px, 7vw, 30px); }
+.level-up-detail {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface-soft);
+}
+.level-up-detail h3 { margin: 0 0 5px; font-size: 13px; color: var(--accent-text); }
+.level-up-detail ul { margin: 0; padding: 0; list-style: none; font-size: 15px; font-weight: 700; }
+.level-up-detail li + li { margin-top: 5px; }
+.level-up-detail li > .level-reward-image { width: min(100%, 110px); margin: 8px auto 0; }
+.level-up-detail p { margin: 5px 0 0; font-size: 13px; }

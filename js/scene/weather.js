@@ -13,6 +13,16 @@ export const WEATHER_LABELS = {
 
 const PERIOD = 20 * 60 * 1000;
 
+// Animéo follows a temperate Northern Hemisphere climate on the local calendar.
+const winter = { clear: .48, snow: .22 };
+const spring = { clear: .54, snow: 0 };
+const summer = { clear: .74, snow: 0 };
+const autumn = { clear: .43, snow: 0 };
+const weatherByMonth = [
+ winter, winter, spring, spring, spring, summer,
+ summer, summer, autumn, autumn, autumn, winter
+];
+
 const GROUND = .06;
 const TOP = 4.8;
 
@@ -20,7 +30,9 @@ const TOP = 4.8;
 // DETERMINATION DE LA METEO
 // ==========================================
 
-export function weatherAt(time) {
+function forecastAt(time) {
+ const month = new Date(time).getMonth();
+ const {clear, snow} = weatherByMonth[month] ?? spring;
  const block = Math.floor(time / PERIOD);
 
  const value = (
@@ -30,11 +42,12 @@ export function weatherAt(time) {
      ) >>> 0
  ) / 4294967296;
 
- return value < .49
-     ? 'sun'
-     : value < .82
-         ? 'rain'
-         : 'snow';
+ const kind = value < clear ? 'sun' : snow > 0 && value >= 1 - snow ? 'snow' : 'rain';
+ return {kind, snowAllowed: snow > 0};
+}
+
+export function weatherAt(time) {
+ return forecastAt(time).kind;
 }
 
 // ==========================================
@@ -327,7 +340,9 @@ export class OutdoorWeather {
 
   scene.add(this.group);
 
-  this.kind = weatherAt(Date.now());
+  const {kind, snowAllowed} = forecastAt(Date.now());
+  this.kind = kind;
+  this.snowAllowed = snowAllowed;
 
   // Nombre maximal de particules.
 
@@ -389,10 +404,9 @@ export class OutdoorWeather {
   this.clock -= dt;
 
   if (this.clock <= 0) {
-   this.kind = weatherAt(
-       now ?? Date.now()
-   );
-
+   const {kind, snowAllowed} = forecastAt(now ?? Date.now());
+   this.kind = kind;
+   this.snowAllowed = snowAllowed;
    this.clock = 1;
   }
 
@@ -407,11 +421,11 @@ export class OutdoorWeather {
       blend
   );
 
-  this.snowAmount = T.MathUtils.lerp(
+  this.snowAmount = this.snowAllowed ? T.MathUtils.lerp(
       this.snowAmount,
       Number(this.kind === 'snow'),
       blend
-  );
+  ) : 0;
 
   if (!this.group.visible) {
    return;

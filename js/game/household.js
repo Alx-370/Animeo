@@ -1,14 +1,16 @@
 
-import {normalizeRoomFinishes} from './room-customization.js?rev=demarrage-1560';
+import {normalizeRoomFinishes} from './room-customization.js?rev=jouets-salon';
+import {hasLevel,ACCESSORY_LEVEL,playEnergyCost} from './levels.js';
 
 import {
  createPet,
  validatePet,
  update,
  act,
+ baseCareGain,
  nextReminder,
  XP_PER_LEVEL
-} from './pet.js?rev=xp-fenetre';
+} from './pet.js?rev=paliers';
 
 import {
  ensureProfile,
@@ -24,6 +26,7 @@ import {
  KITCHEN_EXTENSION,
  BATHROOM_EXTENSION,
  ITEMS,
+ AURORA_PENDANT,
  itemById,
  accessoryFits,
  capacity
@@ -54,7 +57,7 @@ import {
 import {
  normalizeDaily,
  recordDaily
-} from './daily.js?rev=missions-jour';
+} from './daily.js?rev=rail-quetes';
 import {normalizeKitchen} from './kitchen.js';
 
 export {
@@ -115,7 +118,7 @@ export function normalizePet(p) {
 }
 
 // ==========================================
-// CREATION DU FOYER
+// CRÉATION DU FOYER
 // ==========================================
 
 export function createHouse(pet) {
@@ -220,7 +223,7 @@ export function normalizeHouse(input) {
       const [slot, key] of
       Object.entries(pet.profile.accessories)
       ) {
-   if (!owned.includes(key)) {
+   if (!ownsAccessory(owned,pet,key)) {
     delete pet.profile.accessories[slot];
    }
   }
@@ -446,7 +449,7 @@ export function updateHouse(
 }
 
 // ==========================================
-// VETERINAIRE
+// VÉTÉRINAIRE
 // ==========================================
 
 export function visitVet(
@@ -522,7 +525,7 @@ export function care(
  const earned = gain >= 2
      ? Math.min(
          9,
-         Math.ceil(gain / 4)
+         Math.ceil(Math.min(gain,baseCareGain(key,h.equipped)) / 4)
      )
      : 0;
 
@@ -551,7 +554,7 @@ export function care(
 }
 
 // ==========================================
-// EQUIPEMENT DES OBJETS
+// ÉQUIPEMENT DES OBJETS
 // ==========================================
 
 function equipItem(h, key) {
@@ -625,9 +628,10 @@ export function buy(
 
  // Achat d'un objet.
 
- if (!item) {
+ if (!item || item.price===undefined) {
   throw new Error('Objet inconnu.');
  }
+ if (item.seasonal) throw new Error('Cet objet se gagne pendant son événement.');
 
  if (item.bathroom&&!h.bathroom) throw new Error('Construis d’abord la salle de bain.');
 
@@ -653,7 +657,7 @@ export function buy(
 }
 
 // ==========================================
-// ACTIVER OU DESACTIVER UN OBJET
+// ACTIVER OU DÉSACTIVER UN OBJET
 // ==========================================
 
 export function toggleItem(
@@ -689,6 +693,8 @@ export function toggleItem(
 // ACCESSOIRES DES ANIMAUX
 // ==========================================
 
+export const ownsAccessory=(owned,pet,key)=>key===AURORA_PENDANT.id?hasLevel(pet,ACCESSORY_LEVEL):owned.includes(key);
+
 export function toggleAccessory(
     h,
     petId,
@@ -709,9 +715,9 @@ export function toggleAccessory(
   );
  }
 
- if (!h.owned.includes(key)) {
+ if (!ownsAccessory(h.owned,companion,key)) {
   throw new Error(
-      'Accessoire non acheté.'
+      key===AURORA_PENDANT.id?'Disponible au niveau '+ACCESSORY_LEVEL+'.':'Accessoire non acheté.'
   );
  }
 
@@ -740,7 +746,7 @@ export function toggleAccessory(
 }
 
 // ==========================================
-// DISPONIBILITE DES ADOPTIONS
+// DISPONIBILITÉ DES ADOPTIONS
 // ==========================================
 
 export const availableAdoption = h =>
@@ -969,7 +975,7 @@ export function householdReminder(
 }
 
 // ==========================================
-// NORMALISATION DES AMITIES
+// NORMALISATION DES AMITIÉS
 // ==========================================
 
 function normalizeFriendships(entries, ids) {
@@ -1021,7 +1027,7 @@ function normalizeFriendships(entries, ids) {
 }
 
 // ==========================================
-// RECHERCHE D'UNE AMITIE
+// RECHERCHE D'UNE AMITIÉ
 // ==========================================
 
 export function friendshipBetween(
@@ -1043,7 +1049,7 @@ export function friendshipBetween(
 }
 
 // ==========================================
-// NIVEAUX D'AMITIE
+// NIVEAUX D'AMITIÉ
 // ==========================================
 
 export function friendshipLabel(plays) {
@@ -1059,7 +1065,7 @@ export function friendshipLabel(plays) {
 }
 
 // ==========================================
-// DISPONIBILITE DES JEUX SOCIAUX
+// DISPONIBILITÉ DES JEUX SOCIAUX
 // ==========================================
 
 export function canSocialPlay(p) {
@@ -1156,7 +1162,7 @@ export function socialPlay(
 
   p.needs.sleep = Math.max(
       0,
-      p.needs.sleep - 2
+      p.needs.sleep - playEnergyCost(p,2)
   );
 
   p.log =

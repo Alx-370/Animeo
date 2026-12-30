@@ -1,5 +1,6 @@
 
 import { read, openDailyOnce } from './storage.js?rev=missions-connexion';
+import {seasonalEventsAt,seasonalProgress,seasonalClaim,seasonalBonusReady,seasonalQuestTargets} from '../game/seasonal-events.js?rev=rail-quetes';
 
 import {
  MISSIONS,
@@ -9,7 +10,7 @@ import {
  localDay,
  rewardLabel,
  wheelPrizes
-} from '../game/daily.js?rev=missions-jour';
+} from '../game/daily.js?rev=rail-quetes';
 
 const getById = id => document.getElementById(id);
 
@@ -54,6 +55,9 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
  const status = getById('dailyStatus');
 
  const openButton = getById('dailyOpen');
+ const seasonalDialog=getById('seasonalDialog');
+ const seasonalButton=getById('seasonalOpen');
+ const seasonalStatus=getById('seasonalStatus');
  const step = 60;
 
  let lastSpin;
@@ -62,6 +66,8 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
  let spinning = false;
  let rotation = 0;
  let signature = '';
+ let seasonalSignature='';
+ let selectedSeason='';
  let shownPrize = null;
  let boardKey = '';
  let prizes = [];
@@ -181,16 +187,114 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
  // ACTUALISATION DES MISSIONS
  // ==========================================
 
+ function refreshSeasonal(daily,events,owned){
+  const views=events.map(event=>{
+   const season=seasonalProgress(daily.seasons?.[event.key],event);
+   const items=seasonalClaim(season,event,owned);
+   const ready=items.length>0||Object.keys(event.bonus).some(id=>seasonalBonusReady(season,event,id));
+   const completed=!season.claimed&&Object.entries(seasonalQuestTargets(event)).some(([id,target])=>season.progress[id]>=target);
+   return {event,season,items,ready,completed};
+  });
+  const alert=views.some(view=>view.ready)?'récompense à récupérer':views.some(view=>view.completed)?'quête terminée':'';
+  seasonalButton.hidden=!events.length||getById('home').hidden;
+  const buttonLabel=events.length===1?'Quêtes d’événement · '+events[0].name:'Quêtes d’événement';
+  const accessibleLabel=alert?buttonLabel+', '+alert:buttonLabel;
+  if(seasonalButton.getAttribute('aria-label')!==accessibleLabel)seasonalButton.setAttribute('aria-label',accessibleLabel);
+  seasonalButton.classList.toggle('has-mission-reward',Boolean(alert));
+  if(!seasonalDialog.open)return;
+
+  const view=views.find(view=>view.event.key===selectedSeason)??views[0];
+  const {event,season,items}=view??{},ready=Boolean(items?.length);
+  const alreadyOwned=Boolean(event&&owned.includes(event.item)&&owned.includes(event.accessory));
+  const next=JSON.stringify([event?.key,views,alreadyOwned,working]);
+  if(seasonalSignature===next)return;
+  seasonalSignature=next;
+  getById('seasonalEvent').hidden=!event;
+  getById('seasonalEmpty').hidden=Boolean(event);
+  const choices=getById('seasonalChoices');
+  const picker=getById('seasonalPicker');
+  picker.hidden=views.length<2;
+  if(!picker.hidden){
+   choices.replaceChildren(...views.map(({event:choice,ready,completed})=>{
+    const selected=choice.key===event.key;
+    const button=document.createElement('button'),name=document.createElement('strong');
+    const hint=document.createElement('span'),indicator=document.createElement('span');
+    button.type='button';
+    button.setAttribute('aria-label',choice.name);
+    button.setAttribute('aria-pressed',String(selected));
+    name.textContent=choice.name;
+    hint.className='seasonal-choice-hint';
+    hint.textContent=selected?'Sélectionné':'Voir les quêtes';
+    indicator.className='seasonal-choice-indicator';
+    indicator.setAttribute('aria-hidden','true');
+    indicator.textContent=selected?'✓':'›';
+    if(ready||completed){
+     button.classList.add('has-mission-reward');
+     button.setAttribute('aria-description',ready?'Récompense à récupérer':'Quête terminée');
+    }
+    button.append(name,hint,indicator);
+    button.addEventListener('click',()=>{
+     selectedSeason=choice.key;seasonalStatus.textContent='';refresh();
+     choices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+    });
+    return button;
+   }));
+  }
+  if(!event)return;
+  getById('seasonalTitle').textContent=event.name;
+  getById('seasonalUntil').textContent='Jusqu’au '+dayLabel.format(event.end*86400000)+' inclus';
+  const prize=getById('seasonalPreview');
+  prize.replaceChildren(prizePreview({item:event.item}),prizePreview({item:event.accessory}));
+  const label=getById('seasonalPrize');
+  label.textContent=rewardLabel({items:[event.item,event.accessory]});
+  const quests=Object.entries(seasonalQuestTargets(event));
+  const finished=quests.filter(([id,target])=>season.progress[id]>=target).length;
+  const requirement=getById('seasonalQuestRequirement');
+  requirement.hidden=season.claimed&&alreadyOwned;
+  requirement.textContent='Termine les '+quests.length+' quêtes pour recevoir les objets.';
+  const missions=quests.map(([id,target])=>{
+   const points=event.bonus[id]?.points;
+   const row=document.createElement('li'),heading=document.createElement('h3');
+   heading.textContent=MISSIONS[id].name+' · '+season.progress[id]+' / '+target;
+   const detail=document.createElement('p');detail.textContent=MISSIONS[id].detail;
+   row.append(heading,detail);
+   if(points===undefined){
+    row.classList.toggle('mission-ready',season.progress[id]>=target);
+    return row;
+   }
+   const reward=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+   const claimable=seasonalBonusReady(season,event,id),claimed=season.bonusClaimed.includes(id);
+   reward.className='mission-reward';
+   label.textContent='Bonus · '+rewardLabel({points});
+   button.type='button';
+   button.textContent=claimed?'Reçu':'Recevoir';
+   if(!claimed)button.setAttribute('aria-label','Recevoir la récompense · '+MISSIONS[id].name);
+   button.disabled=working||!claimable;
+   button.addEventListener('click',()=>award('seasonal-bonus:'+event.key+':'+id));
+   row.classList.toggle('mission-ready',claimable);
+   reward.append(label,button);row.append(reward);
+   return row;
+  });
+  getById('seasonalMissions').replaceChildren(...missions);
+  const claim=getById('seasonalClaim');
+  claim.onclick=()=>award('seasonal:'+event.key);
+  claim.disabled=working||!ready;
+  claim.textContent=season.claimed&&alreadyOwned?'Récompenses reçues':finished<quests.length?finished+' / '+quests.length+' quêtes terminées':ready&&items.length===1
+   ?alreadyOwned?'Recevoir les points':items[0]===event.accessory?'Recevoir l’accessoire':'Recevoir la décoration'
+   :'Recevoir les objets';
+ }
+
  function refresh() {
   const house = getHouse();
   if (!house) return;
 
-  const today = localDay();
+  const now=Date.now(),today=localDay(now),events=seasonalEventsAt(now);
   const daily = house.daily?.day === today
       ? house.daily
       : normalizeDaily(house.daily, house.pets[0].id);
   const missionIds = dailyMissionIds(daily.day,daily.rotationVersion);
   const claimable = missionIds.filter(id => canClaimDaily(daily, id));
+  refreshSeasonal(daily,events,house.owned);
   const count = claimable.length;
   const label = 'Missions et roue de la chance';
   const rewards = count === 1 ? '1 récompense à récupérer' : count + ' récompenses à récupérer';
@@ -350,8 +454,10 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
    return;
   }
 
+  const seasonal=id==='seasonal'||id?.startsWith('seasonal:')||id?.startsWith('seasonal-bonus:');
+  const message=seasonal?seasonalStatus:status;
   working = true;
-  status.textContent = '';
+  message.textContent = '';
 
   refresh();
 
@@ -365,11 +471,11 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
    lastSpin = update.spin ?? { day: -1 };
 
    if (id) {
-    status.textContent = update.reward
+    message.textContent = update.reward
         ? 'Récompense reçue · ' +
         rewardLabel(update.reward)
-        : 'Cette récompense a déjà été reçue ' +
-        'ou la mission est encore en cours.';
+        : seasonal?'Cette récompense n’est plus disponible.':
+         'Cette récompense a déjà été reçue ou la mission est encore en cours.';
 
    } else if (update.reward) {
     drawWheel(lastSpin.day, lastSpin);
@@ -397,7 +503,7 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
    }
 
   } catch {
-   status.textContent =
+   message.textContent =
        'Impossible d’enregistrer la récompense. ' +
        'Réessaie dans un instant.';
 
@@ -467,6 +573,13 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
      'click',
      () => award(null)
  );
+ seasonalButton.addEventListener('click',()=>{
+  if(!getHouse()||seasonalButton.hidden||seasonalDialog.open)return;
+  seasonalStatus.textContent='';
+  openModal(seasonalDialog);
+  seasonalDialog.scrollTop=0;
+  refresh();
+ });
 
  return {refresh,requestAutoOpen,tryAutoOpen,isBusy:()=>working||spinning};
 }

@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f5f2e9"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Animéo">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob: https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=selection-3d">
-<link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=album">
-<link rel="stylesheet" href="./css/shop.css?rev=jouets">
+<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=activites-place">
+<link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=raccourcis-evenement">
+<link rel="stylesheet" href="./css/shop.css?rev=apercu-agrandi">
 <link rel="stylesheet" href="./css/kitchen.css?rev=recettes">
-<link rel="stylesheet" href="./css/profile-map.css?rev=xp-fenetre">
+<link rel="stylesheet" href="./css/profile-map.css?rev=actions-lieux">
 <link rel="stylesheet" href="./css/contests.css?rev=titre-concours">
 <title>Animéo • Marlex Studio</title>
 </head>
@@ -22,6 +22,7 @@
   <symbol id="ui-camera" viewBox="0 0 24 24"><path d="M8 6l1.5-2h5L16 6h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="3.5"/></symbol>
   <symbol id="ui-photos" viewBox="0 0 24 24"><rect x="3" y="5" width="17" height="14" rx="2"/><path d="m3 16 4.5-4.5L12 16l2.5-2.5L20 19"/><circle cx="15.5" cy="9.5" r="1"/></symbol>
   <symbol id="ui-tasks" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5a3 3 0 0 1 6 0v2H9zM8.5 13l2.2 2.2 4.8-4.8M9 18h6"/></symbol>
+  <symbol id="ui-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12m0-12H8.5A2.5 2.5 0 1 1 11 5.2Zm0 0h3.5A2.5 2.5 0 1 0 13 5.2Z"/></symbol>
   <symbol id="ui-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="ui-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="ui-home" viewBox="0 0 24 24"><path d="m3 11 9-7 9 7M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></symbol>
@@ -39,7 +40,7 @@
   <symbol id="ui-sofa" viewBox="0 0 24 24"><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3M5 18v2m14-2v2M5 18h14a2 2 0 0 0 2-2v-3a2 2 0 0 0-4 0v1H7v-1a2 2 0 0 0-4 0v3a2 2 0 0 0 2 2Z"/></symbol>
 </svg>
 <main class="shell">
-<header class="top"><div class="brand"><img class="mark" src="./assets/icon-192.png" width="37" height="37" alt=""><div><strong>Animéo</strong><small>Marlex Studio</small></div></div><div class="top-tools"><button id="dailyOpen" class="icon" type="button" aria-label="Missions et roue de la chance" title="Missions et roue de la chance" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-tasks"></use></svg></button><button id="albumOpen" class="icon" type="button" aria-label="Album photo" title="Album photo" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-photos"></use></svg></button><button id="settingsOpen" class="icon settings-button" type="button" aria-label="Paramètres" title="Paramètres" hidden><svg class="settings-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.8 2.6h4.4l.52 2.38 1.48.86 2.32-.75 2.2 3.82-1.8 1.63v1.72l1.8 1.64-2.2 3.81-2.32-.75-1.48.86-.52 2.38H9.8l-.52-2.38-1.48-.86-2.32.75-2.2-3.81 1.8-1.64v-1.72l-1.8-1.63 2.2-3.82 2.32.75 1.48-.86z" transform="translate(0 1.05)"/><circle cx="12" cy="12.25" r="3.25"/></svg></button></div></header>
+<header class="top"><div class="brand"><img class="mark" src="./assets/icon-192.png" width="37" height="37" alt=""><div><strong>Animéo</strong><small>Marlex Studio</small></div></div><div class="top-tools"><button id="dailyOpen" class="icon" type="button" aria-label="Missions et roue de la chance" title="Missions et roue de la chance" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-tasks"></use></svg></button><button id="seasonalOpen" class="icon" type="button" aria-label="Quêtes d’événement" title="Quêtes d’événement" aria-controls="seasonalDialog" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-gift"></use></svg></button><button id="albumOpen" class="icon" type="button" aria-label="Album photo" title="Album photo" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-photos"></use></svg></button><button id="settingsOpen" class="icon settings-button" type="button" aria-label="Paramètres" title="Paramètres" hidden><svg class="settings-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.8 2.6h4.4l.52 2.38 1.48.86 2.32-.75 2.2 3.82-1.8 1.63v1.72l1.8 1.64-2.2 3.81-2.32-.75-1.48.86-.52 2.38H9.8l-.52-2.38-1.48-.86-2.32.75-2.2-3.81 1.8-1.64v-1.72l-1.8-1.63 2.2-3.82 2.32.75 1.48-.86z" transform="translate(0 1.05)"/><circle cx="12" cy="12.25" r="3.25"/></svg></button></div></header>
 <section id="install" class="panel install-screen" aria-labelledby="installTitle" hidden>
   <div class="install-art">
     <img src="./assets/install-welcome.jpg?v=12" width="1536" height="1024" alt="Un chat noir et un jeune golden retriever dans un salon chaleureux" class="install-hero-image">
@@ -97,15 +98,6 @@
 </div>
  <p id="fullscreenStatus" class="gesture-hint" hidden>La vue agrandie remplit l’espace disponible. Les barres du navigateur peuvent rester visibles.</p>
 <div id="carePanel" class="care-panel" hidden><div class="care-top"><span id="careLabel"></span><strong id="carePercent"></strong></div><progress id="careProgress" max="100" value="0" aria-label="Progression de l’interaction"></progress><button id="careCancel" type="button">Annuler</button></div>
-<div id="cityActivities" class="city-activities" role="group" aria-label="Activités sur place" hidden>
- <button id="cityGroupPlay" class="call-button" type="button" hidden>Jouer entre compagnons</button>
- <div id="cityVisitorChoices" class="city-visitor-choices" role="group" aria-labelledby="cityVisitorTitle" hidden>
-  <strong id="cityVisitorTitle">Jouer avec</strong>
-  <div id="cityVisitorButtons"></div>
- </div>
- <button class="call-button" type="button" data-action="city-water" hidden>Se baigner</button>
- <button class="call-button" type="button" data-action="city-fountain" hidden>Regarder la fontaine</button>
-</div>
 <div id="cleanlinessPanel" class="cleanliness-panel" hidden>
  <div><strong id="cleanlinessCount"></strong><small id="cleanlinessStatus"></small></div>
  <button class="call-button" id="cleanNearest" type="button">Ramasser</button>
@@ -145,15 +137,36 @@
 <div class="actions-title"><h2>Interagir</h2><button class="call-button" data-action="call">Appeler <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-call"></use></svg></button></div>
 <div class="actions"><button data-action="food"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-food"></use></svg>Nourrir</button><button data-action="water"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-water"></use></svg>Donner à boire</button><button data-action="play"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-play"></use></svg><span class="action-label" id="playLabel">Jouer</span></button><button data-action="love"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-love"></use></svg><span class="action-label" id="loveLabel">Câliner</span></button><button data-action="sleep" id="sleepButton"><svg id="sleepIcon" class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-sleep"></use></svg><span class="action-label" id="sleepLabel">Repos</span></button><button data-action="wash"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-wash"></use></svg><span class="action-label" id="washLabel">Toilette</span></button></div>
 <div id="roomActionHome"><div class="room-actions" id="roomActions" role="group" aria-label="Activités du compagnon">
+ <div id="cityActivities" class="city-activities" role="group" aria-labelledby="cityActivitiesTitle" hidden>
+  <h3 id="cityActivitiesTitle"></h3>
+  <button class="call-button" type="button" data-action="city-pond" hidden>Observer l’étang</button>
+  <button class="call-button" type="button" data-action="city-fountain" hidden>Regarder la fontaine</button>
+  <button class="call-button" type="button" data-action="city-shells" hidden>Explorer les coquillages</button>
+  <button class="call-button" type="button" data-action="city-water" hidden>Se baigner</button>
+  <button id="cityGroupPlay" class="call-button" type="button" hidden>Jouer entre compagnons</button>
+  <div id="cityVisitorChoices" class="city-visitor-choices" role="group" aria-labelledby="cityVisitorTitle" hidden>
+   <strong id="cityVisitorTitle">Jouer avec</strong>
+   <div id="cityVisitorButtons"></div>
+  </div>
+ </div>
  <button class="call-button" data-action="carton">Carton</button>
  <button class="call-button" data-action="cushion">Coussin</button>
  <button class="call-button" data-action="window">Fenêtre</button>
  <button class="call-button" type="button" data-action="groupRoom" hidden>Rentrer tous au salon</button>
  <button class="call-button" type="button" data-action="groupGarden" hidden>Réunir au jardin</button>
+ <button class="call-button" type="button" id="groupCurrentCity" hidden></button>
+ <button class="call-button" type="button" id="watchFireworks" hidden>Regarder le feu d’artifice</button>
  <button class="call-button" id="trainingOpen" type="button">Dressage</button>
  <button class="call-button" id="contestOpen" type="button">Concours</button>
  <button class="call-button" data-action="petToy" type="button" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-play"></use></svg><span id="petToyLabel">Jouer avec le jouet</span></button>
- <button class="call-button" id="kitchenOpen" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-food"></use></svg>Ouvrir la cuisine</button>
+ <button class="call-button" id="kitchenOpen" type="button" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-food"></use></svg>Ouvrir la cuisine</button>
+ <button class="call-button" type="button" data-action="reading-nook" hidden>Se reposer dans le coin détente</button>
+ <button class="call-button" type="button" data-action="play-room" hidden>Explorer la salle de jeux</button>
+ <button class="call-button" type="button" data-action="wash" id="bathroomAction" hidden>Faire sa toilette dans la salle de bain</button>
+ <div class="garden-actions" id="gardenActions" role="group" aria-labelledby="gardenActionsTitle" hidden>
+  <h3 id="gardenActionsTitle">Jardin</h3>
+  <div id="gardenActionButtons"></div>
+ </div>
 </div></div>
 <section class="health-panel" id="healthPanel" aria-labelledby="healthTitle">
  <div class="health-heading"><h2 id="healthTitle">Santé</h2><strong id="healthValue"></strong></div>
@@ -229,7 +242,7 @@
 <div class="update-actions"><button class="primary" id="updateNow" type="button">Mettre à jour maintenant</button><button class="secondary" id="updateLater" type="button" autofocus>Plus tard</button></div>
 </dialog>
 <dialog id="profile" class="profile-dialog tab-dialog" aria-labelledby="profileTitle"><div class="tab-dialog-scroll"><form method="dialog" class="dialog-head"><h2 id="profileTitle">Fiche du compagnon</h2><button class="icon" aria-label="Fermer la fiche"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
-<div class="profile-hero"><div id="profileImage" class="animal-photo cat"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img id="profilePreview" src="./assets/cat-adoption.jpg" alt="Chat noir" width="1254" height="1254"></div><div><div id="profileSpecies" class="profile-species"></div><h3 id="profileName"></h3><div class="profile-tags"><span id="profileStage"></span><span id="profilePersonality"></span></div></div></div>
+<div class="profile-hero"><div id="profileImage" class="animal-photo cat"><span class="photo-fallback" aria-hidden="true"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-paw"></use></svg></span><img id="profilePreview" src="./assets/cat-adoption.jpg" alt="Chat noir" width="1254" height="1254"></div><div><div id="profileSpecies" class="profile-species"></div><h3 id="profileName"></h3><div class="profile-tags"><span id="profileStage"></span><span id="profilePersonality"></span><span id="profileLegendTitle" hidden></span></div></div></div>
 <dl class="profile-overview"><div><dt>Âge</dt><dd id="profileAge"></dd></div><div><dt>Lien affectif</dt><dd id="profileBond"></dd></div><div><dt>Énergie</dt><dd id="profileEnergy"></dd></div></dl>
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-love"></use></svg><span>Santé</span><strong id="profileHealthValue" class="fold-meta"></strong></summary><div class="fold-content"><progress id="profileHealth" max="100" value="100" aria-label="Santé du compagnon"></progress><p id="profileHealthText" class="muted"></p></div></details>
 <details class="dialog-fold"><summary><svg class="ui-icon profile-fold-icon" aria-hidden="true"><use href="#ui-paw"></use></svg><span>Identité et croissance</span></summary><div class="fold-content"><div class="profile-age"><small>Croissance</small><p id="profileAgeInfo" class="muted"></p><progress id="profileGrowth" max="100" value="0" aria-label="Croissance vers l’âge adulte"></progress><span id="profileGrowthLabel"></span></div><div class="profile-grid"><div><small>Sexe</small><strong id="profileSex"></strong></div><div><small>Pelage</small><strong id="profileCoat"></strong></div><div><small>Adoption</small><strong id="profileAdopted"></strong></div><div><small>Temps ensemble</small><strong id="profileDays"></strong></div><div><small>Taille adulte</small><strong id="profileSize"></strong></div></div></div></details>
@@ -242,6 +255,21 @@
 <details class="dialog-fold" id="profileMemorials" hidden><summary><span>En souvenir</span></summary><div class="fold-content"><ul id="memorialList" class="profile-training"></ul></div></details>
 <details class="dialog-fold" id="localAgeTest" hidden><summary><span>Test de croissance local</span></summary><div class="fold-content"><p class="muted">Avancer l’âge de cette sauvegarde de 30 jours de jeu pour vérifier la taille du modèle. Disponible uniquement en développement local.</p><button id="advanceAge" class="secondary" type="button">+ 1 mois simulé</button></div></details>
 </div></dialog>
+<dialog id="levelUpDialog" class="level-up-dialog" aria-labelledby="levelUpTitle" aria-describedby="levelUpName">
+ <form method="dialog" class="level-up-close"><button class="icon" aria-label="Fermer"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
+ <div class="level-up-medallion"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-trophy"></use></svg></div>
+ <p id="levelUpName" class="level-up-name"></p>
+ <h2 id="levelUpTitle"></h2>
+ <div id="levelUpDetail" class="level-up-detail">
+  <h3 id="levelUpRewardTitle"></h3>
+  <ul id="levelUpRewards"></ul>
+  <p id="levelUpRemaining" hidden></p>
+ </div>
+ <button id="levelUpEquip" type="button" class="secondary" hidden>Équiper le pendentif Aurore</button>
+ <button id="levelUpInstallBed" type="button" class="secondary" hidden>Installer le couchage Aurore</button>
+ <button id="levelUpPlaceTrophy" type="button" class="secondary" hidden>Poser le trophée au salon</button>
+ <form method="dialog"><button id="levelUpContinue" class="primary" autofocus>Continuer</button></form>
+</dialog>
 <dialog id="contests" class="contest-dialog tab-dialog" aria-labelledby="contestTitle">
  <div class="contest-panel">
  <form method="dialog" class="dialog-head"><h2 id="contestTitle">Concours</h2><button class="icon" aria-label="Fermer les concours"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button></form>
@@ -311,24 +339,10 @@
       <button id="finishViewObject" type="button" class="secondary" aria-pressed="false">Objet seul</button>
      </div>
      <div class="finish-canvas">
-      <canvas id="finishSample" width="420" height="240" tabindex="0" aria-label="Vue 3D de personnalisation" aria-describedby="finishPickHint"></canvas>
+      <canvas id="finishSample" width="640" height="480" tabindex="0" aria-label="Vue 3D de personnalisation" aria-describedby="finishPickHint"></canvas>
       <span id="finishPickMarker" class="finish-pick-marker" aria-hidden="true" hidden></span>
      </div>
      <p id="finishPickHint" class="finish-pick-hint">Touche un objet pour le choisir. Glisse pour tourner la vue.</p>
-     <div id="finishAngles" class="finish-camera-controls" role="group" aria-label="Commandes de la caméra">
-      <div class="finish-camera-step" role="group" aria-label="Rotation">
-      <button id="finishViewLeft" class="secondary" type="button" aria-label="Tourner la vue à gauche">←</button>
-      <button id="finishViewRight" class="secondary" type="button" aria-label="Tourner la vue à droite">→</button>
-      </div>
-      <div class="finish-camera-step" role="group" aria-label="Zoom">
-      <button id="finishViewMinus" class="secondary" type="button" aria-label="Éloigner la caméra">−</button>
-      <button id="finishViewPlus" class="secondary" type="button" aria-label="Rapprocher la caméra">+</button>
-      </div>
-      <div class="finish-camera-actions">
-      <button id="finishViewPan" class="secondary" type="button" aria-pressed="false">Déplacer</button>
-      <button id="finishViewReset" class="secondary" type="button">Recentrer</button>
-      </div>
-     </div>
      <p id="finishPreviewError" hidden>Aperçu 3D indisponible.</p>
      <figcaption>
       <span id="finishSampleLabel" aria-live="polite">Aperçu 3D</span>
@@ -422,6 +436,27 @@
   </details>
  </section>
  <p id="dailyStatus" class="muted" role="status"></p>
+</dialog>
+<dialog id="seasonalDialog" class="daily-dialog" aria-labelledby="seasonalDialogTitle">
+ <form method="dialog" class="dialog-head">
+  <h2 id="seasonalDialogTitle">Quêtes d’événement</h2>
+  <button class="icon" aria-label="Fermer les quêtes d’événement"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-close"></use></svg></button>
+ </form>
+ <p id="seasonalEmpty" class="muted daily-reset" hidden>Aucun événement en cours.</p>
+ <div id="seasonalPicker" class="seasonal-picker" hidden>
+  <p id="seasonalPickerLabel">Choisis un événement</p>
+  <div id="seasonalChoices" role="group" aria-labelledby="seasonalPickerLabel"></div>
+ </div>
+ <section id="seasonalEvent" class="seasonal-event" aria-labelledby="seasonalTitle" hidden>
+  <div class="seasonal-heading">
+   <div id="seasonalPreview"></div>
+   <div><h3 id="seasonalTitle"></h3><p id="seasonalUntil"></p><strong id="seasonalPrize"></strong></div>
+  </div>
+  <p id="seasonalQuestRequirement" class="muted daily-reset"></p>
+  <ul id="seasonalMissions" class="daily-missions"></ul>
+  <button id="seasonalClaim" type="button" class="primary">Recevoir les objets</button>
+ </section>
+ <p id="seasonalStatus" class="muted" role="status"></p>
 </dialog>
 <dialog id="photoAlbum" class="album-dialog" aria-labelledby="photoAlbumTitle">
  <form method="dialog" class="dialog-head">
@@ -35298,5 +35333,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?rev=xp-fenetre"></script>
+<script type="module" src="./js/main.js?rev=chapeau-agrandi"></script>
 </body></html>
