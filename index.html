@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob: https://*.workers.dev; object-src 'none'; base-uri 'self'; form-action 'self'">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./assets/icon.png"><link rel="apple-touch-icon" href="./assets/icon-192.png"><link rel="stylesheet" href="./css/app.css?rev=selection-3d">
 <link rel="stylesheet" href="./css/menu-palettes.css"><link rel="stylesheet" href="./css/daily-rewards.css?rev=album">
-<link rel="stylesheet" href="./css/shop.css?rev=palette-css">
+<link rel="stylesheet" href="./css/shop.css?rev=jouets">
 <link rel="stylesheet" href="./css/kitchen.css?rev=recettes">
 <link rel="stylesheet" href="./css/profile-map.css?rev=titre-concours">
 <link rel="stylesheet" href="./css/contests.css?rev=titre-concours">
@@ -152,6 +152,7 @@
  <button class="call-button" type="button" data-action="groupGarden" hidden>Réunir au jardin</button>
  <button class="call-button" id="trainingOpen" type="button">Dressage</button>
  <button class="call-button" id="contestOpen" type="button">Concours</button>
+ <button class="call-button" data-action="petToy" type="button" hidden><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-play"></use></svg><span id="petToyLabel">Jouer avec le jouet</span></button>
  <button class="call-button" id="kitchenOpen" type="button"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ui-food"></use></svg>Ouvrir la cuisine</button>
 </div></div>
 <section class="health-panel" id="healthPanel" aria-labelledby="healthTitle">
@@ -302,24 +303,31 @@
   <div id="shopItems" class="shop-product-grid"></div>
   <div id="shopCustomization" class="shop-customization" hidden>
    <div id="finishRooms" class="finish-rooms" role="group" aria-label="Pièce"></div>
-   <label class="finish-object">Objet ou surface <select id="finishObject"></select></label>
    <p id="finishLocked" class="finish-note" hidden>Construis cette pièce dans « Propriété et famille » pour la personnaliser.</p>
    <div id="finishEditor" class="finish-editor">
-    <label id="finishPartField" class="finish-object" hidden>Partie à modifier <select id="finishPart"></select></label>
     <figure class="finish-preview">
      <div class="finish-view-options" role="group" aria-label="Mode d’aperçu">
       <button id="finishViewRoom" type="button" class="secondary" aria-pressed="true">Dans la pièce</button>
       <button id="finishViewObject" type="button" class="secondary" aria-pressed="false">Objet seul</button>
      </div>
      <div class="finish-canvas">
-      <canvas id="finishSample" width="420" height="210" role="img" aria-label="Vue 3D de personnalisation" aria-describedby="finishPickHint"></canvas>
+      <canvas id="finishSample" width="420" height="240" tabindex="0" aria-label="Vue 3D de personnalisation" aria-describedby="finishPickHint"></canvas>
       <span id="finishPickMarker" class="finish-pick-marker" aria-hidden="true" hidden></span>
      </div>
-     <p id="finishPickHint" class="finish-pick-hint">Clique ou touche un meuble pour sélectionner la partie à modifier.</p>
-     <div id="finishAngles" class="finish-view-options" role="group" aria-label="Angle de la caméra">
+     <p id="finishPickHint" class="finish-pick-hint">Touche un objet pour le choisir. Glisse pour tourner la vue.</p>
+     <div id="finishAngles" class="finish-camera-controls" role="group" aria-label="Commandes de la caméra">
+      <div class="finish-camera-step" role="group" aria-label="Rotation">
       <button id="finishViewLeft" class="secondary" type="button" aria-label="Tourner la vue à gauche">←</button>
-      <button id="finishViewZoom" class="secondary" type="button" aria-pressed="false">Rapprocher</button>
       <button id="finishViewRight" class="secondary" type="button" aria-label="Tourner la vue à droite">→</button>
+      </div>
+      <div class="finish-camera-step" role="group" aria-label="Zoom">
+      <button id="finishViewMinus" class="secondary" type="button" aria-label="Éloigner la caméra">−</button>
+      <button id="finishViewPlus" class="secondary" type="button" aria-label="Rapprocher la caméra">+</button>
+      </div>
+      <div class="finish-camera-actions">
+      <button id="finishViewPan" class="secondary" type="button" aria-pressed="false">Déplacer</button>
+      <button id="finishViewReset" class="secondary" type="button">Recentrer</button>
+      </div>
      </div>
      <p id="finishPreviewError" hidden>Aperçu 3D indisponible.</p>
      <figcaption>
@@ -327,6 +335,11 @@
       <button id="finishCompare" class="secondary" type="button" aria-pressed="false">Voir l’original</button>
      </figcaption>
     </figure>
+    <details class="finish-manual">
+     <summary>Choisir dans la liste</summary>
+     <label class="finish-object">Objet ou surface <select id="finishObject"></select></label>
+     <label id="finishPartField" class="finish-object" hidden>Partie à modifier <select id="finishPart"></select></label>
+    </details>
     <fieldset class="finish-settings">
      <legend>Couleur</legend>
      <div id="finishPalette" class="finish-palette"></div>
@@ -35285,5 +35298,5 @@ ewq+D3KNElH3R7cmXWsj6NcD+XNvEYyDZs8/a5OBVtwSn9NrlL9OXdgnslhOYFy23RoqB4kk+uOBfN6k
 NejSCcLdLCst424sphgVFRVnOxJR9M2X9tsIIPM+bPqNFXXpDs3l5LYMhwoeYWB7cePvZlaFpY2F5CfHbYtz+11j1NaSWviSTEdPs+cUBilKyHElms7+RRcH
 7lq4UjyK6atGkdHnrhopSoni9f7feVrYFg7KSfgtpM+77fJUtwq0J+uIDg4/XKEvFJWka7wyf77HwA/ip7+UkTKm1e3QBet42v/TJ/o/c06mkA==
 </script>
-<script type="module" src="./js/main.js?rev=raycaster"></script>
+<script type="module" src="./js/main.js?rev=boutique-jouets"></script>
 </body></html>

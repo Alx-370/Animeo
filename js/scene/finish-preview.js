@@ -69,7 +69,7 @@ export function drawFinishPreview(renderer,canvas,room,id,selections){
  }
 }
 
-export function drawRoomPreview(world,canvas,{roomId,id,angle,zoom,values,saved,affected}){
+export function drawRoomPreview(world,canvas,{roomId,angle,pitch,zoom,focusId,panX,panZ,values,saved,affected}){
  const {renderer,scene,room}=world;
  const center=room.floor.position.x,halfWidth=room.width/2;
  const start=center-halfWidth+(room.kitchenStation?3.2:0);
@@ -81,21 +81,25 @@ export function drawRoomPreview(world,canvas,{roomId,id,angle,zoom,values,saved,
  }[roomId];
  const [x,width]=view;
  const aspect=canvas.width/canvas.height;
- const parts=room.finishes.parts.get(id)??[];
+ const parts=room.finishes.parts.get(focusId)??[];
  const focus=new T.Vector3(x,.85,-.35);
- if(zoom&&parts.length){
+ if(zoom>1&&parts.length){
   const bounds=new T.Box3();
   for(const {mesh} of parts){
    mesh.updateWorldMatrix(true,false);
    bounds.expandByObject(mesh);
   }
-  bounds.getCenter(focus);
-  if(roomId!=='salon')focus.x=x;
-  focus.y=Math.max(.65,focus.y);
+  const target=bounds.getCenter(new T.Vector3());
+  if(roomId!=='salon')target.x=x;
+  target.y=Math.max(.65,target.y);
+  focus.lerp(target,Math.min(1,(zoom-1)/1.2));
  }
- const radius=zoom?Math.max(width*.31,2.4):Math.max(width*.58,4.1);
+ const radius=Math.max(width*.58,4.1)/zoom;
+ focus.x=T.MathUtils.clamp(focus.x+panX,x-width/2,x+width/2);
+ focus.z=T.MathUtils.clamp(focus.z+panZ,-2.8,2.6);
  const camera=new T.OrthographicCamera(-radius,radius,radius/aspect,-radius/aspect,.05,60);
- camera.position.set(Math.min(center+halfWidth-.25,focus.x+Math.sin(angle)*13),7.8,focus.z+Math.cos(angle)*13);
+ const horizontal=15*Math.cos(pitch);
+ camera.position.set(Math.min(center+halfWidth-.25,focus.x+Math.sin(angle)*horizontal),focus.y+15*Math.sin(pitch),focus.z+Math.cos(angle)*horizontal);
  camera.lookAt(focus);
  try{
   for(const id of affected)room.finishes.apply(id,values);

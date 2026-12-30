@@ -1,4 +1,4 @@
-import {FINISH_TEXTURES,ROOM_FINISHES,finishPartOptions,normalizeRoomFinish,roomFinishObjects} from '../game/room-customization.js?rev=selection-3d';
+import {FINISH_TEXTURES,ROOM_FINISHES,finishPartOptions,normalizeRoomFinish,roomFinishObjects} from '../game/room-customization.js?rev=demarrage-1560';
 
 const PALETTE=[
  ['Lin','#dfd1b5'],['Sable','#be9b75'],['Terracotta','#bd745d'],['Rose poudré','#cb9faa'],
@@ -16,12 +16,17 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
  const status=byId('finishStatus'),discard=byId('finishDiscard');
  const part=byId('finishPart'),partField=byId('finishPartField');
  const roomView=byId('finishViewRoom'),objectView=byId('finishViewObject'),angles=byId('finishAngles');
- const left=byId('finishViewLeft'),right=byId('finishViewRight'),zoomButton=byId('finishViewZoom');
+ const left=byId('finishViewLeft'),right=byId('finishViewRight');
+ const zoomIn=byId('finishViewPlus'),zoomOut=byId('finishViewMinus'),recenter=byId('finishViewReset');
+ const panButton=byId('finishViewPan');
  /** @type {Map<string,string>} */
  const selectedObjects=new Map();
  const drafts=new Map();
- let roomId='salon',showOriginal=false,frame=0,mode='room',angle=0,zoom=false;
- let pickPreview=null,pointerStart=null;
+ let roomId='salon',showOriginal=false,frame=0,mode='room',angle=0,pitch=.49,zoom=1,focusId='';
+ let pickPreview=null,drag=null,suppressPick=false,pan=false,panX=0,panZ=0;
+ const touches=new Map();
+ let multiTouch=false;
+ const clamp=(value,min,max)=>Math.min(max,Math.max(min,value));
  const selectionKey=()=>part.value?item.value+':'+part.value:item.value;
  const saved=()=>getHouse().roomFinishes;
  function selections(){
@@ -59,7 +64,7 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   else drafts.set(key,value);
  }
  const rooms=Object.entries(ROOM_FINISHES).map(([id,{name}])=>{
-  const button=choice(name,()=>{roomId=id;render();});
+  const button=choice(name,()=>{roomId=id;resetCamera();render();});
   return [id,button];
  });
  byId('finishRooms').append(...rooms.map(([,button])=>button));
@@ -103,10 +108,15 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   roomView.setAttribute('aria-pressed',String(mode==='room'));
   objectView.setAttribute('aria-pressed',String(mode==='object'));
   angles.hidden=mode!=='room';
-  left.disabled=angle<=-2;
-  right.disabled=angle>=2;
-  zoomButton.setAttribute('aria-pressed',String(zoom));
-  zoomButton.textContent=zoom?'Vue large':'Rapprocher';
+  left.disabled=angle<=-.65;
+  right.disabled=angle>=.65;
+  zoomIn.disabled=zoom>=2.6;
+  zoomOut.disabled=zoom<=1;
+  recenter.disabled=angle===0&&pitch===.49&&zoom===1&&panX===0&&panZ===0;
+  panButton.setAttribute('aria-pressed',String(pan));
+  sample.style.touchAction=mode==='room'?'none':'pan-y';
+  pickHint.textContent=mode!=='room'?'Touche une partie de l’objet pour la choisir.':
+   'Touche pour sélectionner. À deux doigts, pince pour zoomer ou glisse pour déplacer la vue.';
   pickPreview=null;
   cancelAnimationFrame(frame);
   frame=requestAnimationFrame(()=>{
@@ -120,7 +130,7 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
      for(const [id] of finishPartOptions(key))delete values[key+':'+id];
     }
    }
-   pickPreview=drawPreview(sample,{mode,roomId,id:item.value,angle:angle*.18,zoom,values,affected});
+   pickPreview=drawPreview(sample,{mode,roomId,id:item.value,angle,pitch,zoom,focusId,panX,panZ,values,affected});
    sample.hidden=!pickPreview;
    pickHint.hidden=!pickPreview;
    previewError.hidden=Boolean(pickPreview);
@@ -157,14 +167,92 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   locked.hidden=!unavailable;
   selectItem(selection?.part);
  }
+ function resetCamera(){
+  angle=0;pitch=.49;zoom=1;focusId='';panX=0;panZ=0;pan=false;
+  marker.hidden=true;
+ }
+ function changeCamera(turn=0,tilt=0,scale=0,dx=0,dy=0){
+  if(mode!=='room')return;
+  const nextZoom=clamp(zoom+scale,1,2.6);
+  if(zoom===1&&nextZoom>1)focusId=item.value;
+  angle=clamp(angle+turn,-.65,.65);
+  pitch=clamp(pitch+tilt,.25,.78);
+  zoom=nextZoom;
+  panX=clamp(panX-dx*.044/zoom,-5,5);
+  panZ=clamp(panZ-dy*.066/zoom,-2.5,2.5);
+  marker.hidden=true;
+  refresh();
+ }
  sample.addEventListener('pointerdown',event=>{
-  pointerStart={x:event.clientX,y:event.clientY};
+  if(event.pointerType==='touch'&&mode==='room'){
+   if(touches.size===0)multiTouch=false;
+   touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+   if(touches.size>1){
+    multiTouch=true;
+    suppressPick=true;
+    drag=null;
+    return;
+   }
+  }
+  if(!event.isPrimary||event.button!==0)return;
+  suppressPick=false;
+  drag={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
  });
- sample.addEventListener('pointercancel',()=>{pointerStart=null;});
+ sample.addEventListener('pointermove',event=>{
+  if(touches.has(event.pointerId)){
+   const before=[...touches.values()];
+   touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+   if(multiTouch){
+    if(touches.size===2){
+     const [a,b]=before,[c,d]=touches.values();
+     const distance=Math.hypot(a.x-b.x,a.y-b.y);
+     const next=Math.hypot(c.x-d.x,c.y-d.y);
+     const scale=distance>=8?zoom*(next/distance-1):0;
+     changeCamera(0,0,scale,(c.x+d.x-a.x-b.x)/2,(c.y+d.y-a.y-b.y)/2);
+    }
+    return;
+   }
+  }
+  if(mode!=='room'||drag?.id!==event.pointerId)return;
+  const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<7)return;
+  if(!drag.moved&&!sample.hasPointerCapture(event.pointerId))sample.setPointerCapture(event.pointerId);
+  drag.moved=true;
+  drag.x=event.clientX;drag.y=event.clientY;
+  sample.parentElement.classList.add('is-dragging');
+  if(pan||event.shiftKey)changeCamera(0,0,0,dx,dy);
+  else changeCamera(-dx*.006,dy*.005);
+ });
+ function endDrag(event){
+  touches.delete(event.pointerId);
+  if(multiTouch){
+   suppressPick=true;
+   sample.parentElement.classList.remove('is-dragging');
+   return;
+  }
+  if(drag?.id!==event.pointerId)return;
+  suppressPick=drag.moved||event.type==='pointercancel';
+  drag=null;
+  sample.parentElement.classList.remove('is-dragging');
+ }
+ sample.addEventListener('pointerup',endDrag);
+ sample.addEventListener('pointercancel',endDrag);
+ sample.addEventListener('lostpointercapture',endDrag);
+ sample.addEventListener('wheel',event=>{
+  if(mode!=='room')return;
+  event.preventDefault();
+  changeCamera(0,0,event.deltaY<0?.2:-.2);
+ },{passive:false});
+ sample.addEventListener('keydown',event=>{
+  if(mode!=='room')return;
+  const command={ArrowLeft:[-.16],ArrowRight:[.16],ArrowUp:[0,.09],ArrowDown:[0,-.09],'+':[0,0,.4],'-':[0,0,-.4]}[event.key];
+  if(!command)return;
+  event.preventDefault();
+  const [turn=0,tilt=0,scale=0]=command;
+  changeCamera(turn,tilt,scale);
+ });
  sample.addEventListener('click',event=>{
-  const moved=pointerStart&&Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y)>9;
-  pointerStart=null;
-  if(!pickPreview||moved)return;
+  if(!pickPreview||suppressPick)return;
   const rect=sample.getBoundingClientRect();
   const x=(event.clientX-rect.left-sample.clientLeft)/sample.clientWidth;
   const y=(event.clientY-rect.top-sample.clientTop)/sample.clientHeight;
@@ -176,12 +264,13 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
    !isLocked(id,house)&&roomFinishObjects(id,house).some(([object])=>object===selection.id)
   );
   if(!destination)return;
-  const sameView=destination===roomId&&(!zoom||item.value===selection.id);
+  const sameView=destination===roomId;
   if(destination===roomId){
    item.value=selection.id;
    selectItem(selection.part);
   }else{
    roomId=destination;
+   resetCamera();
    render(selection);
   }
   if(sameView){
@@ -197,9 +286,15 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
  compare.addEventListener('click',()=>{showOriginal=!showOriginal;refresh();});
  roomView.addEventListener('click',()=>{marker.hidden=true;mode='room';refresh();});
  objectView.addEventListener('click',()=>{marker.hidden=true;mode='object';refresh();});
- left.addEventListener('click',()=>{marker.hidden=true;angle--;refresh();});
- right.addEventListener('click',()=>{marker.hidden=true;angle++;refresh();});
- zoomButton.addEventListener('click',()=>{marker.hidden=true;zoom=!zoom;refresh();});
+ left.addEventListener('click',()=>changeCamera(-.18));
+ right.addEventListener('click',()=>changeCamera(.18));
+ zoomIn.addEventListener('click',()=>changeCamera(0,0,.4));
+ zoomOut.addEventListener('click',()=>changeCamera(0,0,-.4));
+ panButton.addEventListener('click',()=>{
+  pan=!pan;
+  refresh();
+ });
+ recenter.addEventListener('click',()=>{resetCamera();refresh();});
  applyButton.addEventListener('click',()=>{
   if(!apply(selections(),new Set([...drafts.keys()].map(id=>id.split(':')[0]))))return;
   drafts.clear();
@@ -212,6 +307,10 @@ export function mountRoomCustomization({getHouse,getOriginalColor,inheritsFinish
   refresh();
  });
  discard.addEventListener('click',()=>{drafts.clear();showOriginal=false;refresh();});
- shop.addEventListener('close',()=>{if(!shop.open)drafts.clear();});
+ shop.addEventListener('close',()=>{
+  if(shop.open)return;
+  drafts.clear();touches.clear();drag=null;multiTouch=false;
+  sample.parentElement.classList.remove('is-dragging');
+ });
  return {render};
 }

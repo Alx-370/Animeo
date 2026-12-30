@@ -3,7 +3,7 @@ import {personalityOf} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
 import {GLTFLoader} from '../../vendor/addons/loaders/GLTFLoader.js';
 import {clone} from '../../vendor/addons/utils/SkeletonUtils.js';
-import {createCareClips} from './animations.js?v=13.17';
+import {createCareClips} from './animations.js?rev=litiere';
 import {coatFor,maneFor} from '../game/catalog.js?v=13.17';
 import {growth,ADULT_MODEL_LENGTH} from '../game/profile.js?v=13.17';
 import {downloadModel} from './model-download.js?v=13.17';
@@ -25,6 +25,7 @@ const CLIPS = {
  paw: ['Care_Paw', 'Idle'],
  shake: ['Care_Shake', 'Idle'],
  sit: ['Sit', 'Idle'],
+ litter: ['Care_Litter'],
  sniff: ['Garden_Sniff', 'Idle'],
  lie: ['Care_Lie'],
  sleep: ['Care_Sleep', 'Sit'],
@@ -766,7 +767,8 @@ export function rigPlay(rig, state) {
 
  const once =
      state === 'lie' ||
-     state === 'rise';
+     state === 'rise' ||
+     state === 'litter';
 
  next.reset().setLoop(
      once ? T.LoopOnce : T.LoopRepeat,

@@ -1,5 +1,5 @@
 
-import { read } from './storage.js?v=13.17';
+import { read, openDailyOnce } from './storage.js?rev=missions-connexion';
 
 import {
  MISSIONS,
@@ -41,7 +41,7 @@ function prizePreview(prize) {
  return points;
 }
 
-export function mountDaily({ getHouse, openModal, commit }) {
+export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
  const dialog = getById('dailyDialog');
  const list = getById('dailyMissions');
  const wheel = getById('dailyWheel');
@@ -411,35 +411,53 @@ export function mountDaily({ getHouse, openModal, commit }) {
  // OUVERTURE DES MISSIONS QUOTIDIENNES
  // ==========================================
 
- openButton.addEventListener(
-     'click',
-     async () => {
-      if (!getHouse()) {
-       return;
-      }
+ let requestedDay=null,handledDay=-1,checking=false;
 
-      openModal(dialog);
-
-      status.textContent = '';
-      loading = true;
-
-      refresh();
-
-      try {
-       lastSpin = await read('daily-wheel') ?? {
-        day: -1
-       };
-
-      } catch {
-       lastSpin = undefined;
-
-      } finally {
-       loading = false;
-
-       refresh();
-      }
-     }
- );
+ function open(){
+  if(!getHouse()||dialog.open)return false;
+  openModal(dialog);
+  dialog.scrollTop=0;
+  status.textContent='';
+  loading=true;
+  refresh();
+  void read('daily-wheel').then(spin=>{lastSpin=spin??{day:-1};},()=>{lastSpin=undefined;}).finally(()=>{
+   loading=false;
+   refresh();
+  });
+  return true;
+ }
+ async function tryAutoOpen(){
+  if(requestedDay===null||checking||!canAutoOpen())return;
+  const day=requestedDay;
+  if(day<=handledDay){requestedDay=null;return;}
+  checking=true;
+  try{
+   const handled=await openDailyOnce(day,()=>{
+    if(requestedDay!==day||!canAutoOpen())return false;
+    if(!open())return false;
+    handledDay=day;
+    return true;
+   });
+   if(handled)handledDay=Math.max(handledDay,day);
+  }catch{
+   if(requestedDay===day&&canAutoOpen()&&open())handledDay=day;
+  }finally{
+   checking=false;
+   if(requestedDay!==null&&requestedDay<=handledDay)requestedDay=null;
+  }
+ }
+ function requestAutoOpen(){
+  const day=localDay();
+  if(day>handledDay)requestedDay=day;
+  void tryAutoOpen();
+ }
+ openButton.addEventListener('click',()=>{
+  if(!open())return;
+  const day=localDay();
+  handledDay=Math.max(handledDay,day);
+  if(requestedDay!==null&&requestedDay<=day)requestedDay=null;
+  void openDailyOnce(day,()=>true).catch(()=>{});
+ });
 
  // ==========================================
  // ÉVÉNEMENTS
@@ -450,5 +468,5 @@ export function mountDaily({ getHouse, openModal, commit }) {
      () => award(null)
  );
 
- return { refresh, isBusy:()=>working||spinning };
+ return {refresh,requestAutoOpen,tryAutoOpen,isBusy:()=>working||spinning};
 }

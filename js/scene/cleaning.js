@@ -1,10 +1,13 @@
 
 import * as T from '../../vendor/three.module.js';
-import {isLitterWaste} from '../game/cleanliness.js?v=13.17';
+import {RoundedBoxGeometry} from '../../vendor/addons/geometries/RoundedBoxGeometry.js';
+import {isLitterWaste} from '../game/cleanliness.js?rev=sommeil';
 import {nearestFree} from './navigation.js?v=13.17';
+import {tagFinish} from './room-finishes.js?rev=selection-3d';
 
-const LITTER = {
+export const LITTER = {
  x: -3.16,
+ y: .015,
  z: 2.86
 };
 
@@ -147,6 +150,44 @@ function scoopJaw(group, side) {
  group.add(jaw);
 }
 
+function buildLitterTray(group) {
+ const rounded=(part, color, w, h, d, radius, x, y, z)=>{
+  const mesh=shape(group,new RoundedBoxGeometry(w,h,d,3,radius),color,x,y,z);
+  return tagFinish(mesh,'litter-tray',part,part==='body');
+ };
+ // A low entrance lets cats step in from the textured mat.
+ rounded('mat','#a5b3a5',1.04,.024,.24,.011,0,.012,.27);
+ for(let i=0;i<5;i++){
+  rounded('mat','#82968b',.86,.008,.009,.003,0,.025,.18+i*.044);
+ }
+ rounded('body','#54746b',.94,.075,.59,.035,0,.043,0);
+ rounded('body','#78988b',.91,.158,.073,.028,0,.103,-.261);
+ for(const x of [-.429,.429]){
+  rounded('body','#78988b',.073,.148,.55,.028,x,.100,-.006);
+  rounded('rim','#d3ded2',.074,.042,.56,.019,x,.176,-.007);
+ }
+ rounded('body','#78988b',.85,.073,.069,.023,0,.067,.257);
+ rounded('rim','#d3ded2',.87,.043,.076,.018,0,.182,-.260);
+ rounded('rim','#d3ded2',.80,.030,.070,.013,0,.103,.257);
+ rounded('sand','#d5c09b',.80,.042,.46,.020,0,.095,0);
+
+ const geometry=new T.IcosahedronGeometry(1,0);
+ const transform=new T.Object3D();
+ for(const [tone,color] of ['#eadab8','#c0aa83','#d6c39b'].entries()){
+  const grains=new T.InstancedMesh(geometry,material(color),60);
+  for(let i=0;i<grains.count;i++){
+   const index=i*3+tone;
+   transform.position.set(Math.sin(index*41.7)*.378,.121,Math.sin(index*56.1)*.211);
+   transform.scale.set(.008+.003*(index%3),.004,.007+.003*((index+1)%3));
+   transform.rotation.y=index*2.39;
+   transform.updateMatrix();
+   grains.setMatrixAt(i,transform.matrix);
+  }
+  grains.receiveShadow=true;
+  group.add(tagFinish(grains,'litter-tray','sand',false));
+ }
+}
+
 // ==========================================
 // CREATION DES ACCESSOIRES DE NETTOYAGE
 // ==========================================
@@ -159,50 +200,7 @@ export function createCleaningItem(id) {
  // Bac à litière.
 
  if (id === 'litter-tray') {
-  box(
-      group, '#688d83',
-      .88, .085, .58,
-      0, .045, 0
-  );
-
-  box(
-      group, '#d8c49d',
-      .76, .045, .45,
-      0, .10, 0
-  );
-
-  for (const x of [-.41, .41]) {
-   box(
-       group, '#729a8f',
-       .065, .16, .58,
-       x, .09, 0
-   );
-  }
-
-  for (const z of [-.26, .26]) {
-   box(
-       group, '#729a8f',
-       .77,
-       z < 0 ? .16 : .09,
-       .06,
-       0,
-       z < 0 ? .09 : .055,
-       z
-   );
-  }
-
-  for (let i = 0; i < 14; i++) {
-   box(
-       group,
-       i % 2 ? '#e7d6b1' : '#c3ab84',
-       .022,
-       .008,
-       .015,
-       -.29 + (i % 7) * .095,
-       .126,
-       -.13 + Math.floor(i / 7) * .25
-   );
-  }
+  buildLitterTray(group);
 
   // Pince de ramassage.
 
@@ -699,19 +697,6 @@ export class WasteDisplay {
       this.outside
   );
 
-  this.litter =
-      createCleaningItem('litter-tray');
-
-  this.litter.position.set(
-      LITTER.x,
-      .015,
-      LITTER.z
-  );
-
-  this.room.add(this.litter);
-
-  this.litter.visible = false;
-
   this.markers = new Map();
  }
 
@@ -725,12 +710,10 @@ export class WasteDisplay {
  // Actualisation des déjections.
 
  update(house, area, dispose) {
-  this.litter.visible =
-      house.equipped.includes('litter-tray');
-
   const wanted = new Set();
 
   for (const drop of house.cleanliness?.drops ?? []) {
+   if(drop.pendingLitter)continue;
    const key =
        drop.area + ':' + drop.slot;
 
@@ -780,13 +763,14 @@ export class WasteDisplay {
    // Positionnement dans le bac à litière.
 
    if (isLitterWaste(house, drop)) {
+    const position=area('room')?.litterTray?.position??LITTER;
     marker.position.set(
-        LITTER.x +
+        position.x +
         (drop.slot % 3 - 1) * .225,
 
-        .148,
+        position.y+.133,
 
-        LITTER.z +
+        position.z +
         (drop.slot < 3 ? -.10 : .11)
     );
 

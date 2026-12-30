@@ -1,5 +1,6 @@
 import {isUnavailable} from './health.js?v=13.17';
 import {update} from './pet.js?v=13.17';
+import {itemById} from './catalog.js?rev=jouets';
 
 /** @type {Record<string, {log: string, effects: Record<string, number>}>} */
 const ACTIVITIES={
@@ -15,6 +16,16 @@ const ACTIVITIES={
 
 export function completeCityActivity(pet,kind,now=Date.now(),equipped=[]){
  const activity=Object.hasOwn(ACTIVITIES,kind)?ACTIVITIES[kind]:null;
+ return completeActivity(pet,activity,now,equipped);
+}
+
+export function completeToyPlay(pet,id,now=Date.now(),equipped=[]){
+ const item=itemById(id);
+ if(!item?.toy||item.toy.species!==pet?.species||!equipped.includes(id)||pet.needs.sleep<12)return null;
+ return completeActivity(pet,{log:'a joué avec son jouet.',effects:{play:item.toy.joy,sleep:-3}},now,equipped);
+}
+
+function completeActivity(pet,activity,now,equipped){
  if(!activity||!pet||isUnavailable(pet)||pet.resting)return null;
  update(pet,now,equipped);
  /** @type {Record<string, number>} */

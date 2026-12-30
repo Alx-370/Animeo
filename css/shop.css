@@ -99,6 +99,7 @@
 
 .shop-dialog .shop-catalog { padding: 16px 0 0; margin-inline: var(--shop-gutter); border: 0; }
 .shop-catalog h3 { margin: 0 0 9px; font-size: 17px; line-height: 1.2; }
+.shop-toy-heading { grid-column: 1 / -1; margin: 4px 0 0; font-size: 14px; color: var(--muted); }
 .shop-product-grid { display: grid; gap: 8px; min-width: 0; }
 #shopProperty > div { display: grid; min-width: 0; }
 
@@ -170,11 +171,33 @@
   margin-bottom: 5px;
 }
 .finish-view-options + figcaption { margin-top: 0; }
-.finish-pick-hint + .finish-view-options {
-  justify-content: flex-end;
-  margin: 4px 0 0;
-}
 .finish-preview .finish-view-options button { min-width: 44px; }
+.finish-camera-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.finish-camera-step, .finish-camera-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+.finish-camera-step {
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.finish-camera-actions { grid-column: 1 / -1; gap: 6px; }
+.shop-customization .finish-camera-controls button { width: 100%; }
+.finish-camera-step button { font-size: 17px; }
+.finish-manual {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.finish-manual summary { min-height: 28px; cursor: pointer; font-size: 13px; font-weight: 700; }
 .finish-preview canvas {
   display: block;
   width: 100%;
@@ -186,6 +209,7 @@
   touch-action: pan-y;
 }
 .finish-canvas { position: relative; }
+.finish-canvas.is-dragging canvas { cursor: grabbing; }
 .finish-pick-marker {
   position: absolute;
   width: 18px;

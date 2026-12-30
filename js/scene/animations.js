@@ -47,5 +47,18 @@ export function createCareClips(model,species){
  const lie=clip('Care_Lie',1.45,poseTracks([0,.35,.85,1.45],[0,.18,.82,1]));
  const sleep=clip('Care_Sleep',3.6,poseTracks([0,.9,1.8,2.7,3.6],[1,1,1,1,1],true));
  const rise=clip('Care_Rise',1.1,poseTracks([0,.23,.7,1.1],[1,.85,.25,0]));
- return [eat,happy,paw,shake,held,lie,sleep,rise,sniff];
+ const clips=[eat,happy,paw,shake,held,lie,sleep,rise,sniff];
+ if(!dog){
+  const times=[0,.34,1.10,1.48],weights=[0,1,1,0];
+  const squat={
+   Spine:.08,Chest:-.06,Tail1:-.7,Tail2:-.24,
+   Hind_Upper_L:-.30,Hind_Upper_R:-.30,Hind_Lower_L:.58,Hind_Lower_R:.58,
+   Hind_Pastern_L:-.39,Hind_Pastern_R:-.39
+  };
+  clips.push(clip('Care_Litter',1.48,[
+   ...Object.entries(squat).map(([name,value])=>rotation(name,weights.map(weight=>value*weight),times)),
+   translation('Hips',[0,-.055,-.055,0],times)
+  ]));
+ }
+ return clips;
 }

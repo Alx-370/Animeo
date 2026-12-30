@@ -1,5 +1,5 @@
 
-import {normalizeRoomFinishes} from './room-customization.js?rev=selection-3d';
+import {normalizeRoomFinishes} from './room-customization.js?rev=demarrage-1560';
 
 import {
  createPet,
@@ -27,13 +27,13 @@ import {
  itemById,
  accessoryFits,
  capacity
-} from './catalog.js?v=13.17';
+} from './catalog.js?rev=jouets';
 
 import {
  normalizeCleanliness,
  updateCleanliness,
  wasteRisk
-} from './cleanliness.js?v=13.17';
+} from './cleanliness.js?rev=sommeil';
 
 import {
  advanceHealth,
@@ -242,6 +242,13 @@ export function normalizeHouse(input) {
    }
   }
  }
+ const toySpecies=new Set();
+ for(let i=0;i<equipped.length;i++){
+  const species=itemById(equipped[i])?.toy?.species;
+  if(!species)continue;
+  if(toySpecies.has(species))equipped.splice(i--,1);
+  else toySpecies.add(species);
+ }
 
  // Gestion des anciens compagnons.
 
@@ -346,9 +353,10 @@ export function activePet(h) {
 export function updateHouse(
     h,
     now = Date.now(),
-    random = Math.random
+    random = Math.random,
+    sleepingPets
 ) {
- updateCleanliness(h, now);
+ updateCleanliness(h, now, sleepingPets);
 
  for (const pet of h.pets) {
   if (isDeceased(pet)) {
@@ -552,6 +560,8 @@ function equipItem(h, key) {
       id => !itemById(id)?.ball
   );
  }
+ const toy=itemById(key)?.toy;
+ if(toy)h.equipped=h.equipped.filter(id=>itemById(id)?.toy?.species!==toy.species);
 
  h.equipped.push(key);
 }

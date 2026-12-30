@@ -1,25 +1,25 @@
 import {roamDelay} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
-import {createRoom,createGarden,createToyBall} from './room.js?rev=selection-3d';
+import {createRoom,createGarden,createToyBall} from './room.js?rev=finitions-jouets';
 import {cityAreaName,createCityArea} from './city-areas.js';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
 import {RoomLighting} from './lighting.js?v=13.17';
 import {OutdoorWeather,WEATHER_LABELS} from './weather.js?v=13.17';
 import {encodePhoto} from './scene-photo.js?v=13.17';
 import {CareEffects} from './care-effects.js?rev=gouttes-douche';
-import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?v=13.17';
+import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?rev=litiere';
 import {growth} from '../game/profile.js?v=13.17';
 import {ballScale,gripPosition,approachDistance} from './ball.js?v=13.17';
 import {nearestBrushSample} from './grooming.js?v=13.17';
-import {SocialPlay} from './social-play.js?rev=jeux-ville-groupe';
+import {SocialPlay} from './social-play.js?rev=litiere-visite';
 import {petRadius,petObstacles,canMoveBetweenPets} from './animal-avoidance.js?v=13.17';
 import {clearSegment,floorPath,nearestFree} from './navigation.js?v=13.17';
 import {feedingTarget,applyFeedingPose,snapshotFeedingPose,restoreFeedingPose} from './feeding.js?v=13.17';
 import {OUTING_XP} from '../game/household.js?v=13.17';
 import {isDeceased,isUnavailable} from '../game/health.js?v=13.17';
-import {ballFor,COATS,coatFor,PONY_MANES} from '../game/catalog.js?v=13.17';
+import {ballFor,COATS,coatFor,ITEMS,PONY_MANES,toyFor} from '../game/catalog.js?rev=jouets';
 import {createPet} from '../game/pet.js?v=13.17';
-import {WasteDisplay} from './cleaning.js?v=13.17';
+import {WasteDisplay} from './cleaning.js?rev=litiere-visite';
 import {applyCoatDirt,coatDirtLevels} from './coat-dirt.js?v=13.17';
 import {setContestRibbonHidden,syncAccessories} from './accessories.js?v=13.17';
 import {createContestArena} from './contest-arena.js?rev=rubans-portes';
@@ -48,11 +48,15 @@ const FURNITURE={
  'city-shells':['Vers les coquillages…','Il renifle les coquillages.',3,'sniff'],
  'city-water':['Vers le bord de l’eau…','Il barbote dans les petites vagues !',4,'happy']
 };
+for(const item of ITEMS){
+ if(item.toy)FURNITURE[item.id]=['Il rejoint son jouet…',item.toy.message,3.2,item.toy.pose];
+}
 
 export class AnimalScene {
  constructor(host,callbacks={},house={}){
   this.host=host;this.callbacks=callbacks;this.disposed=false;this.ready=false;this.paused=false;
   this.equipped=house.equipped||[];
+  this.finishSelections=house.roomFinishes??{};
   this.angle=-.35;this.radius=4.05;this.overview=false;this.center=new T.Vector3(0,.60,.48);this.cameraOffset=new T.Vector3();this.state='idle';this.idleFor=5;this.action=null;this.drag=null;this.resting=false;this.growth={factor:1,headFactor:1};this.rigs=[];this.friendships=house.friendships||[];this.templates=new Map();this.pets=[];this.route=[];this.expansion=house.expansion||0;this.social=new SocialPlay();
   this.canvas=document.createElement('canvas');
   this.canvas.style.display='block';
@@ -134,17 +138,20 @@ export class AnimalScene {
   const old=this.room,oldGarden=this.garden;
   let nextGarden,nextGardenBall;
   try{
-   if(oldGarden&&house.expansion!==this.expansion)nextGarden=createGarden(staging,{expansion:house.expansion,equipped:house.equipped});
+   const toysChanged=['cat','dog','pony'].some(species=>toyFor(this.equipped,species)?.id!==toyFor(house.equipped,species)?.id);
+   if(oldGarden&&(house.expansion!==this.expansion||toysChanged))nextGarden=createGarden(staging,{expansion:house.expansion,equipped:house.equipped,roomFinishes:house.roomFinishes});
    else if(oldGarden&&ballFor(this.equipped).body!==ballFor(house.equipped).body)nextGardenBall=createToyBall(house.equipped);
   }
   catch(e){next.finishes.dispose();this.disposeObject(staging);throw e;}
-  if(nextGarden){nextGarden.ball.position.copy(oldGarden.ball.position);this.scene.add(nextGarden.group);oldGarden.group.removeFromParent();this.garden=nextGarden;this.disposeObject(oldGarden.group);}
+  this.stopLitterVisit();
+  if(nextGarden){nextGarden.ball.position.copy(oldGarden.ball.position);nextGarden.ball.rotation.copy(oldGarden.ball.rotation);nextGarden.ball.scale.copy(oldGarden.ball.scale);this.scene.add(nextGarden.group);oldGarden.group.removeFromParent();this.garden=nextGarden;oldGarden.finishes.dispose();this.disposeObject(oldGarden.group);}
   if(nextGardenBall){
    const oldBall=this.garden.ball;
    nextGardenBall.position.copy(oldBall.position);nextGardenBall.scale.copy(oldBall.scale);
    this.garden.group.add(nextGardenBall);oldBall.removeFromParent();this.disposeObject(oldBall);this.garden.ball=nextGardenBall;
   }
   this.equipped=house.equipped;
+  this.finishSelections=house.roomFinishes??{};
   next.water.setLevel(house.waterLevel??old.water.level);next.food.setLevel(old.food.level);next.ball.position.copy(old.ball.position);next.ball.rotation.copy(old.ball.rotation);next.ball.scale.copy(old.ball.scale);
   this.effects.clearWash();this.scene.add(next.group);old.group.removeFromParent();this.room=next;this.expansion=house.expansion;
   this.lighting.room=next;this.effects.room=next;this.lighting.apply();
@@ -163,7 +170,7 @@ export class AnimalScene {
   if(!this.garden){this.equipped=equipped;return;}
   const staging=new T.Group();
   let next;
-  try{next=createGarden(staging,{expansion:this.expansion,equipped});}
+  try{next=createGarden(staging,{expansion:this.expansion,equipped,roomFinishes:this.finishSelections});}
   catch(error){this.disposeObject(staging);throw error;}
   const old=this.garden;
   this.social?.stop(this);this.stopBall();
@@ -176,9 +183,16 @@ export class AnimalScene {
    rig.idleFor=3;rigPlay(rig,'idle');
   }
   if(this.location==='garden'){this.destination=null;this.route=[];this.state='idle';this.anim=this.activeRig.anim;this.idleFor=3;}
-  this.syncArea();this.disposeObject(old.group);
+  this.syncArea();old.finishes.dispose();this.disposeObject(old.group);
  }
 
+ applyFinishes(affected,selections){
+  for(const id of affected){
+   this.room.finishes.apply(id,selections);
+   this.garden?.finishes.apply(id,selections);
+  }
+  this.finishSelections=selections;
+ }
  async addCompanion(pet,house,progress){
   const rig=await makeRig(pet,this.templates,progress);if(this.disposed)throw new Error('La maison a été fermée. Réessaie.');
   const index=house.pets.findIndex(companion=>companion.id===pet.id);
@@ -233,6 +247,7 @@ export class AnimalScene {
   if(rig.away){this.state='away';this.status(rig.deceased?'En souvenir de ton compagnon':'Chez le vétérinaire');}
   else if(this.resting){this.state='sleeping';this.play('sleep');this.status(rig.bed.pony?'Se repose sur sa litière':'Dort dans son panier');}
   else if(rig.bedJourney){this.action='sleep';this.state='sleepJourney';this.sleepJourneyStatus(rig);}
+  else if(rig===this.litterVisit?.rig){this.action='litter';this.state='litter';this.status('Va à la litière…');}
   else{this.state='idle';this.idleFor=3;this.play('idle');this.status(this.outside?this.locationName:'Explore sa maison');}
   this.callbacks.sleep?.(this.resting);this.updateLighting(instant);return true;
  }
@@ -258,6 +273,7 @@ export class AnimalScene {
  updateAvailability(rig,away,deceased=false){
   if(Boolean(rig.away)===away&&Boolean(rig.deceased)===deceased)return;
   const active=rig===this.activeRig;
+  if(away&&rig===this.litterVisit?.rig)this.stopLitterVisit();
   if(active&&away)this.finishContest(false);
   if(active&&away)this.settleKitchenMeal(false);
   if(active&&away&&this.action==='training'){this.endTraining();this.callbacks.trainingInterrupted?.();}
@@ -279,7 +295,8 @@ export class AnimalScene {
  animateOthers(dt){
   for(const rig of [...this.rigs,...(this.cityVisitors??[]).map(visitor=>visitor.rig)]){
    if(rig===this.activeRig||rig.away)continue;applyGrowth(rig,rig.growth,Math.min(1,dt*1.1));
-   if(rig.bedJourney)this.advanceBedJourney(rig,dt);
+   if(rig===this.litterVisit?.rig){/* The litter visit handles movement. */}
+   else if(rig.bedJourney)this.advanceBedJourney(rig,dt);
    else if(rig.social){/* The social scheduler moves both participants. */}
    else if(rig.cityGuest&&this.social?.participant(this.activeRig)){
     rig.destination=null;rig.route=[];rigPlay(rig,'idle');
@@ -300,7 +317,7 @@ export class AnimalScene {
      }
     }
    }
-   rig.mixer.update(dt);if(!rig.resting&&!rig.waking&&(!rig.bedJourney||rig.bedJourney.phase==='approach'))groundRig(rig,this.areaFor(rig),dt);else clearGrounding(rig);
+   rig.mixer.update(dt);if(!rig.resting&&!rig.waking&&!this.inLitter(rig)&&(!rig.bedJourney||rig.bedJourney.phase==='approach'))groundRig(rig,this.areaFor(rig),dt);else clearGrounding(rig);
   }
  }
 
@@ -544,7 +561,94 @@ export class AnimalScene {
   this.lastWeather=kind;this.callbacks.weather?.(kind?WEATHER_LABELS[kind]:null);
  }
 
- updateWaste(house){this.waste?.update(house,area=>area==='room'?this.room:this.garden,group=>this.disposeObject(group));}
+ updateWaste(house){
+  this.pendingLitterCats=new Set((house.cleanliness?.drops??[]).filter(drop=>drop.pendingLitter).map(drop=>drop.petId));
+  this.waste?.update(house,area=>area==='room'?this.room:this.garden,group=>this.disposeObject(group));
+ }
+
+ inLitter(rig){
+  return Boolean(this.litterVisit&&this.litterVisit.rig===rig&&this.litterVisit.phase!=='walk');
+ }
+
+ stopLitterVisit(){
+  const visit=this.litterVisit;
+  if(!visit)return;
+  const {rig,phase,approach}=visit;
+  this.litterVisit=null;
+  rig.usingLitter=false;
+  if(phase!=='walk')rig.root.position.copy(approach);
+  clearGrounding(rig);
+  rigPlay(rig,'idle');
+  rig.idleFor=3;
+  if(rig===this.activeRig&&this.action==='litter'){
+   this.action=null;this.state='idle';this.anim=rig.anim;this.idleFor=3;
+   this.status('Il observe les alentours');
+  }
+ }
+
+ advanceLitterVisit(dt){
+  const tray=this.room.litterTray;
+  if(!this.litterVisit){
+   this.litterRetry=Math.max(0,(this.litterRetry??0)-dt);
+   if(this.litterRetry||!tray||this.outside||!this.pendingLitterCats?.size)return;
+   const rig=this.rigs.find(r=>this.pendingLitterCats.has(r.petId)&&!r.outside&&!r.away&&!r.resting&&!r.waking&&!r.bedJourney&&!r.social&&
+    (r!==this.activeRig||!this.action&&(this.state==='idle'||this.state==='travel'&&this.arrival==='roam')));
+   if(!rig)return;
+   const {x,y,z}=tray.position;
+   const pathTo=offset=>{
+    const approach=this.safePoint(x+offset,z-.64,rig);
+    if(Math.abs(approach.x-x)>.64||Math.abs(approach.z-(z-.64))>.23)return null;
+    const route=this.path(rig.root.position,approach,rig);
+    return route.at(-1)?.distanceTo(approach)<.09?{approach,route}:null;
+   };
+   let path;
+   for(const offset of [0,-.26,.26]){
+    path=pathTo(offset);
+    if(path)break;
+   }
+   if(!path){this.litterRetry=1.5;return;}
+   rig.usingLitter=true;rig.destination=null;rig.route=[];
+   this.litterVisit={rig,...path,inside:new T.Vector3(x,y+.122,z),phase:'walk',blocked:0,elapsed:0};
+   if(rig===this.activeRig){
+    this.action='litter';this.state='litter';this.destination=null;this.route=[];this.area.target.visible=false;
+    this.status('Va à la litière…');
+   }
+   this.bedPose(rig,'walk');
+  }
+  const visit=this.litterVisit,{rig,inside,approach}=visit;
+  if(!tray||rig.away||rig.outside){this.stopLitterVisit();return;}
+  if(visit.phase==='walk'){
+   const result=this.stepRig(rig,visit.route[0],1.28,dt);
+   if(result==='blocked'){
+    visit.blocked+=dt;
+    if(visit.blocked>.65){this.stopLitterVisit();this.litterRetry=1.5;}
+   }else{
+    visit.blocked=0;
+    if(result==='arrived'){visit.route.shift();if(!visit.route.length){visit.phase='enter';clearGrounding(rig);}}
+   }
+   return;
+  }
+  visit.elapsed+=dt;
+  if(visit.phase==='enter'||visit.phase==='exit'){
+   const leaving=visit.phase==='exit',p=Math.min(1,visit.elapsed/.62);
+   rig.root.position.copy(leaving?inside:approach).lerp(leaving?approach:inside,p);
+   rig.root.position.y+=Math.sin(Math.PI*p)*.09;
+   const goal=leaving?approach:inside,from=leaving?inside:approach;
+   rig.root.rotation.y+=angleDelta(rig.root.rotation.y,Math.atan2(goal.x-from.x,goal.z-from.z))*Math.min(1,dt*9);
+   if(p<1)return;
+   if(leaving){this.stopLitterVisit();return;}
+   visit.phase='turn';visit.elapsed=0;this.bedPose(rig,'idle');
+  }else if(visit.phase==='turn'){
+   rig.root.rotation.y+=angleDelta(rig.root.rotation.y,Math.PI/2)*Math.min(1,dt*11);
+   if(visit.elapsed<.38)return;
+   visit.phase='squat';visit.elapsed=0;
+   this.bedPose(rig,'litter');
+   if(rig===this.activeRig)this.status('Utilise sa litière…');
+  }else if(visit.phase==='squat'&&visit.elapsed>=1.48){
+   visit.phase='exit';visit.elapsed=0;this.bedPose(rig,'walk');
+   this.callbacks.litterUsed?.(rig.petId);
+  }
+ }
 
  canGoOut(rig){
   const pet=this.pets.find(p=>p.id===rig?.petId);
@@ -552,11 +656,12 @@ export class AnimalScene {
  }
 
  setOutside(rig,outside,cityPlace=null){
+  if(rig===this.litterVisit?.rig)this.stopLitterVisit();
   if(outside){
    if(cityPlace){
     this.cityAreas??=new Map();
     if(!this.cityAreas.has(cityPlace))this.cityAreas.set(cityPlace,createCityArea(this.scene,cityPlace,this.equipped));
-   }else this.garden??=createGarden(this.scene,{expansion:this.expansion,equipped:this.equipped});
+   }else this.garden??=createGarden(this.scene,{expansion:this.expansion,equipped:this.equipped,roomFinishes:this.finishSelections});
    if(!rig.outside){rig.homePosition=rig.root.position.clone();rig.homeAngle=rig.root.rotation.y;}
    rig.outside=true;
    rig.cityPlace=cityPlace;
@@ -969,6 +1074,13 @@ export class AnimalScene {
   const furniture=this.area.visits[this.action],visit=this.visit;
   if(visit.phase==='stay'){
    if(furniture.face)this.turnTo(furniture.face,dt);
+   if(furniture.toy){
+    const elapsed=3.2-visit.timer;
+    const bounce=Math.max(0,Math.sin(elapsed*8));
+    const weight=Math.min(1,elapsed*6,Math.max(0,visit.timer)*6);
+    furniture.object.rotation.z=Math.sin(elapsed*8)*.21*weight;
+    furniture.object.position.y=.023+bounce*.035*weight;
+   }
    if(furniture.lookAt){
     this.turnTo(furniture.lookAt,dt);
     const rain=this.weather?.rainAmount??0;
@@ -1004,10 +1116,17 @@ export class AnimalScene {
 
  finishFurniture(message=this.outside?'Il explore les alentours.':'Il explore sa maison.',pose='idle',completed=true){
   const action=this.action;
+  const toy=this.area.visits[action];
+  if(toy?.toy){
+   toy.object.rotation.z=0;
+   toy.object.position.y=.023;
+   if(completed)message='Il s’est bien amusé !';
+  }
   if(completed&&action==='city-water')message='De retour sur le sable.';
   this.visit=null;this.room.rain.visible=false;this.action=null;this.state='idle';
   this.root.position.y=.015;this.idleFor=4;this.play(pose);this.status(message);
   if(completed&&action?.startsWith('city-'))this.callbacks.cityActivity?.(action,this.activeRig.petId);
+  if(completed&&toy?.toy)this.callbacks.toyPlayed?.(action,this.activeRig.petId);
  }
 
  beginTimed(){
@@ -1162,7 +1281,9 @@ export class AnimalScene {
  animate(dt,now){
   if(this.activeRig){restoreFeedingPose(this.activeRig);applyGrowth(this.activeRig,this.growth,Math.min(1,dt*1.1));}
   this.social?.update(this,dt);
-  if(this.state==='training'){this.advanceTraining(dt);}
+  this.advanceLitterVisit(dt);
+  if(this.state==='litter'){/* The litter visit handles movement. */}
+  else if(this.state==='training'){this.advanceTraining(dt);}
   else if(this.state==='sleepJourney'){this.advanceBedJourney(this.activeRig,dt);}
   else if(this.state==='furniture'){this.advanceFurniture(dt);}
   else if(this.state==='social'){/* Moved by the social scheduler; mixer still updates below. */}
@@ -1214,7 +1335,7 @@ export class AnimalScene {
    feedingBowl.setLevel(fraction);
   }
   if(this.activeRig){
-   const inBed=this.resting||this.state==='waking'||(this.activeRig.bedJourney&&this.activeRig.bedJourney.phase!=='approach')||(this.state==='travel'&&this.arrival==='wakeExit');
+   const inBed=this.resting||this.state==='waking'||this.inLitter(this.activeRig)||(this.activeRig.bedJourney&&this.activeRig.bedJourney.phase!=='approach')||(this.state==='travel'&&this.arrival==='wakeExit');
    if(inBed||feedingBowl&&this.species!=='pony'||this.state==='training'&&(this.trainingMotion?.pose==='jump'||this.trainingPose==='lie')||this.state==='furniture'&&(this.area.visits[this.action]?.hop||this.action==='city-water'))clearGrounding(this.activeRig);else if(!this.activeRig.away)groundRig(this.activeRig,this.area,dt);
   }
   this.animateOthers(dt);this.updateBall(dt);
@@ -1301,6 +1422,7 @@ export class AnimalScene {
 
   this.effects.dispose();
   this.room.finishes.dispose();
+  this.garden?.finishes.dispose();
 
   this.scene.traverse(o=>{
    o.geometry?.dispose();

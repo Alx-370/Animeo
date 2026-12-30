@@ -71,7 +71,7 @@ function findGroupPlan(world,players){
 export class SocialPlay {
  constructor(random=Math.random){this.random=random;this.cooldown=8+random()*5;this.session=null;}
  eligible(world,rig,allowRoaming=false){
-  if(rig.away||rig.resting||rig.waking||rig.bedJourney||rig.social||Boolean(rig.outside)!==Boolean(world.outside))return false;
+  if(rig.away||rig.resting||rig.waking||rig.bedJourney||rig.usingLitter||rig.social||Boolean(rig.outside)!==Boolean(world.outside))return false;
   if((rig.cityPlace??null)!==(world.activeRig?.cityPlace??null))return false;
   if(rig===world.activeRig&&(world.action||world.resting||
      world.state!=='idle'&&!(allowRoaming&&world.state==='travel'&&world.arrival==='roam')))return false;

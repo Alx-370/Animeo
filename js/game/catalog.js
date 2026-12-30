@@ -57,8 +57,14 @@ export const ITEMS=[
  {id:'cushion',section:'Décoration',name:'Salon bleu nuit',description:'Une nouvelle couleur pour le canapé et les coussins.',price:35},
  {id:'bath-towels',section:'Décoration',name:'Étagère de serviettes',description:'Des serviettes pastel et un panier sur une étagère de la salle de bain.',price:28,bathroom:true},
  {id:'bath-tiles',section:'Décoration',name:'Carrelage lagon',description:'Habille le sol de la salle de bain d’une mosaïque bleu lagon.',price:32,bathroom:true},
- {id:'ball-mint',section:'Balles',name:'Balle menthe',description:'Une balle verte à bandes crème, pour le salon et le jardin.',price:20,ball:{body:'#4b997f',stripe:'#f2dfa6'}},
- {id:'ball-berry',section:'Balles',name:'Balle framboise',description:'Une balle rose à bandes lavande, pour le salon et le jardin.',price:20,ball:{body:'#be5877',stripe:'#dbcaee'}},
+ {id:'ball-mint',section:'Jouets',name:'Balle menthe',description:'Balle vert menthe à coutures crème, pour le salon et le jardin.',price:20,ball:{body:'#427f6c',stripe:'#f2dfa6'}},
+ {id:'ball-berry',section:'Jouets',name:'Balle framboise',description:'Balle rose framboise à coutures lavande, pour le salon et le jardin.',price:20,ball:{body:'#b24c72',stripe:'#dbcaee'}},
+ {id:'toy-cat-mouse',section:'Jouets',name:'Souris en feutre',description:'Pour les chats. Ils la font culbuter d’un coup de patte.',price:18,toy:{species:'cat',pose:'paw',joy:11,message:'Il fait culbuter la souris !'}},
+ {id:'toy-cat-yarn',section:'Jouets',name:'Pelote violette',description:'Pour les chats. Ils la poussent et la font rouler.',price:22,toy:{species:'cat',pose:'paw',joy:12,message:'Il fait rouler la pelote !'}},
+ {id:'toy-dog-bone',section:'Jouets',name:'Os à mâchouiller',description:'Pour les chiens. Un os cannelé qu’ils peuvent mâchouiller.',price:20,toy:{species:'dog',pose:'eat',joy:11,message:'Il mâchouille son os !'}},
+ {id:'toy-dog-ring',section:'Jouets',name:'Anneau tressé',description:'Pour les chiens. Ils secouent l’anneau en jouant.',price:24,toy:{species:'dog',pose:'shake',joy:13,message:'Il secoue son anneau !'}},
+ {id:'toy-pony-handle',section:'Jouets',name:'Ballon à poignée',description:'Pour les poneys. Ils font basculer le ballon du museau.',price:25,toy:{species:'pony',pose:'sniff',joy:12,message:'Il pousse le ballon du museau !'}},
+ {id:'toy-pony-cube',section:'Jouets',name:'Cube d’écurie',description:'Pour les poneys. Un cube souple qu’ils font basculer.',price:28,toy:{species:'pony',pose:'sniff',joy:13,message:'Il fait basculer le cube !'}},
  {id:'garden-flowers',section:'Jardin',name:'Jardinière fleurie',description:'Des marguerites et des fleurs roses dans un bac en bois.',price:25,garden:{x:-4.8,z:-.85,width:1.55,depth:.70}},
  {id:'garden-fountain',section:'Jardin',name:'Fontaine en pierre',description:'Une petite fontaine bleue bordée de pierre claire.',price:40,garden:{x:-2.15,z:3.35,width:1.27,depth:1.27}},
  {id:'garden-pergola',section:'Jardin',name:'Pergola fleurie',description:'Un coin ombragé avec une banquette et des fleurs grimpantes.',price:55,garden:{x:1.40,z:-3.60,width:1.90,depth:1.32}},
@@ -68,7 +74,7 @@ export const ITEMS=[
  {id:'garden-agility',section:'Jardin',name:'Parcours d’agilité',description:'Touche le parcours pour que ton chien slalome entre les piquets.',price:85,garden:{x:9.78,z:.25,width:2.60,depth:4.52,expansion:4}},
  {id:'garden-birdbath',section:'Jardin',name:'Bain d’oiseaux',description:'Touche la vasque en céramique pour que ton compagnon observe l’eau.',price:30,garden:{x:-.55,z:3.25,width:.76,depth:.76}},
  {id:'garden-lavender',section:'Jardin',name:'Pot de lavande',description:'Touche le pot en terre cuite pour que ton compagnon renifle la lavande.',price:22,garden:{x:-3.28,z:-.83,width:.74,depth:.74}},
- {id:'litter-tray',section:'Propreté',name:'Bac à litière',description:'Les chats utilisent le bac au salon. Les déjections qu’il contient augmentent moins le risque de maladie.',price:25,cleaning:true},
+ {id:'litter-tray',section:'Propreté',name:'Bac à litière',description:'Les chats utilisent le bac à la maison. Il est installé dans la salle de bain dès qu’elle est construite.',price:25,cleaning:true},
  {id:'waste-picker',section:'Propreté',name:'Pince ramasse-crottes',description:'Ramasse jusqu’à deux déjections de la même zone d’un seul geste.',price:30,cleaning:true},
  {id:'stable-kit',section:'Propreté',name:'Kit d’entretien de l’écurie',description:'Nettoie toute la litière de l’écurie en ramassant une déjection à l’intérieur.',price:45,cleaning:true},
  {id:'collar',section:'Accessoires',name:'Collier terracotta',description:'Un collier à boucle dorée pour chat ou chien.',price:15,accessory:{slot:'neck',species:['cat','dog']}},
@@ -87,6 +93,7 @@ export const ITEMS=[
  {id:'saddle',section:'Accessoires',name:'Selle noisette',description:'Une selle en cuir avec étriers pour le Shetland.',price:55,accessory:{slot:'saddle',species:['pony']}}
 ];
 export const itemById=id=>ITEMS.find(i=>i.id===id);
+export const toyFor=(equipped,species)=>ITEMS.find(item=>item.toy&&item.toy.species===species&&equipped.includes(item.id));
 export const accessoryFits=(item,species)=>Boolean(item?.accessory?.species.includes(species));
 export function normalizeAccessories(species,gear){
  return Object.fromEntries(ITEMS.filter(item=>accessoryFits(item,species)&&gear?.[item.accessory.slot]===item.id)
