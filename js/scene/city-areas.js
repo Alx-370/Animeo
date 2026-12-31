@@ -1,8 +1,9 @@
 import * as T from '../../vendor/three.module.js';
-import {createToyBall} from './room.js?v=13.17';
+import {createToyBall,addTreeCrown,createOutdoorBench} from './room.js?v=13.17';
 import {seasonalEventAt} from '../game/seasonal-events.js?rev=rail-quetes';
 import {createCityFestivities} from './salon-rewards.js?rev=geometries-fetes';
 import {createNewYearFireworks} from './new-year-fireworks.js?rev=activites-place';
+import {daylightAt} from './lighting.js?rev=ciel-etoile';
 
 const NAMES={park:'Parc',square:'Place du village',beach:'Plage'};
 export const cityAreaName=id=>NAMES[id]??'';
@@ -34,30 +35,7 @@ export function createCityArea(scene,id,equipped=[]){
    const spread=.99+.17*Math.sin(x+z);
    treeGroup.scale.set(size*spread,size,size*spread);
   }
-  function limb(start,end,base,tip){
-   const a=new T.Vector3(...start),b=new T.Vector3(...end),delta=b.clone().sub(a);
-   const branch=put(new T.CylinderGeometry(tip,base,delta.length(),9),'#836d53',0,0,0,treeGroup);
-   branch.position.copy(a).lerp(b,.5);
-   branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
-  }
-  if(id==='park'){
-   for(let i=0;i<3;i++){
-    const angle=i*2.1;
-    limb([0,.115,0],[.28*Math.cos(angle),.004,.28*Math.sin(angle)],.095,.019);
-   }
-  }
-  limb([0,id==='park'?0:.034,0],[lean,1.28,0],.172,.108);
-  limb([lean,1.20,0],[lean+.12,2.13,-.09],.116,.053);
-  limb([lean,1.03,0],[-.50,1.82,.15],.09,.043);
-  limb([lean+.04,1.48,-.02],[.54,2.03,.12],.079,.035);
-  const canopy=new T.Group();canopy.position.set(lean,1.5,0);treeGroup.add(canopy);
-  for(const [i,[cx,cy,cz,rx,ry,rz]] of [
-   [-.48,.42,.13,.55,.49,.48],[.08,.61,-.30,.64,.65,.53],[.48,.58,.12,.56,.52,.45],
-   [-.32,.83,-.06,.55,.57,.53],[.08,.98,.04,.57,.54,.51],[-.04,.55,.35,.49,.43,.38]
-  ].entries()){
-   const leaves=put(new T.IcosahedronGeometry(1,1),tints[[0,0,1,2,3,1][i]],cx,cy,cz,canopy);
-   leaves.scale.set(rx,ry,rz);leaves.rotation.set(i*.27,x+i*.81,.18*i);
-  }
+  const canopy=addTreeCrown(treeGroup,lean,tints,x,id==='park');
   motions.push(time=>{canopy.rotation.z=.019*Math.sin(time*1.15+x)+.009*Math.sin(time*2.1+x);});
   circle('tree-'+x+':'+z,x,z,.23);
  }
@@ -67,28 +45,12 @@ export function createCityArea(scene,id,equipped=[]){
   visits[key]={object:prop,point:new T.Vector3(x,.015,z+descriptionZ),face:prop.position};
  }
  function bench(x,z,angle){
-  const seat=new T.Group(),iron='#485550';
-  seat.name=id==='park'?'park-bench':'village-bench';seat.position.set(x,0,z);seat.rotation.y=angle;group.add(seat);
-  const timber=id==='park'?['#996c49','#aa7f55','#a1744e']:['#b47f52','#c79461','#bd8959'];
-  for(let i=0;i<4;i++)box(1.48,.055,.091,timber[i%3],0,.43,-.15+i*.104,seat);
-  for(let i=0;i<3;i++){
-   const slat=box(1.48,.095,.044,timber[(i+1)%3],0,.59+i*.119,-.204-i*.022,seat);
-   slat.rotation.x=-.18;
-  }
-  for(const side of [-.57,.57]){
-   box(.065,.065,.43,iron,side,.37,.003,seat);
-   for(const end of [-1,1]){
-    const leg=box(.068,.37,.068,iron,side,.19,end*.16,seat);
-    leg.rotation.x=-end*.15;
-    box(.12,.035,.115,iron,side,.023,end*.185,seat);
-   }
-   const upright=box(.056,.51,.048,iron,side,.625,-.245,seat);upright.rotation.x=-.18;
-   const armCurve=new T.CatmullRomCurve3([
-    new T.Vector3(side,.38,.16),new T.Vector3(side,.58,.19),
-    new T.Vector3(side,.635,.10),new T.Vector3(side,.635,-.07),new T.Vector3(side,.61,-.23)
-   ]);
-   put(new T.TubeGeometry(armCurve,12,.025,7,false),iron,0,0,0,seat);
-  }
+  const seat=createOutdoorBench(id==='park');seat.name=id+'-bench-'+(x<0?'west':'east');
+  seat.position.set(x,0,z);seat.rotation.y=angle;seat.scale.z=1.48;group.add(seat);
+  const front=new T.Vector3(Math.sin(angle),0,Math.cos(angle));
+  visits[seat.name]={object:seat,species:['cat','dog'],
+   point:new T.Vector3(x,.015,z).addScaledVector(front,1.25),
+   seat:new T.Vector3(x,.466,z).addScaledVector(front,.035)};
   // Follow the rotated seat with overlapping circles for the walking routes.
   for(const offset of [-.49,0,.49])circle('bench-'+x+'-'+offset,x+offset*Math.cos(angle),z-offset*Math.sin(angle),.34);
  }
@@ -105,6 +67,34 @@ export function createCityArea(scene,id,equipped=[]){
  }
  const floorColor={park:'#a3b87a',square:'#d8c6a9',beach:'#e9cb9a'}[id];
  const floor=box(25,.14,20,floorColor,0,-.077,0);floor.castShadow=false;
+
+ if(id==='park'||id==='square'){
+  const positions=id==='park'?[[-3.72,.62],[3.96,-2.36]]:[[-4.8,-1.85],[4.92,-1.85]];
+  const glass=new T.MeshStandardMaterial({color:'#eddfbf',emissive:'#ffbe70',emissiveIntensity:0,roughness:.43});
+  const lights=[];
+  for(const [x,z] of positions){
+   const iron=id==='park'?'#43584b':'#495157';
+   disk(.15,.14,iron,x,.07,z);
+   put(new T.CylinderGeometry(.039,.065,1.77,10),iron,x,.98,z);
+   disk(.158,.058,iron,x,1.88,z);
+   const lantern=new T.Mesh(new T.CylinderGeometry(.149,.113,.32,4),glass);
+   lantern.rotation.y=Math.PI/4;lantern.position.set(x,2.06,z);group.add(lantern);
+   for(const dx of [-.09,.09])for(const dz of [-.09,.09])box(.017,.32,.017,iron,x+dx,2.06,z+dz);
+   put(new T.ConeGeometry(.221,.17,4),iron,x,2.30,z).rotation.y=Math.PI/4;
+   const light=new T.PointLight('#ffd29a',0,4.6,2);light.position.set(x,2.02,z);group.add(light);lights.push(light);
+   circle('lamp-'+x,x,z,.15);
+  }
+  let lastMinute=-1;
+  function updateLamps(time,now){
+   const minute=Math.floor(now/60000);if(minute===lastMinute)return;
+   lastMinute=minute;
+   const local=new Date(now),night=daylightAt(local.getHours()+local.getMinutes()/60).night;
+   const glow=T.MathUtils.smoothstep(night,.4,.82);
+   glass.emissiveIntensity=glow*1.6;
+   for(const light of lights){light.intensity=glow*6;light.visible=glow>0;}
+  }
+  updateLamps(0,Date.now());motions.push(updateLamps);
+ }
 
  if(id==='park'){
   // Carry the gravel and its worn grassy verges around the same curve.
@@ -178,7 +168,7 @@ export function createCityArea(scene,id,equipped=[]){
    });
   });
   const pond=visits['city-pond'].face;
-  for(const [x,z] of [[-3.55,-.82],[2.07,-4.04]])bench(x,z,Math.atan2(pond.x-x,pond.z-z));
+  for(const [x,z] of [[-3.55,-.82],[3.45,2.10]])bench(x,z,Math.atan2(pond.x-x,pond.z-z));
   const greens=[
    ['#617e51','#73905c','#829d63','#93ab70'],
    ['#708951','#849960','#98aa68','#a5b774'],
@@ -291,7 +281,14 @@ export function createCityArea(scene,id,equipped=[]){
     });
    }
   });
-  bench(-3.85,-1.5,1.12);bench(3.9,-1.5,-1.12);
+  bench(-3.85,-.94,1.12);bench(3.9,-.94,-1.12);
+  const mailX=5.1,mailZ=.85;
+  disk(.11,.82,'#575e58',mailX,.41,mailZ);
+  box(.45,.48,.30,'#d7a338',mailX,.99,mailZ);
+  box(.49,.07,.35,'#c38b31',mailX,1.25,mailZ);
+  box(.29,.048,.015,'#574d40',mailX,1.08,mailZ+.156);
+  box(.18,.075,.016,'#f3e5c7',mailX,.94,mailZ+.156);
+  circle('mailbox',mailX,mailZ,.24);
   for(const [x,size,lean,tints] of [
    [-5.65,1.03,-.12,['#758f53','#839e5c','#96ab68','#a4b876']],
    [5.65,.96,.16,['#678754','#76965d','#89a46a','#97ae72']]
@@ -393,6 +390,49 @@ export function createCityArea(scene,id,equipped=[]){
     shell.scale.set(1,.38,.72);
    }
   });
+  // Shells washed up along the high-water line, in uneven little clusters.
+  const fanVertices=[0,.03,0],fanFaces=[];
+  for(let row=1;row<=3;row++)for(let j=0;j<=20;j++){
+   const r=row/3,angle=(j/20-.5)*2.34,ridge=j%2?.92:1;
+   fanVertices.push(r*Math.sin(angle)*ridge,.26*Math.sin(Math.PI*r)+r*(j%2?.025:.12),r*Math.cos(angle)*ridge);
+   const k=fanVertices.length/3-1;
+   if(j&&row===1)fanFaces.push(0,k-1,k);
+   else if(j)fanFaces.push(k-22,k-1,k,k-22,k,k-21);
+  }
+  const fan=new T.BufferGeometry();fan.setAttribute('position',new T.Float32BufferAttribute(fanVertices,3));fan.setIndex(fanFaces);fan.computeVertexNormals();
+  const shells=new T.InstancedMesh(fan,new T.MeshStandardMaterial({roughness:.72}),12);
+  const shellPose=new T.Object3D(),shellTint=new T.Color();
+  for(let i=0;i<shells.count;i++){
+   const z=-3.6+Math.floor(i/3)*1.95+.38*Math.sin(i*2.7),x=shore(z)-.36-.61*(.5+.5*Math.cos(i*2.39));
+   const r=.072+.065*(.5+.5*Math.sin(i*1.8));
+   shellPose.position.set(x,.004,z);shellPose.rotation.y=i*2.4;shellPose.scale.set(r,r,r*(i%3===0?1.32:1));shellPose.updateMatrix();
+   shells.setMatrixAt(i,shellPose.matrix);shells.setColorAt(i,shellTint.set(['#f5dfc2','#dbb09e','#eee3d1','#cd997e'][i%4]));
+  }
+  shells.receiveShadow=true;group.add(shells);
+  for(const i of [0,2,3,5,7]){
+   const z=-3.8+i*1.03,x=shore(z)-.13+.15*Math.sin(i);
+   for(let j=0;j<3;j++){
+    const a=i*1.6+j*.7,blade=new T.Shape();
+    blade.moveTo(0,0);blade.bezierCurveTo(.12,.06,-.07,.23,.06,.36);
+    blade.bezierCurveTo(.045,.23,.16,.09,0,0);
+    const frond=put(new T.ShapeGeometry(blade,8),j%2?'#7c8158':'#657754',x,.022+j*.001,z);
+    frond.rotation.set(-Math.PI/2,0,a);frond.scale.setScalar(.68+.15*j);frond.castShadow=false;
+   }
+  }
+  const chair=new T.Group();chair.name='city-lounger';chair.position.set(-3.75,0,1.10);group.add(chair);
+  for(const x of [-.56,.56]){
+   box(.076,.085,2.02,'#b38960',x,.33,0,chair);
+   for(const z of [-.66,.68])box(.08,.31,.095,'#947353',x,.155,z,chair);
+  }
+  for(let i=0;i<7;i++){
+   const x=(i-3)*.153,color=i%2?'#fff0cf':'#70a6a2';
+   box(.153,.06,1.70,color,x,.37,.11,chair);
+   const back=box(.153,.065,.63,color,x,.528,-1.01,chair);back.rotation.x=.52;
+  }
+  furniture.push({id:chair.name,shape:'rect',minX:-4.35,maxX:-3.15,minZ:-.21,maxZ:2.11});
+  const loungerSeat=new T.Vector3(-3.75,.415,1.18);
+  visits[chair.name]={object:chair,point:new T.Vector3(-3.75,.015,3.18),enterProp:true,seat:loungerSeat,
+   steps:[new T.Vector3(-3.75,.415,1.78),loungerSeat]};
   for(const [x,z,size] of [[-4.7,-4.25,1.2],[-2.8,-4.52,.98],[-5.65,2.4,.74]]){
    oval(size,.28*size,size*.58,'#dfbd8c',x,.02,z);
    const grass=new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide});
@@ -449,7 +489,7 @@ export function createCityArea(scene,id,equipped=[]){
   }
   shallow.name='city-water';shallow.castShadow=false;
   visits['city-water']={
-   object:shallow,point:new T.Vector3(3.12,.015,2.55),
+   object:shallow,wade:true,point:new T.Vector3(3.12,.015,2.55),
    steps:[new T.Vector3(3.73,.008,2.55),new T.Vector3(4.44,-.049,2.55),new T.Vector3(4.44,-.049,1.26)]
   };
  }

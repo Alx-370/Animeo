@@ -692,18 +692,70 @@ export function createGardenItem(id){
  return group;
 }
 
+export function addTreeCrown(treeGroup,lean,tints,rotation,roots){
+ function limb(start,end,base,tip){
+  const a=new T.Vector3(...start),b=new T.Vector3(...end),delta=b.clone().sub(a);
+  const branch=cyl(tip,base,delta.length(),'#836d53',0,0,0,treeGroup,9);
+  branch.position.copy(a).lerp(b,.5);
+  branch.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());
+ }
+ if(roots){
+  for(let i=0;i<3;i++){
+   const angle=i*2.1;
+   limb([0,.115,0],[.28*Math.cos(angle),.004,.28*Math.sin(angle)],.095,.019);
+  }
+ }
+ limb([0,roots?0:.034,0],[lean,1.28,0],.172,.108);
+ limb([lean,1.20,0],[lean+.12,2.13,-.09],.116,.053);
+ limb([lean,1.03,0],[-.50,1.82,.15],.09,.043);
+ limb([lean+.04,1.48,-.02],[.54,2.03,.12],.079,.035);
+ const canopy=new T.Group();canopy.position.set(lean,1.5,0);treeGroup.add(canopy);
+ for(const [i,[cx,cy,cz,rx,ry,rz]] of [
+  [-.48,.42,.13,.55,.49,.48],[.08,.61,-.30,.64,.65,.53],[.48,.58,.12,.56,.52,.45],
+  [-.32,.83,-.06,.55,.57,.53],[.08,.98,.04,.57,.54,.51],[-.04,.55,.35,.49,.43,.38]
+ ].entries()){
+  const leaves=new T.Mesh(new T.IcosahedronGeometry(1,1),material(tints[[0,0,1,2,3,1][i]]));
+  leaves.position.set(cx,cy,cz);leaves.castShadow=true;leaves.receiveShadow=true;canopy.add(leaves);
+  leaves.scale.set(rx,ry,rz);leaves.rotation.set(i*.27,rotation+i*.81,.18*i);
+ }
+ return canopy;
+}
+
+export function createOutdoorBench(park=true){
+ const seat=new T.Group(),iron='#485550';
+ const timber=park?['#996c49','#aa7f55','#a1744e']:['#b47f52','#c79461','#bd8959'];
+ for(let i=0;i<4;i++)box(1.48,.055,.091,timber[i%3],0,.43,-.15+i*.104,seat);
+ box(1.21,.06,.055,iron,0,.373,0,seat);
+ for(let i=0;i<3;i++){
+  const slat=box(1.48,.095,.044,timber[(i+1)%3],0,.59+i*.119,-.204-i*.022,seat);
+  slat.rotation.x=-.18;
+ }
+ for(const side of [-.57,.57]){
+  box(.065,.065,.43,iron,side,.37,.003,seat);
+  for(const end of [-1,1]){
+   const leg=box(.068,.37,.068,iron,side,.19,end*.16,seat);
+   leg.rotation.x=-end*.15;
+   box(.12,.035,.115,iron,side,.023,end*.185,seat);
+  }
+  const upright=box(.056,.51,.048,iron,side,.625,-.245,seat);upright.rotation.x=-.18;
+  const armCurve=new T.CatmullRomCurve3([
+   new T.Vector3(side,.38,.16),new T.Vector3(side,.58,.19),
+   new T.Vector3(side,.635,.10),new T.Vector3(side,.635,-.07),new T.Vector3(side,.61,-.23)
+  ]);
+  const arm=new T.Mesh(new T.TubeGeometry(armCurve,12,.025,7,false),material(iron));
+  arm.castShadow=true;arm.receiveShadow=true;seat.add(arm);
+ }
+ return seat;
+}
+
 export function createGardenExpansion(level){
+ if(level===4)return createOutdoorBench();
  const group=new T.Group();
  if(level===3){
-  cyl(.13,.21,1.25,'#a17951',0,.625,0,group,12);
-  for(const [x,y,z] of [[0,1.66,0],[-.43,1.42,.12],[.45,1.48,.12],[.2,1.48,-.37]]){
-   sphere(.64,.54,.60,'#8ba460',x,y,z,group);
-   for(const [dx,dy,dz] of [[-.17,-.16,.52],[.26,-.29,.34],[.51,-.05,.14]])sphere(.066,.065,.065,'#cb7457',x+dx,y+dy,z+dz,group);
+  const crown=addTreeCrown(group,-.12,['#688651','#829c5c','#93ab65','#a2b675'],.9,true);
+  for(const [x,y,z] of [[-.64,.27,.54],[-.39,.38,.59],[-.20,.61,.70],[.11,.48,.69],[.37,.46,.54],[.71,.56,.47],[-.76,.66,.32],[.36,.91,.35]]){
+   sphere(.071,.077,.068,'#c67556',x,y,z,crown);
   }
- }else if(level===4){
-  rounded(1.65,.13,.53,.035,'#c8986b',0,.39,0,group);
-  rounded(1.65,.33,.09,.028,'#b78257',0,.63,-.23,group);
-  for(const x of [-.61,.61])box(.12,.33,.42,'#937453',x,.165,0,group);
  }
  return group;
 }
@@ -751,23 +803,69 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
  const walkway=new T.Mesh(new T.ShapeGeometry(path,16),material('#d9c499',.98));
  walkway.rotation.x=-Math.PI/2;walkway.position.y=-.008;walkway.receiveShadow=true;group.add(walkway);
 
- for(let i=0;i<14;i++){
-  const stone=sphere(.27+(i%3)*.05,.037,.19+(i%2)*.08,i%3?'#d8cdb5':'#e5d7ba',-.27+Math.sin(i*.68)*.38,.006,-4.15+i*.60,group);
-  stone.rotation.y=i*.59;stone.castShadow=false;
+ for(let i=0;i<16;i++){
+  const r=.39+.045*Math.cos(i*2.1),x=-.31+.25*Math.sin(i*.64);
+  const stone=cyl(r,r+.016,.041,['#b6b3a0','#cec6af','#aaa998'][i%3],x,.007,-4.16+i*.55,group,6+i%3);
+  stone.scale.set(1.48,1,.75);stone.rotation.y=.27*Math.sin(i*2.3);stone.castShadow=false;
  }
+
+ // A rose arch frames the main walk from the first visit to the garden.
+ const archX=-.34,archZ=-.10;
+ for(const depth of [-.22,.22]){
+  const z=archZ+depth;
+  const arch=new T.CatmullRomCurve3([[-1.21,.04],[-1.21,1.58],[-1.03,2.01],[-.56,2.30],[0,2.39],[.56,2.30],[1.03,2.01],[1.21,1.58],[1.21,.04]].map(([x,y])=>new T.Vector3(archX+x,y,z)));
+  const rib=new T.Mesh(new T.TubeGeometry(arch,48,.045,8,false),material('#74836d'));rib.castShadow=true;group.add(rib);
+ }
+ for(const side of [-1,1]){
+  const foot=archX+side*1.21;
+  barrier('rose-arch-'+side,foot,archZ,.14,.53);
+  for(const y of [.34,.85,1.36])box(.065,.065,.51,'#84947a',foot,y,archZ,group);
+ }
+ for(const a of [.35,.96,1.57,2.18,2.79])box(.065,.065,.51,'#84947a',archX+1.20*Math.cos(a),1.57+.81*Math.sin(a),archZ,group);
+ const foliage=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material('#ffffff'),96);
+ const petals=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),material('#ffffff'),96);
+ const sprig=new T.Object3D(),petalTint=new T.Color();
+ for(let i=0;i<96;i++){
+  const t=(i%48)/47,side=i<48?-1:1,twist=i*2.4;
+  const a=Math.max(0,t-.55)/.45*(side<0?1.32:.89);
+  const x=archX+side*1.21*Math.cos(a)+.082*Math.cos(twist);
+  const y=Math.min(1,t/.55)*1.57+.82*Math.sin(a),z=archZ+.22*Math.sin(twist);
+  sprig.position.set(x,y+.10,z);sprig.rotation.set(.24*Math.sin(i),twist,.46*Math.cos(i));
+  sprig.scale.set(.145,.076,.085);sprig.updateMatrix();foliage.setMatrixAt(i,sprig.matrix);
+  foliage.setColorAt(i,petalTint.set(['#516f51','#758f5c','#90a473'][i%3]));
+  if(i%4===0){
+   for(let j=0;j<4;j++){
+    const turn=j*2.4;
+    sprig.position.set(x+.047*Math.cos(turn),y+.12+.027*Math.sin(turn),z+.066+.032*Math.sin(turn));
+    sprig.scale.set(.069,.058,.06);sprig.updateMatrix();petals.setMatrixAt(i+j,sprig.matrix);
+    petals.setColorAt(i+j,petalTint.set(['#ce8190','#e6a39f','#ebc1ac','#cf878b'][j]));
+   }
+  }
+ }
+ foliage.castShadow=true;petals.castShadow=true;group.add(foliage,petals);
 
  const arena=new T.Mesh(new T.CircleGeometry(1,44),material('#c7b184'));
  arena.position.set(4.64,-.009,-.15);arena.rotation.x=-Math.PI/2;arena.scale.set(2.03,2.24,1);arena.receiveShadow=true;group.add(arena);
+ const track=new T.RingGeometry(.65,.94,56,4);
+ const sandTones=[],trackPoints=track.getAttribute('position'),sandTint=new T.Color(),wornSand=new T.Color('#bda176');
+ for(let i=0;i<trackPoints.count;i++){
+  const u=trackPoints.getX(i),v=trackPoints.getY(i),r=Math.hypot(u,v);
+  const wear=Math.sin(Math.PI*T.MathUtils.clamp((r-.65)/.29,0,1))*(.74+.18*Math.sin(v*7+u*3));
+  sandTint.set('#c7b184').lerp(wornSand,wear);sandTones.push(sandTint.r,sandTint.g,sandTint.b);
+ }
+ track.setAttribute('color',new T.Float32BufferAttribute(sandTones,3));
+ const wornTrack=new T.Mesh(track,new T.MeshStandardMaterial({vertexColors:true,roughness:1}));
+ wornTrack.position.z=.002;wornTrack.receiveShadow=true;arena.add(wornTrack);
 
  // Arbres du jardin.
 
+ const crowns=[];
  for(const [x,z,height] of [[-6.1,-3,2.7],[-2.8,-4.5,2.3],[2.3,-5.35,2.8],[7.5,-4.1,2.4],[-6.3,2.8,2.2],[7.6,3.8,2.5]]){
-  cyl(.10,.18,height*.72,'rgb(137, 103, 72)',x,height*.36,z,group,12);
+  const trunk=new T.Group();trunk.position.set(x,0,z);trunk.rotation.y=x*.83;
+  const scale=height/2.5;trunk.scale.set(scale*(1+.12*Math.cos(x)),scale,scale);group.add(trunk);
+  const tints=x<0?['#637f51','#7a975d','#91a964','#a2b776']:['#587956','#709266','#8ba574','#9eb47d'];
+  crowns.push(addTreeCrown(trunk,.14*Math.sin(z),tints,x,true));
   furniture.push({id:'tree'+x,x,z,r:.18});
-  sphere(.80,height*.37,.74,'#6c8c51',x,height*.83,z,group);
-  sphere(.62,height*.29,.61,'#94ad66',x-.39,height*.82,z+.29,group);
-  sphere(.58,height*.27,.56,'#789753',x+.49,height*.74,z-.12,group);
-  sphere(.53,height*.26,.56,'#a4b873',x+.23,height*.99,z+.10,group);
  }
 
  // Haies.
@@ -786,7 +884,12 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
 
  for(let i=0;i<18;i++)box(.22,.008,.025,i%2?'#dec68d':'#b89b64',3.65+(i%6)*.40,.024,-4.04+Math.floor(i/6)*.48,group);
 
- box(2.72,1.85,.13,plaster,4.7,.925,-4.38,group);
+ // A barred opening in the back wall lets daylight reach the straw.
+ box(2.72,1.02,.13,plaster,4.7,.51,-4.38,group);
+ box(2.72,.25,.13,plaster,4.7,1.725,-4.38,group);
+ for(const x of [3.765,5.635])box(.85,.58,.13,plaster,x,1.31,-4.38,group);
+ for(const y of [1.01,1.61])box(1.13,.076,.19,wood,4.7,y,-4.38,group);
+ for(const dx of [-.51,-.26,0,.26,.51])box(.04,.57,.045,'#6c7770',4.7+dx,1.31,-4.38,group);
 
  barrier('stableBack',4.7,-4.38,2.72,.13);
 
@@ -809,7 +912,29 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
   }
  }
 
- box(.67,.19,.09,wood,4.7,1.78,-2.29,group);
+ // Exposed gable truss and a continuous ridge above the open stall.
+ box(2.86,.13,.16,'#956f50',4.7,1.90,-2.29,group);
+ box(.105,.41,.13,wood,4.7,2.13,-2.29,group);
+ for(const side of [-1,1]){
+  const brace=box(.69,.072,.10,wood,4.7+side*.36,2.015,-2.29,group);
+  brace.rotation.z=-side*.33;
+ }
+ box(.14,.11,2.61,'#874d40',4.7,2.39,-3.32,group);
+ // Folded shutters against the outside walls leave the doorway full width.
+ for(const side of [-1,1]){
+  const x=4.7+side*1.45;
+  for(let i=0;i<6;i++)box(.068,.81,.132,'#78917f',x,.52,-2.49-i*.14,group);
+  for(const y of [.23,.80])box(.044,.075,.85,'#d7c7a6',x+side*.047,y,-2.84,group);
+  const brace=box(.045,.07,.95,'#ccb997',x+side*.048,.52,-2.84,group);
+  brace.rotation.x=.61;
+ }
+ // Wall-mounted hay rack, tucked into the rear wall's navigation margin.
+ sphere(.43,.21,.17,'#c5aa64',4.65,.71,-4.15,group);
+ box(.90,.06,.12,wood,4.65,.78,-4.00,group);
+ for(let i=0;i<6;i++){
+  const stave=box(.035,.37,.036,'#7c735b',4.27+i*.15,.62,-4.035,group);
+  stave.rotation.x=.25;
+ }
 
  // ==========================================
  // CLOTURES DU PADDOCK
@@ -818,11 +943,14 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
  // Rail sections border the paddock, leaving a broad opening on the garden side.
  function fence(id,x,z,span,alongX){
   barrier(id,x,z,alongX?span:.14,alongX?.14:span);
-  const sections=Math.ceil(span/.72);
+  const sections=Math.ceil(span/1.26);
 
-  for(let i=0;i<=sections;i++){const offset=span*(i/sections-.5);box(.13,.74,.13,wood,x+(alongX?offset:0),.37,z+(alongX?0:offset),group);}
-
-  for(const y of [.25,.52])box(alongX?span:.09,.075,alongX?.09:span,rail,x,y,z,group);
+  for(let i=0;i<=sections;i++){
+   const offset=span*(i/sections-.5),px=x+(alongX?offset:0),pz=z+(alongX?0:offset);
+   box(.14,.78,.14,wood,px,.39,pz,group);
+   const cap=cyl(0,.108,.095,'#ad855e',px,.82,pz,group,4);cap.rotation.y=Math.PI/4;
+  }
+  for(const y of [.29,.59])box(alongX?span:.075,.099,alongX?.075:span,'#c5a27c',x,y,z,group);
  }
 
  fence('paddockEast',6.82,-.10,4.8,false);
@@ -830,27 +958,36 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
  fence('paddockBackLeft',2.91,-2.50,.92,true);
  fence('paddockBackRight',6.43,-2.50,.78,true);
  fence('paddockFront',4.64,2.29,4.36,true);
+ // A braced gate rests open along the west fence rather than across the entry.
+ const gateZ=-.93;
+ for(const y of [.24,.64])box(.07,.08,1.31,'#849987',2.52,y,gateZ,group);
+ for(const dz of [-.62,.62])box(.07,.47,.08,'#708874',2.52,.44,gateZ+dz,group);
+ const diagonal=box(.07,.071,1.33,'#8da28c',2.52,.44,gateZ,group);diagonal.rotation.x=.31;
+ for(const y of [.27,.61])box(.025,.056,.21,'#60665a',2.565,y,gateZ+.54,group);
 
  // ==========================================
  // AGRANDISSEMENTS DU JARDIN
  // ==========================================
 
+ function gardenBench(id,x,z,front){
+  const bench=createOutdoorBench();bench.name=id;bench.position.set(x,0,z);
+  bench.rotation.y=front<0?Math.PI:0;bench.scale.z=1.48;group.add(bench);
+  barrier(id==='garden-bench'?'gardenBench':id,x,z,1.48,.81);
+  visits[id]={object:bench,point:new T.Vector3(x,.015,z+front*1.23),seat:new T.Vector3(x,.466,z+.035*front)};
+ }
  if(expansion>=1){
   const benchPad=rounded(2.15,.016,1.35,.007,'#d7c092',-4.1,.004,1.95,group);benchPad.name='gardenBenchPad';
-  box(1.46,.17,.42,wood,-4.1,.48,2.43,group);
-  for(const x of [-4.67,-3.53])box(.12,.47,.33,wood,x,.235,2.43,group);
-  barrier('gardenBench',-4.1,2.43,1.46,.42);
-  visits['garden-bench']={object:benchPad,point:new T.Vector3(-4.1,.015,1.53)};
+  gardenBench('garden-bench',-4.1,2.43,-1);
  }
 
  if(expansion>=2){
-  const railX=-4,railZ=-2.42;
-  const railPad=rounded(2.25,.018,1.40,.008,'#d9bd88',railX,.006,railZ-.24,group);railPad.name='gardenRailPad';
-  for(const x of [railX-.76,railX+.76])box(.12,.48,.12,wood,x,.24,railZ,group);
-  box(1.65,.095,.095,rail,railX,.36,railZ,group);
-  barrier('practiceRail',railX,railZ,1.65,.14);
-  // The plants in front of the rail can close that side to an adult pony.
-  visits['practice-rail']={object:railPad,species:['pony'],point:new T.Vector3(railX+.95,.015,railZ-1.08),steps:[new T.Vector3(railX-.95,.015,railZ-1.08)],through:true,pose:'run'};
+  const railX=-4.435,railZ=-2.42,span=2.37;
+  const railPad=rounded(span+.20,.018,1.40,.008,'#d9bd88',railX,.006,railZ-.24,group);railPad.name='gardenRailPad';
+  for(const offset of [-1,0,1])box(.12,.48,.12,wood,railX+offset*(span/2-.06),.24,railZ,group);
+  box(span,.095,.095,rail,railX,.36,railZ,group);
+  barrier('practiceRail',railX,railZ,span,.14);
+  const start=new T.Vector3(railX+span/2+.12,.015,railZ-1.08),end=new T.Vector3(railX-span/2+.32,.015,start.z);
+  visits['practice-rail']={object:railPad,species:['pony'],point:start,steps:[end,start.clone(),end.clone()],through:true,pose:'run'};
  }
 
  if(expansion>=3){
@@ -861,13 +998,33 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
  }
 
  if(expansion>=4){
-  const bench=createGardenExpansion(4);bench.name='meadow-bench';bench.position.set(10.98,0,-3.84);group.add(bench);
-  barrier(bench.name,bench.position.x,bench.position.z,1.65,.55);
-  visits[bench.name]={object:bench,point:new T.Vector3(10.98,.015,-2.68),face:bench.position};
+  gardenBench('meadow-bench',10.98,-3.84,1);
   for(let i=0;i<4;i++)sphere(.72,.42,.52,'#829c5e',9.80+i*1.09,.22,-5.62,group).castShadow=false;
  }
 
  const sites=ITEMS.filter(item=>item.garden);
+
+ // Planted borders grow with the orchard and meadow, away from equipment footprints.
+ const beds=[[-4.7,-5.22,1.4],[.18,-5.18,1.24],[6.62,3.54,.84],[-1.91,.07,.45],[1.24,-.12,.47]];
+ if(expansion>=3)beds.push([-8.85,-4.75,1.55],[-10.15,3.93,.78]);
+ if(expansion>=4)beds.push([10.67,-4.82,1.35],[10.45,3.95,1.04]);
+ const blades=new T.InstancedMesh(new T.ConeGeometry(1,1,3),material('#ffffff'),beds.length*44);
+ const blooms=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material('#ffffff'),beds.length*12);
+ const stem=new T.Object3D(),tint=new T.Color();
+ beds.forEach(([x,z,width],bed)=>{
+  for(let i=0;i<44;i++){
+   const angle=i*2.399+bed,r=Math.sqrt((i+.5)/44),h=.14+.16*(1+Math.sin(i*2.7))*.5;
+   stem.position.set(x+Math.cos(angle)*r*width,h*.48,z+.41*Math.sin(angle)*r);
+   stem.rotation.set(.16*Math.sin(i),angle,.26*Math.cos(i));
+   stem.scale.set(.043,h,.026);stem.updateMatrix();
+   blades.setMatrixAt(bed*44+i,stem.matrix);blades.setColorAt(bed*44+i,tint.set(['#76894e','#8d9f63','#667f53'][i%3]));
+   if(i<12){
+    stem.position.y+=h*.47;stem.scale.set(.048,.038,.045);stem.updateMatrix();
+    blooms.setMatrixAt(bed*12+i,stem.matrix);blooms.setColorAt(bed*12+i,tint.set(['#e4bf79','#c4a4b9','#ebe2be'][bed%3]));
+   }
+  }
+ });
+ blades.receiveShadow=true;blooms.receiveShadow=true;group.add(blades,blooms);
 
  for(let i=0;i<22;i++){
   const x=(i%2===0?-1:1)*(2.06+(i*.37)%1.4),z=-3.1+(i*.51)%6.4;
@@ -911,7 +1068,7 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
   }
   if(item.id==='garden-tunnel')visits[item.id]={species:['cat','dog'],object:prop,point:point(0,1.83),steps:[point(0,-1.83)],through:true,enterProp:true};
   if(item.id==='garden-cat-tree')visits[item.id]={species:['cat'],object:prop,point:point(0,1.43),steps:[point(0,.64,.257),point(0,.11,.537),point(0,-.48,.847)],enterProp:true,pose:'run',hop:true};
-  if(item.id==='garden-birdbath')visits[item.id]={object:prop,point:point(0,-1.18),face:prop.position};
+  if(item.id==='garden-birdbath')visits[item.id]={object:prop,point:point(-1.18,0),face:prop.position};
   if(item.id==='garden-lavender')visits[item.id]={object:prop,point:point(0,1.17),face:prop.position};
  }
 
@@ -922,9 +1079,14 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
 
  target.rotation.x=-Math.PI/2;target.visible=false;group.add(target);
 
+ let breezeTime=0;
  return {
   group,
   outdoor:true,
+  update(dt){
+   breezeTime+=dt;
+   for(const crown of crowns)crown.rotation.z=.022*Math.sin(breezeTime*1.3+crown.parent.position.x);
+  },
   finishes:createRoomFinishes(group,roomFinishes),
   width:bounds.maxX-bounds.minX,
   centerX,

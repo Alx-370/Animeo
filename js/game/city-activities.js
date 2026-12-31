@@ -12,6 +12,7 @@ const ACTIVITIES={
  'city-pond':{log:'a observé l’étang.',effects:{play:5}},
  'city-fountain':{log:'a écouté la fontaine.',effects:{play:6}},
  'city-shells':{log:'a exploré les coquillages.',effects:{play:7}},
+ 'city-lounger':{log:'s’est reposé sur le transat.',effects:{sleep:8}},
  'city-water':{log:'a barboté au bord de l’eau.',effects:{play:9,wash:12,sleep:-3}}
 };
 

@@ -97,7 +97,7 @@ export const ITEMS=[
  {id:'garden-tunnel',section:'Jardin',name:'Tunnel en toile',description:'Touche le tunnel pour que ton chat ou ton chien le traverse.',price:55,garden:{x:-7.9,z:-.95,width:1.32,depth:1.92,expansion:3}},
  {id:'garden-cat-tree',section:'Jardin',name:'Arbre à chat',description:'Touche l’arbre à chat pour que ton chat grimpe et s’installe sur le perchoir.',price:65,garden:{x:-9.45,z:2.05,width:1.36,depth:1.82,expansion:3}},
  {id:'garden-agility',section:'Jardin',name:'Parcours d’agilité',description:'Touche le parcours pour que ton chien slalome entre les piquets.',price:85,garden:{x:9.78,z:.25,width:2.60,depth:4.52,expansion:4}},
- {id:'garden-birdbath',section:'Jardin',name:'Bain d’oiseaux',description:'Touche la vasque en céramique pour que ton compagnon observe l’eau.',price:30,garden:{x:-.55,z:3.25,width:.76,depth:.76}},
+ {id:'garden-birdbath',section:'Jardin',name:'Bain d’oiseaux',description:'Touche la vasque en céramique pour que ton compagnon observe l’eau.',price:30,garden:{x:1.75,z:3.35,width:.76,depth:.76}},
  {id:'garden-lavender',section:'Jardin',name:'Pot de lavande',description:'Touche le pot en terre cuite pour que ton compagnon renifle la lavande.',price:22,garden:{x:-3.28,z:-.83,width:.74,depth:.74}},
  {id:'litter-tray',section:'Propreté',name:'Bac à litière',description:'Les chats utilisent le bac à la maison. Il est installé dans la salle de bain dès qu’elle est construite.',price:25,cleaning:true},
  {id:'waste-picker',section:'Propreté',name:'Pince ramasse-crottes',description:'Ramasse jusqu’à deux déjections de la même zone d’un seul geste.',price:30,cleaning:true},

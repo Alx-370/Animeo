@@ -21,7 +21,7 @@ import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,tog
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
 import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,beautyCriteria,beautyAccessoryBonus,toggleContestRibbon,contestXpToday,mergeContestXp,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,CONTEST_ENERGY,CONTEST_XP_BY_PLACE,DAILY_CONTEST_XP_CAP} from './game/contests.js?v=13.17';
-import {collectWaste,finishLitterVisit,setCleanlinessLocation,wasteRisk} from './game/cleanliness.js?rev=sommeil';
+import {collectWaste,finishLitterVisit,recordCompanionLocation,savedCompanionLocation,wasteRisk} from './game/cleanliness.js?rev=sommeil';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
 import {AnimalScene,gardenActions} from './scene/animal-scene.js?rev=ciel-etoile';
@@ -408,20 +408,22 @@ getById('cleanNearest').addEventListener('click',()=>{
  const drop=visibleWaste().sort((a,b)=>a.created-b.created)[0];if(drop)cleanWaste(drop);
 });
 function saveWasteLocations(persist=false){
+ if(syncCompanionLocations()||persist)save();
+}
+function syncCompanionLocations(){
+ if(!world?.ready)return false;
  let changed=false;
- const now=Date.now();
- const sleepingPets=sleepingScenePets();
  for(const rig of world.rigs){
-  const location=rig.cityPlace?'city':rig.outside?'garden':'room';
-  if(setCleanlinessLocation(house,rig.petId,location,now,sleepingPets))changed=true;
+  if(recordCompanionLocation(house,rig.petId,world.locationFor(rig)))changed=true;
  }
- if(changed||persist)save();
+ return changed;
 }
 function sleepingScenePets(){
  return new Set(world?.rigs.filter(rig=>rig.resting||rig.waking||world.social?.napping(rig)||
   rig===world.activeRig&&(world.state==='waking'||world.state==='travel'&&world.arrival==='wakeExit')).map(rig=>rig.petId));
 }
 function updateCurrentHouse(){
+ syncCompanionLocations();
  updateHouse(house,Date.now(),Math.random,sleepingScenePets());
 }
 const trainingHints={
@@ -983,7 +985,8 @@ function loadWorld(){
   queueLevelUp(previousXp,target);
  }
  },house);
- world=active;await active.loadFamily(house.pets,house.activeId);
+ const locations=new Map(house.pets.map(p=>[p.id,savedCompanionLocation(house.cleanliness?.schedules[p.id])]));
+ world=active;await active.loadFamily(house.pets,house.activeId,locations);
  }
  initializeWorld().catch(error=>{
   if(version!==worldVersion)return;

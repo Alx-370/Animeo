@@ -6,7 +6,13 @@ const INTERVALS={cat:120*MINUTE,dog:100*MINUTE,pony:90*MINUTE};
 const AREAS=['room','garden','stable'];
 // Public outings have a schedule but no persistent waste to collect.
 const PUBLIC_AREA='city';
+const cityPlaces=['park','square','beach'];
 const outsideArea=pet=>pet.species==='pony'?'stable':'garden';
+
+export function savedCompanionLocation(schedule){
+ if(schedule?.area===PUBLIC_AREA&&cityPlaces.includes(schedule.cityPlace))return schedule.cityPlace;
+ return schedule?.area==='garden'||schedule?.area==='stable'?'garden':'room';
+}
 
 export function normalizeCleanliness(pets,data,now=Date.now()){
  const owners=new Map(pets.map(pet=>[pet.id,pet]));
@@ -14,7 +20,8 @@ export function normalizeCleanliness(pets,data,now=Date.now()){
   const saved=Object.hasOwn(data?.schedules??{},pet.id)?data.schedules[pet.id]:null;
   const next=Number.isSafeInteger(saved?.next)&&saved.next>0?Math.min(saved.next,now+INTERVALS[pet.species]):now+FIRST_WASTE_DELAY;
   const outside=saved?.area===outsideArea(pet)||saved?.area===PUBLIC_AREA;
-  return [pet.id,{next,area:outside&&!pet.health?.returnsAt?saved.area:'room',...(saved?.deferred===true?{deferred:true}:{})}];
+  const area=outside&&!pet.health?.returnsAt?saved.area:'room';
+  return [pet.id,{next,area,...(area===PUBLIC_AREA&&cityPlaces.includes(saved.cityPlace)?{cityPlace:saved.cityPlace}:{}),...(saved?.deferred===true?{deferred:true}:{})}];
  }));
  const used=new Set(),drops=[];
  for(const drop of Array.isArray(data?.drops)?data.drops:[]){
@@ -82,14 +89,24 @@ export function updateCleanliness(house,now=Date.now(),sleepingPets){
 }
 
 export function setCleanlinessLocation(house,petId,location,now=Date.now(),sleepingPets){
+ const changed=recordCompanionLocation(house,petId,location,now);
+ updateCleanliness(house,now,sleepingPets);
+ return changed;
+}
+
+export function recordCompanionLocation(house,petId,location,now=Date.now()){
  const pet=house.pets.find(item=>item.id===petId);
  if(!pet||pet.deceasedAt)return false;
- const state=updateCleanliness(house,now,sleepingPets);
- const area=pet.health?.returnsAt?'room':location==='city'?PUBLIC_AREA:
+ const state=house.cleanliness??=normalizeCleanliness(house.pets,null,now);
+ const schedule=state.schedules[petId]??={next:now+FIRST_WASTE_DELAY,area:'room'};
+ const cityPlace=!pet.health?.returnsAt&&cityPlaces.includes(location)?location:undefined;
+ const area=pet.health?.returnsAt?'room':cityPlace||location==='city'?PUBLIC_AREA:
   location===true||location==='garden'?outsideArea(pet):'room';
- if(state.schedules[petId].area===area)return false;
+ if(schedule.area===area&&schedule.cityPlace===cityPlace)return false;
  if(area!=='room')state.drops=state.drops.filter(drop=>!(drop.petId===petId&&drop.pendingLitter));
- state.schedules[petId].area=area;return true;
+ schedule.area=area;
+ if(cityPlace)schedule.cityPlace=cityPlace;else delete schedule.cityPlace;
+ return true;
 }
 
 export function finishLitterVisit(house,petId,now=Date.now()){
