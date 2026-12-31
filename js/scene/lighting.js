@@ -13,6 +13,58 @@ const phases=[
 ].map(([hour,night,sun,...colors])=>({hour,night,sun,colors:colors.map(color=>new T.Color(color))}));
 const cloud=new T.Color('#b6c4cf');
 const fireworksSky=new T.Color('#222c4a');
+const outdoorNightSky=new T.Color('#17223e'),cloudyNightSky=new T.Color('#303d55');
+
+function createOutdoorStars(){
+ const positions=[],styles=[];
+ const count=920;
+ for(let i=0;i<count;i++){
+  const azimuth=i*2.39996323;
+  const y=.015+.95*Math.pow((i+.5)/count,1.35);
+  const radius=Math.sqrt(1-y*y);
+  positions.push(Math.cos(azimuth)*radius,y,Math.sin(azimuth)*radius);
+  const variation=(Math.sin(i*37.31)+1)/2;
+  styles.push(i%23===0?3.9:1.55+variation*1.38,.40+variation*.60,(i%7)/6);
+ }
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('starStyle',new T.Float32BufferAttribute(styles,3));
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,
+  uniforms:{visibility:{value:0},elapsed:{value:0},pixelRatio:{value:1}},
+  vertexShader:`
+   uniform float pixelRatio;
+   attribute vec3 starStyle;
+   varying vec3 appearance;
+   void main(){
+    vec4 direction=viewMatrix*vec4(position,0.0);
+    gl_Position=projectionMatrix*vec4(direction.xyz,1.0);
+    gl_Position.z=gl_Position.w*.99998;
+    gl_PointSize=starStyle.x*pixelRatio;
+    appearance=starStyle;
+   }
+  `,
+  fragmentShader:`
+   uniform float visibility;
+   uniform float elapsed;
+   varying vec3 appearance;
+   void main(){
+    float r=length(gl_PointCoord-vec2(.5))*2.0;
+    float core=1.0-smoothstep(.15,.55,r);
+    float halo=.36*(1.0-smoothstep(.35,1.0,r));
+    float twinkle=.90+.10*sin(elapsed*(.7+appearance.y)+appearance.z*39.0);
+    vec3 tint=mix(vec3(.64,.77,1.0),vec3(1.0,.90,.70),appearance.z);
+    gl_FragColor=vec4(tint,visibility*appearance.y*twinkle*max(core,halo));
+    #include <colorspace_fragment>
+   }
+  `
+ });
+ const stars=new T.Points(geometry,material);
+ stars.name='outdoor-night-stars';
+ stars.visible=false;stars.frustumCulled=false;stars.renderOrder=-10;
+ stars.onBeforeRender=renderer=>{material.uniforms.pixelRatio.value=renderer.getPixelRatio();};
+ return stars;
+}
 
 export function daylightAt(hour){
  const next=phases.findIndex(phase=>phase.hour>hour);
@@ -35,12 +87,14 @@ export class RoomLighting {
   this.daylight=daylightAt(this.hour);
   this.moon=new T.DirectionalLight('#a6c9ff',0);this.moon.position.set(1.5,3.2,1.4);scene.add(this.moon);
   this.lamp=new T.PointLight('#ffcc91',.7,4,2);scene.add(this.lamp);
+  this.stars=createOutdoorStars();scene.add(this.stars);
   this.apply();
  }
  setSleeping(active,instant=false){this.target=active?1:0;if(instant){this.value=this.target;this.apply();}}
  setOutside(active){this.outside=active;this.apply();}
  update(dt,clouds=0,weather,fireworks=false){
   this.clock-=dt;
+  this.stars.material.uniforms.elapsed.value+=dt;
   const sleeping=this.value!==this.target,changing=Math.abs(this.clouds-clouds)>.002,showChanged=this.fireworks!==fireworks;
   this.fireworks=fireworks;
   if(sleeping)this.value=Math.abs(this.value-this.target)<.002?this.target:T.MathUtils.lerp(this.value,this.target,1-Math.exp(-dt*1.9));
@@ -59,6 +113,11 @@ export class RoomLighting {
   this.lamp.intensity=this.outside?0:(.52+night*.53)*(1-sleep);
   this.moon.intensity=night*.60+sleep*.13;
   this.scene.background.copy(background).lerp(cloud,clouds*.32);
+  this.outdoorNight=this.outside?T.MathUtils.smoothstep(night,.40,.89):0;
+  this.scene.background.lerp(outdoorNightSky,this.outdoorNight);
+  this.scene.background.lerp(cloudyNightSky,this.outdoorNight*clouds*.65);
+  this.stars.material.uniforms.visibility.value=this.outdoorNight*(1-clouds*.64)*(this.fireworks?.72:1);
+  this.stars.visible=this.stars.material.uniforms.visibility.value>.01;
   if(this.outside&&this.fireworks)this.scene.background.lerp(fireworksSky,.95);
   if(this.scene.fog)this.scene.fog.color.copy(this.scene.background);
   const r=this.room;

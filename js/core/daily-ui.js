@@ -21,6 +21,45 @@ const dayLabel = new Intl.DateTimeFormat('fr-FR', {
  timeZone: 'UTC'
 });
 
+const missionIcons={care:'love',play:'play',wash:'wash',training:'call',outing:'plant',meal:'food',drink:'water',bond:'love',city:'map',contest:'trophy'};
+
+function missionCard(id,target,current,{prize,claimed=false,claimable=false,busy=false,onClaim}={}){
+ const {name,detail}=MISSIONS[id];
+ const card=document.createElement('li'),heading=document.createElement('h3'),description=document.createElement('p');
+ const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ const use=document.createElementNS('http://www.w3.org/2000/svg','use');
+ icon.setAttribute('class','ui-icon mission-icon');icon.setAttribute('aria-hidden','true');
+ use.setAttribute('href','#ui-'+missionIcons[id]);icon.append(use);
+ heading.textContent=name;description.textContent=detail;
+ card.className='mission-card';
+ card.classList.toggle('mission-ready',claimable);
+ card.append(icon,heading,description);
+
+ const progress=document.createElement('div'),meter=document.createElement('progress'),amount=document.createElement('span');
+ progress.className='mission-progress';meter.className='mission-meter';
+ meter.max=target;meter.value=current;meter.setAttribute('aria-label',name+' · progression');
+ amount.textContent=current+' / '+target;amount.setAttribute('aria-hidden','true');
+ progress.append(meter,amount);
+ card.append(progress);
+ if(!onClaim)return card;
+
+ const row=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
+ row.className='mission-reward';label.textContent=prize;
+ button.type='button';button.dataset.mission=id;
+ button.textContent=claimed?'Reçu':claimable?'Recevoir':'À terminer';
+ if(claimable)button.setAttribute('aria-label','Recevoir la récompense · '+name);
+ button.disabled=busy||!claimable;
+ button.addEventListener('click',onClaim);
+ row.append(label,button);card.append(row);
+ return card;
+}
+
+function updateMissionProgress(prefix,current,total,noun){
+ getById(prefix+'ProgressLabel').textContent=current+' / '+total+' '+noun+' terminées';
+ const meter=getById(prefix+'Progress');
+ meter.max=total;meter.value=current;
+}
+
 function prizePreview(prize) {
  if (prize.item) {
   const image = document.createElement('img');
@@ -249,31 +288,17 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
   label.textContent=rewardLabel({items:[event.item,event.accessory]});
   const quests=Object.entries(seasonalQuestTargets(event));
   const finished=quests.filter(([id,target])=>season.progress[id]>=target).length;
+  updateMissionProgress('seasonal',finished,quests.length,'quêtes');
   const requirement=getById('seasonalQuestRequirement');
   requirement.hidden=season.claimed&&alreadyOwned;
   requirement.textContent='Termine les '+quests.length+' quêtes pour recevoir les objets.';
   const missions=quests.map(([id,target])=>{
    const points=event.bonus[id]?.points;
-   const row=document.createElement('li'),heading=document.createElement('h3');
-   heading.textContent=MISSIONS[id].name+' · '+season.progress[id]+' / '+target;
-   const detail=document.createElement('p');detail.textContent=MISSIONS[id].detail;
-   row.append(heading,detail);
-   if(points===undefined){
-    row.classList.toggle('mission-ready',season.progress[id]>=target);
-    return row;
-   }
-   const reward=document.createElement('div'),label=document.createElement('span'),button=document.createElement('button');
-   const claimable=seasonalBonusReady(season,event,id),claimed=season.bonusClaimed.includes(id);
-   reward.className='mission-reward';
-   label.textContent='Bonus · '+rewardLabel({points});
-   button.type='button';
-   button.textContent=claimed?'Reçu':'Recevoir';
-   if(!claimed)button.setAttribute('aria-label','Recevoir la récompense · '+MISSIONS[id].name);
-   button.disabled=working||!claimable;
-   button.addEventListener('click',()=>award('seasonal-bonus:'+event.key+':'+id));
-   row.classList.toggle('mission-ready',claimable);
-   reward.append(label,button);row.append(reward);
-   return row;
+   return missionCard(id,target,season.progress[id],points===undefined?undefined:{
+    prize:'Bonus · '+rewardLabel({points}),claimed:season.bonusClaimed.includes(id),
+    claimable:seasonalBonusReady(season,event,id),busy:working,
+    onClaim:()=>award('seasonal-bonus:'+event.key+':'+id)
+   });
   });
   getById('seasonalMissions').replaceChildren(...missions);
   const claim=getById('seasonalClaim');
@@ -319,52 +344,16 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
    const focused =
        document.activeElement?.dataset.mission;
 
-   const cards = missionIds
-       .map(id => {
-        const mission = MISSIONS[id];
-        const current = daily.progress[id];
-        const claimed = daily.claimed.includes(id);
-
-        const card = document.createElement('li');
-        const heading = document.createElement('h3');
-        const detail = document.createElement('p');
-        const label = document.createElement('span');
-        const row = document.createElement('div');
-        const button = document.createElement('button');
-
-        card.classList.toggle('mission-ready', claimable.includes(id));
-        heading.textContent = mission.name;
-        detail.textContent = mission.detail;
-
-        label.textContent =
-            current +
-            ' / ' +
-            mission.target +
-            ' · ' +
-            rewardLabel(mission.reward);
-
-        row.className = 'mission-reward';
-        label.className = 'muted';
-
-        button.type = 'button';
-        button.setAttribute('data-mission', id);
-
-        button.textContent = claimed
-            ? 'Reçu'
-            : 'Recevoir';
-
-        button.disabled = working || !claimable.includes(id);
-
-        button.addEventListener(
-            'click',
-            () => award(id)
-        );
-
-        row.append(label, button);
-        card.append(heading, detail, row);
-
-        return card;
-       });
+   const date=getById('dailyDate');
+   date.textContent=dayLabel.format(daily.day*86400000);
+   date.dateTime=new Date(daily.day*86400000).toISOString().slice(0,10);
+   updateMissionProgress('daily',missionIds.filter(id=>daily.progress[id]>=MISSIONS[id].target).length,missionIds.length,'missions');
+   const cards=missionIds.map(id=>{
+    const {target,reward}=MISSIONS[id];
+    return missionCard(id,target,daily.progress[id],{
+     prize:rewardLabel(reward),claimed:daily.claimed.includes(id),claimable:claimable.includes(id),busy:working,onClaim:()=>award(id)
+    });
+   });
 
    list.replaceChildren(...cards);
 
@@ -573,6 +562,11 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
      'click',
      () => award(null)
  );
+ getById('dailyWheelJump').addEventListener('click',()=>{
+  const heading=getById('wheelTitle');
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start'});
+ });
  seasonalButton.addEventListener('click',()=>{
   if(!getHouse()||seasonalButton.hidden||seasonalDialog.open)return;
   seasonalStatus.textContent='';

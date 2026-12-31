@@ -1,4 +1,4 @@
-import {eventsFor,medalFor,beautyCriteria,beautyScore,beautyAccessoryBonus,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,CONTEST_XP_BY_PLACE,DAILY_CONTEST_XP_CAP} from '../game/contests.js?v=13.17';
+import {eventsFor,medalFor,beautyCriteria,beautyScore,beautyAccessoryBonus,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,DAILY_CONTEST_XP_CAP} from '../game/contests.js?v=13.17';
 import {hasLevel,displaysLegendTrophy,LEGEND_LEVEL,LEGEND_TITLE} from '../game/levels.js';
 import {levelRewardImage} from './level-reward-art.js?rev=pendentif';
 
@@ -53,7 +53,7 @@ export function renderScenePodium(list,winners){
  list.hidden=false;
 }
 
-export function renderContestResult(dialog,result){
+export function renderContestResult(dialog,result,rewards){
  const award=dialog.querySelector('#contestAward');
  const summary=dialog.querySelector('#contestSummary');
  const medal=medalFor(result.place);
@@ -64,14 +64,15 @@ export function renderContestResult(dialog,result){
  banner.dataset.place=String(result.place);
  summary.textContent=placementLabel(result.place);
  dialog.querySelector('#contestResultScore').textContent='Score · '+contestScoreLabel(result.score);
- const placeXp=CONTEST_XP_BY_PLACE[result.place];
- dialog.querySelector('#contestXpResult').textContent=result.earnedXp
-  ?'+'+result.earnedXp+' XP'+(result.earnedXp<placeXp?' sur '+placeXp:'')+' · '+result.contestXpToday+' / '+DAILY_CONTEST_XP_CAP+' XP aujourd’hui'
-  :'Plafond quotidien de '+DAILY_CONTEST_XP_CAP+' XP atteint.';
+ dialog.querySelector('#contestReward').textContent=rewards;
+ dialog.querySelector('#contestXpResult').textContent=result.contestXpToday>=DAILY_CONTEST_XP_CAP
+  ?'Plafond quotidien de '+DAILY_CONTEST_XP_CAP+' XP atteint.'
+  :result.contestXpToday+' / '+DAILY_CONTEST_XP_CAP+' XP de concours aujourd’hui';
  const advice=beauty?'Une bonne toilette peut améliorer la prochaine note.':
   'Le dressage améliore les chances d’atteindre le podium.';
- dialog.querySelector('#contestReward').textContent=result.earned?'+'+result.earned+' points gagnés':
-  medal?'Les points sont attribués lors d’un nouveau meilleur podium.':advice;
+ const hint=dialog.querySelector('#contestRewardHint');
+ hint.hidden=result.earned>0;
+ hint.textContent=medal?'Les points boutique sont attribués lors d’un nouveau meilleur podium.':advice;
  const ranking=dialog.querySelector('#contestRanking');
  ranking.replaceChildren(...result.ranking.map((entry,index)=>{
   const row=document.createElement('li');

@@ -10,7 +10,7 @@ import {downloadModel} from './model-download.js?v=13.17';
 import {prepareFeeding} from './feeding.js?v=13.17';
 import {prepareBallGrip} from './ball.js?v=13.17';
 import {applyCoatDirt,coatDirtLevels,prepareCoatDirt} from './coat-dirt.js?v=13.17';
-import {syncAccessories} from './accessories.js?rev=chapeau-agrandi';
+import {syncAccessories} from './accessories.js?rev=chapeau-volume';
 
 // ==========================================
 // ANIMATIONS DISPONIBLES

@@ -5,11 +5,11 @@ import {createRoom,createGarden,createToyBall} from './room.js?rev=lampe-haute';
 import {cityAreaName,createCityArea} from './city-areas.js?rev=activites-place';
 import {newYearFireworksAt} from './new-year-fireworks.js?rev=activites-place';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
-import {RoomLighting} from './lighting.js?rev=lampe-haute';
+import {RoomLighting} from './lighting.js?rev=ciel-etoile';
 import {OutdoorWeather,WEATHER_LABELS} from './weather.js?rev=meteo-saison';
 import {encodePhoto} from './scene-photo.js?v=13.17';
 import {CareEffects} from './care-effects.js?rev=gouttes-douche';
-import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?rev=chapeau-agrandi';
+import {makeRig,getTemplate,applyGrowth,rigPlay,groundRig,clearGrounding} from './rig.js?rev=chapeau-volume';
 import {growth} from '../game/profile.js?v=13.17';
 import {ballScale,gripPosition,approachDistance} from './ball.js?v=13.17';
 import {nearestBrushSample} from './grooming.js?v=13.17';
@@ -23,7 +23,7 @@ import {ballFor,COATS,coatFor,ITEMS,PONY_MANES,toyFor} from '../game/catalog.js?
 import {createPet} from '../game/pet.js?rev=paliers';
 import {WasteDisplay} from './cleaning.js?rev=litiere-visite';
 import {applyCoatDirt,coatDirtLevels} from './coat-dirt.js?v=13.17';
-import {setContestRibbonHidden,syncAccessories} from './accessories.js?rev=chapeau-agrandi';
+import {setContestRibbonHidden,syncAccessories} from './accessories.js?rev=chapeau-volume';
 import {createContestArena} from './contest-arena.js?rev=rubans-portes';
 
 const clamp=T.MathUtils.clamp;
@@ -1484,7 +1484,9 @@ export class AnimalScene {
   const groupPlan=!overview&&game?.activity==='city-group'&&game.phase!=='meet'?game.plan:null;
   const groupCenter=groupPlan?.center;
   const wanted=rinseOutlet?this.backPoint().lerp(rinseOutlet.getWorldPosition(new T.Vector3()),.46):groomingFocus?this.root.position.clone().add(new T.Vector3(0,(this.species==='dog'?.40:.24)*this.growth.factor,.10)):overview?new T.Vector3(mid,.25,-.2):mealFocus?new T.Vector3((this.root.position.x+bowlFocus.x)/2,.40,(this.root.position.z+bowlFocus.z)/2+.13):groupCenter?new T.Vector3(groupCenter.x,.55,groupCenter.z):new T.Vector3(this.root.position.x*(bedFocus?.93:.9),bedFocus?.54:.64,this.root.position.z*(bedFocus?.89:.65)+(bedFocus?.16:.25));
+  const nightSky=this.lighting.outdoorNight;
   if(fireworksFocus)wanted.set(0,3.55,-.65);
+  else wanted.y+=nightSky*(overview?1.15:.56);
   this.center.lerp(wanted,enteringFireworks?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:4.5)));
   const groupDistance=groupPlan?(groupCenter.distanceTo(groupPlan.meet[0])+.65)/(Math.tan(43*Math.PI/360)*Math.min(aspect,1)):0;
   const careDistance=rinseOutlet?3.2:Math.min(this.radius,this.species==='dog'?2.65:2.05);
@@ -1492,7 +1494,8 @@ export class AnimalScene {
   const normalDistance=(groomingFocus?careDistance:Math.max(this.radius,groupDistance))*(aspect<.75?1.12:1);
   const distance=fireworksFocus?Math.max(9.8,10.2/aspect,overview?overviewDistance:this.radius):overview?overviewDistance:normalDistance;
   const angle=fireworksFocus?T.MathUtils.clamp(this.angle,-.12,.12):overview?-.10:rinseOutlet?-.35:this.angle;
-  const desired=this.center.clone().add(this.cameraOffset.set(Math.sin(angle)*distance,distance*(fireworksFocus?.13:overview?.84:.45),Math.cos(angle)*distance));
+  const incline=fireworksFocus?.13:T.MathUtils.lerp(overview?.84:.45,overview?.19:.14,nightSky);
+  const desired=this.center.clone().add(this.cameraOffset.set(Math.sin(angle)*distance,distance*incline,Math.cos(angle)*distance));
   this.camera.position.lerp(desired,this.firstView||enteringFireworks?1:1-Math.exp(-dt*(mealFocus||groomingFocus?8:5)));this.firstView=false;this.camera.lookAt(this.center);
   if(this.ready&&document.visibilityState==='visible'&&!this.paused&&!this.contextLost)this.renderer.render(this.scene,this.camera);
  }

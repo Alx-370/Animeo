@@ -25,10 +25,12 @@ export function mountPreferences(getById,{toast,onFullscreenChange}){
  function persist(key,value){try{localStorage.setItem('compagnons-'+key,value);}catch{}}
 
  const savedPalette=read('menu-palette');
- if(Array.from(palette.options).some(option=>option.value===savedPalette))palette.value=savedPalette;
- root.dataset.palette=palette.value;
- palette.addEventListener('change',()=>{
-  root.dataset.palette=palette.value;persist('menu-palette',palette.value);
+ const paletteOptions=Array.from(palette.querySelectorAll('input[type=radio]'));
+ const selectedPalette=paletteOptions.find(option=>option.value===savedPalette)??paletteOptions[0];
+ selectedPalette.checked=true;
+ root.dataset.palette=selectedPalette.value;
+ palette.addEventListener('change',event=>{
+  root.dataset.palette=event.target.value;persist('menu-palette',event.target.value);
  });
 
  let settings=normalizeAudio();

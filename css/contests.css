@@ -1,6 +1,7 @@
 .scene-frame[data-contest] .scene-time,
 .scene-frame[data-contest] #mood,
 .scene-frame[data-contest] :is(#zoomIn,#zoomOut,#cameraHome) { display: none; }
+#home:has(#sceneFrame[data-contest]) :is(.actions-title,.actions) { display: none; }
 .scene-frame #sceneContestLabel { background: #294d46; color: #fff1d2; }
 #sceneContestTurn { max-width: 58%; text-align: end; overflow-wrap: anywhere; }
 .scene-podium-names {
