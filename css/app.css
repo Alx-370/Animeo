@@ -72,7 +72,8 @@ progress.low::-moz-progress-bar { background: #cf946c; }
 .journal { border-top: 1px solid var(--line); }
 .journal p { margin-bottom: 5px; }
 .journal small, .muted { font-size: 12px; }
-.choice-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); margin: 22px 0; }
+.choice-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(6px, 2vw, 12px); margin: 22px 0; }
+@media (max-width: 520px) { .choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .choice { display: flex; flex-direction: column; min-width: 0; padding: 0 0 13px; border: 2px solid var(--line); overflow: hidden; background: var(--paper); border-radius: 18px; text-align: left; }
 .choice.selected { border-color: var(--green); }
 .choice strong, .choice small { display: block; padding: 0 11px; }
@@ -119,6 +120,10 @@ dialog section { padding: 18px 0; border-bottom: 1px solid var(--line); }
 .camera-controls button { width: 34px; height: 34px; border: 1px solid #ffffff99; border-radius: 11px; font-size: 21px; font-weight: 500; line-height: 1; box-shadow: 0 2px 6px #0001; }
 .camera-controls button { display: grid; place-items: center; padding: 0; }
 .scene-bottom { position: absolute; left: 8px; right: 8px; bottom: 9px; text-align: center; pointer-events: none; }
+.kaninhop-controls { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+.kaninhop-controls button { pointer-events: auto; min-height: 44px; background: var(--hud-bg); color: var(--hud-ink); }
+.kaninhop-controls #kaninhopJump[aria-disabled=false] { background: var(--menu-primary); color: white; }
+.kaninhop-controls #kaninhopJump[aria-disabled=true] { opacity: .68; cursor: default; }
 .photo-capture-flash { position: absolute; inset: 0; z-index: 4; background: #fff; opacity: 0; pointer-events: none; }
 .photo-capture-feedback { position: absolute; z-index: 5; left: max(10px,env(safe-area-inset-left)); bottom: calc(46px + env(safe-area-inset-bottom)); display: grid; justify-items: start; gap: 5px; pointer-events: none; }
 .photo-capture-feedback img { display: block; max-width: clamp(62px,17vw,100px); max-height: min(18dvh,110px); background: var(--paper); border: 2px solid #fff9ee; border-radius: 9px; box-shadow: 0 3px 12px #17282380; }
@@ -369,6 +374,7 @@ dialog { overscroll-behavior: contain; touch-action: pan-y; }
 .coat-swatch.golden { background: #c48b45; }
 .coat-swatch.cream { background: #e4d6b8; }
 .coat-swatch.darkgold { background: #aa6636; }
+.coat-swatch.fawn { background: #ad7751; }
 .shop-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 9px 12px; background: var(--surface-soft); border-radius: 12px; margin: 12px 0; }
 .shop-summary small { display: block; font-size: 10px; color: var(--muted); margin-bottom: 4px; }
 .shop-summary strong { font-size: 15px; }

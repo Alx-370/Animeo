@@ -594,6 +594,11 @@ export function createWaste(drop, species) {
  if (species === 'pony') {
   ponyWaste(group);
 
+ } else if (species === 'rabbit') {
+  for (const [x,z,r] of [[-.08,.023,.024],[-.03,-.034,.022],[.036,-.018,.025],[.081,.031,.023],[.007,.054,.021]]) {
+   sphere(group,'#71543b',r,x,r*.83,z).scale.y=.86;
+  }
+
  } else if (species === 'dog') {
   wasteCurve(
       group,

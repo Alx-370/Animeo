@@ -1,5 +1,5 @@
 import * as T from '../../vendor/three.module.js';
-import {clearGrounding,rigPlay} from './rig.js?v=13.17';
+import {clearGrounding,rigPlay,updateRigAnimation} from './rig.js?v=13.17';
 import {ADULT_MODEL_LENGTH} from '../game/profile.js?v=13.17';
 import {attachContestRibbon} from './accessories.js?rev=chapeau-volume';
 import {createRibbonModel,ribbonMetal,ribbonBandColors} from './contest-ribbon.js';
@@ -54,7 +54,7 @@ export function createContestPodium(scene,finalists,beauty=false){
   removeRibbons(){for(const remove of removeRibbons.splice(0))remove();},
   advance(dt){
    elapsed+=dt;
-   for(const {rig} of finalists)rig.mixer.update(dt);
+   for(const {rig} of finalists)updateRigAnimation(rig,dt);
    return elapsed>=CEREMONY_DURATION;
   }
  };

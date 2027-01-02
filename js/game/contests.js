@@ -40,13 +40,18 @@ const EVENTS={
  pony:{
   dressage:{label:'Reprise de dressage',description:'Alterne la marche, le trot et l’arrêt avec précision.',weights:{walk:2,trot:3,halt:2}},
   jumping:{label:'Parcours d’obstacles',description:'Garde un trot régulier et franchis les barres au bon moment.',weights:{obstacles:3,trot:2,halt:1}}
+ },
+ rabbit:{
+  agility:{label:'Parcours d’agilité',description:'Enchaîne les virages et franchis la haie.',weights:{agility:3,jump:2}},
+  precision:{label:'Saut de précision',description:'Réponds au rappel et bondis jusqu’à la cible.',weights:{jump:3,recall:2}}
  }
 };
 
 const NAMES={
  cat:['Plume','Nuage','Sésame','Miso','Prune','Biscotte','Éclipse'],
  dog:['Jazz','Tango','Rio','Perle','Oslo','Naya','Pixel'],
- pony:['Dune','Érable','Amande','Sirocco','Étoile','Flocon','Châtaigne']
+ pony:['Dune','Érable','Amande','Sirocco','Étoile','Flocon','Châtaigne'],
+ rabbit:['Noisette','Pistache','Nacre','Moka','Trèfle','Cannelle','Bambou']
 };
 const PODIUM=[null,{label:'Or',icon:'🥇',reward:24},{label:'Argent',icon:'🥈',reward:14},{label:'Bronze',icon:'🥉',reward:7}];
 export const CONTEST_ENERGY=8;

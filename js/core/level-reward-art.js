@@ -7,6 +7,8 @@ export function levelRewardImage(level,species){
  }else if(level===BED_LEVEL){
   artwork=species==='pony'
    ?['couchage-aurore-poney','Couchage turquoise du poney, garni de paille et orné de losanges dorés.']
+   :species==='rabbit'
+   ?['couchage-aurore-lapin','Couchage bas du lapin, avec un coussin vert menthe et un petit tapis doré.']
    :['couchage-aurore','Panier turquoise avec matelas vert menthe, coussin doré et trois losanges dorés.'];
  }else if(level===LEGEND_LEVEL){
   artwork=['trophee-compagnon-legendaire','Coupe dorée à deux anses, ornée d’une empreinte de patte sur un socle vert foncé.'];

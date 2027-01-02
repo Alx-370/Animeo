@@ -81,7 +81,7 @@ export function createCityArea(scene,id,equipped=[],boarded=[],onError=()=>{},on
  if(id!=='boarding')box(25,.14,20,floorColor,0,-.077,0).castShadow=false;
 
  if(id==='boarding'){
-  const {width,depth,courts,gateHalfWidth,gateZ,groupRadius,updateGarden}=buildBoardingYard(group,boarded.length);
+  const {width,depth,courts,gateHalfWidth,gateZ,groupRadius,updateGarden}=buildBoardingYard(group,boarded);
   motions.push(updateGarden);
   residents=boardingResidents(group,courts,boarded,onError,onResidentLoaded);
   Object.assign(bounds,{minX:-width/2-1.95,maxX:width/2+1.95,minZ:-depth/2-1.95,maxZ:depth/2+1.95});
@@ -90,7 +90,10 @@ export function createCityArea(scene,id,equipped=[],boarded=[],onError=()=>{},on
   function barrier(id,minX,maxX,minZ,maxZ){
    furniture.push({id,shape:'rect',minX,maxX,minZ,maxZ});
   }
-  barrier('boarding-quarters',-outer,outer,-depth/2-.16,lawnBack);
+  const walkHalfWidth=1.28,stepsZ=-depth/2+4.75;
+  barrier('boarding-pavilion',-outer,outer,-depth/2-.16,stepsZ);
+  barrier('boarding-quarters-left',-outer,-walkHalfWidth,stepsZ,lawnBack);
+  barrier('boarding-quarters-right',walkHalfWidth,outer,stepsZ,lawnBack);
   for(const side of [-1,1]){
    const wing=side<0?[-outer,-lawnHalfWidth]:[lawnHalfWidth,outer];
    const fence=side<0?[-lawnHalfWidth,-gateHalfWidth+.10]:[gateHalfWidth-.10,lawnHalfWidth];

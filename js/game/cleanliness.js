@@ -2,12 +2,13 @@ const MINUTE=60000;
 export const FIRST_WASTE_DELAY=20*MINUTE;
 export const STALE_DELAY=60*MINUTE;
 export const MAX_WASTE_PER_AREA=5;
-const INTERVALS={cat:120*MINUTE,dog:100*MINUTE,pony:90*MINUTE};
+const INTERVALS={cat:120*MINUTE,dog:100*MINUTE,pony:90*MINUTE,rabbit:100*MINUTE};
 const AREAS=['room','garden','stable'];
 // Public outings have a schedule but no persistent waste to collect.
 const PUBLIC_AREA='city';
 const cityPlaces=['park','square','beach','boarding'];
 const outsideArea=pet=>pet.species==='pony'?'stable':'garden';
+const usesLitter=pet=>pet.species==='cat'||pet.species==='rabbit';
 
 export function savedCompanionLocation(schedule){
  if(schedule?.area===PUBLIC_AREA&&cityPlaces.includes(schedule.cityPlace))return schedule.cityPlace;
@@ -29,7 +30,7 @@ export function normalizeCleanliness(pets,data,now=Date.now()){
   if(!owner||!AREAS.includes(drop.area)||!Number.isInteger(drop.slot)||drop.slot<0||drop.slot>=MAX_WASTE_PER_AREA||used.has(key)||!Number.isSafeInteger(drop.created)||drop.created<0)continue;
   if(drop.area!=='room'&&drop.area!==outsideArea(owner))continue;
   used.add(key);
-  const pendingLitter=drop.pendingLitter===true&&drop.area==='room'&&owner.species==='cat'&&!owner.deceasedAt;
+  const pendingLitter=drop.pendingLitter===true&&drop.area==='room'&&usesLitter(owner)&&!owner.deceasedAt;
   drops.push({area:drop.area,slot:drop.slot,petId:owner.id,created:Math.min(now,drop.created),...(pendingLitter?{pendingLitter}:{})});
   if(drops.length===AREAS.length*MAX_WASTE_PER_AREA)break;
  }
@@ -70,7 +71,7 @@ export function updateCleanliness(house,now=Date.now(),sleepingPets){
   for(let slot=0,produced=0;slot<MAX_WASTE_PER_AREA&&produced<count;slot++){
    if(used.has(slot))continue;
    const drop={area:schedule.area,slot,petId:pet.id,created:schedule.next+produced*interval};
-   if(litterEquipped&&pet.species==='cat'&&schedule.area==='room')drop.pendingLitter=true;
+   if(litterEquipped&&usesLitter(pet)&&schedule.area==='room')drop.pendingLitter=true;
    state.drops.push(drop);
    produced++;
   }
@@ -121,7 +122,7 @@ export function finishLitterVisit(house,petId,now=Date.now()){
 }
 
 export function isLitterWaste(house,drop){
- return drop.area==='room'&&house.equipped.includes('litter-tray')&&house.pets.some(pet=>pet.id===drop.petId&&pet.species==='cat');
+ return drop.area==='room'&&house.equipped.includes('litter-tray')&&house.pets.some(pet=>pet.id===drop.petId&&usesLitter(pet));
 }
 export function wasteRisk(house,now=Date.now()){
  let added=0;

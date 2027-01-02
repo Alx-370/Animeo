@@ -4,10 +4,10 @@ import {normalizeContests,normalizeContestRibbon,normalizeContestXp} from './con
 import {normalizeAccessories,AURORA_PENDANT} from './catalog.js?v=13.17';
 import {normalizePersonality} from './personality.js?v=13.17';
 const DAY=86400000;
-export const ADULT_MODEL_LENGTH=Object.freeze({cat:.98,dog:1.78,pony:1.82});
-const MATURITY={cat:360,dog:540,pony:1080};
-const ADOPTION_SCALE={cat:.36,dog:.40,pony:.46};
-const YOUNG_STAGE={cat:'Chaton',dog:'Chiot',pony:'Poulain'};
+export const ADULT_MODEL_LENGTH=Object.freeze({cat:.98,dog:1.78,pony:1.82,rabbit:.56});
+const MATURITY={cat:360,dog:540,pony:1080,rabbit:240};
+const ADOPTION_SCALE={cat:.36,dog:.40,pony:.46,rabbit:.46};
+const YOUNG_STAGE={cat:'Chaton',dog:'Chiot',pony:'Poulain',rabbit:'Lapereau'};
 export const AGE_RATE=7; // 1 real day = 7 game days, adjustable here.
 export const isAdoptionSex=sex=>sex==='female'||sex==='male';
 export const CARE_KEYS=['food','water','play','love','sleep','wash'];

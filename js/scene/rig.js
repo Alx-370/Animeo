@@ -11,6 +11,7 @@ import {prepareFeeding} from './feeding.js?v=13.17';
 import {prepareBallGrip} from './ball.js?v=13.17';
 import {applyCoatDirt,coatDirtLevels,prepareCoatDirt} from './coat-dirt.js?v=13.17';
 import {syncAccessories} from './accessories.js?rev=chapeau-volume';
+import {createRabbit,rabbitStride} from './rabbit.js';
 
 // ==========================================
 // ANIMATIONS DISPONIBLES
@@ -489,6 +490,8 @@ function disposeTemplate(gltf) {
 // ==========================================
 
 async function fetchTemplate(species, progress) {
+ if (species === 'rabbit') return createRabbit;
+
  const [buffer, url] = await downloadModel(
      species,
      progress
@@ -568,13 +571,15 @@ export function getTemplate(species, templates, progress) {
 export async function makeRig(pet, templates, progress) {
  const species = pet.species;
 
- const gltf = await getTemplate(
+ const template = await getTemplate(
      species,
      templates,
      progress
  );
 
- const model = clone(gltf.scene);
+ const rabbit = species === 'rabbit';
+ const gltf = rabbit ? template(coatFor(species,pet.coat).color) : template;
+ const model = rabbit ? gltf.scene : clone(gltf.scene);
 
  model.updateMatrixWorld(true);
 
@@ -618,7 +623,7 @@ export async function makeRig(pet, templates, progress) {
  model.updateMatrixWorld(true);
 
  const bounds = new T.Box3()
-     .setFromObject(model);
+     .setFromObject(model,rabbit);
 
  const size = bounds.getSize(
      new T.Vector3()
@@ -644,7 +649,7 @@ export async function makeRig(pet, templates, progress) {
 
  // Application du pelage et de la crinière.
 
- recolorFur(
+ if (!rabbit) recolorFur(
      model,
      species,
      pet.coat,
@@ -663,14 +668,15 @@ export async function makeRig(pet, templates, progress) {
 
  const clips = [
   ...gltf.animations,
-  ...createCareClips(model, species)
+  ...(rabbit ? [] : createCareClips(model, species))
  ];
 
  const map = {};
+ const actions=rabbit?{...CLIPS,nudge:['Toy_Nudge'],gnaw:['Toy_Gnaw'],hurdle:['Course_Jump']}:CLIPS;
 
  // Association des animations aux actions du jeu.
 
- for (const [state, options] of Object.entries(CLIPS)) {
+ for (const [state, options] of Object.entries(actions)) {
   const candidates =
       species === 'pony' && state === 'eat'
           ? ['Graze']
@@ -705,6 +711,8 @@ export async function makeRig(pet, templates, progress) {
   anim: null,
   growth: growth(pet),
   resting: pet.resting,
+  gaitPosition: rabbit ? root.position.clone() : null,
+  gaitYaw: 0,
   destination: null,
   idleFor: 2 + Math.random() * 5,
   dirtUniform: prepareCoatDirt(model),
@@ -768,6 +776,8 @@ export function rigPlay(rig, state) {
  const once =
      state === 'lie' ||
      state === 'rise' ||
+     state === 'hurdle' ||
+     state === 'nudge' ||
      state === 'litter';
 
  next.reset().setLoop(
@@ -787,12 +797,30 @@ export function rigPlay(rig, state) {
  if (rig.anim) {
   rig.anim.crossFadeTo(
       next,
-      .22,
+      state==='hurdle'?.10:.22,
       false
   );
  }
 
  rig.anim = next;
+}
+
+export function updateRigAnimation(rig,dt) {
+ if (!rig) return;
+ if (rig.gaitPosition && rig.anim && dt > 0) {
+  const {x,z}=rig.root.position;
+  const yaw=rig.root.rotation.y;
+  const stride=rabbitStride(rig.anim.getClip())*rig.normalizer.scale.x;
+  const displacement=Math.hypot(x-rig.gaitPosition.x,z-rig.gaitPosition.z);
+  const turn=Math.abs(T.MathUtils.euclideanModulo(yaw-rig.gaitYaw+Math.PI,2*Math.PI)-Math.PI);
+  rig.gaitPosition.copy(rig.root.position);
+  rig.gaitYaw=yaw;
+  if (stride) {
+   const distance=displacement < .40 ? displacement+turn*.12*rig.growth.factor : 0;
+   rig.anim.setEffectiveTimeScale(Math.min(3,distance*rig.anim.getClip().duration/(stride*dt)));
+  }
+ }
+ rig.mixer.update(dt);
 }
 
 // ==========================================
@@ -809,6 +837,16 @@ function prepareGrounding(rig) {
  rig.floorOffset = 0;
 
  rig.model.traverse(mesh => {
+  if (rig.species === 'rabbit') {
+   if (mesh.userData.groundContact) {
+    const position=mesh.geometry.attributes.position;
+    const indices=[];
+    for(let i=0;i<position.count;i+=7)indices.push(i);
+    rig.pawSamples.push({mesh,indices});
+   }
+   return;
+  }
+
   if (
       !mesh.isSkinnedMesh ||
       !(

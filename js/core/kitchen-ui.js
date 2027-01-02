@@ -4,7 +4,7 @@ import {NEEDS} from '../game/pet.js?rev=paliers';
 /** @typedef {import('../game/kitchen.js').KitchenRecipe} KitchenRecipe */
 
 const getById=id=>document.getElementById(id);
-const artwork=recipe=>new URL('../../assets/kitchen/'+recipe.id+'.webp',import.meta.url).href;
+const artwork=recipe=>new URL('../../assets/kitchen/'+(recipe.artwork??recipe.id)+'.webp',import.meta.url).href;
 
 function showEffects(list,effects){
  list.replaceChildren(...Object.entries(effects).map(([key,value])=>{

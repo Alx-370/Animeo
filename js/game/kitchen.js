@@ -24,6 +24,7 @@ import {careGain} from './levels.js';
  * @property {string[]} ingredients
  * @property {KitchenEffects} effects
  * @property {number} price
+ * @property {string} [artwork]
  */
 
 /** @type {KitchenRecipe[]} */
@@ -75,6 +76,24 @@ const RECIPES = [
   ingredients: ['Eau', 'Fibres de luzerne', 'Pomme'],
   effects: {food: 19, water: 16},
   price: 5
+ },
+ {
+  id: 'rabbit-hay-carrot',
+  species: 'rabbit',
+  name: 'Foin et rondelles de carotte',
+  ingredients: ['Foin', 'Carotte'],
+  effects: {food: 25, play: 9},
+  price: 4,
+  artwork: 'hay-carrot'
+ },
+ {
+  id: 'rabbit-hay-apple',
+  species: 'rabbit',
+  name: 'Foin humide aux éclats de pomme',
+  ingredients: ['Eau', 'Foin', 'Pomme'],
+  effects: {food: 19, water: 16},
+  price: 5,
+  artwork: 'soaked-fibres'
  }
 ];
 

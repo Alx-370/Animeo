@@ -1,6 +1,8 @@
 import * as T from '../../vendor/three.module.js';
 
-import {addTreeCrown} from './room.js?v=13.17';
+import {addTreeCrown,createRabbitBed} from './room.js?v=13.17';
+import {ITEMS} from '../game/catalog.js?rev=jouets';
+import {createSpeciesToy} from './species-toys.js?rev=finitions-jouets';
 
 export function fitBoardingShadows(sun,bounds){
  const camera=/** @type {T.OrthographicCamera & {position: T.Vector3, matrixWorldInverse: T.Matrix4}} */ (sun.shadow.camera);
@@ -17,11 +19,20 @@ export function fitBoardingShadows(sun,bounds){
  camera.updateProjectionMatrix();
 }
 
-export function buildBoardingYard(scene,count){
+export function buildBoardingYard(scene,pets){
+ const count=pets.length;
  const pairs=Math.max(1,Math.ceil(count/2)),cols=Math.ceil(Math.sqrt(pairs)),rows=Math.ceil(pairs/cols);
  // Allow room for the four visiting household slots as well as every resident.
  const groupRadius=Math.max(1.35,.92/Math.sin(Math.PI/(count+4)));
  const width=Math.max(cols*7+10.2,groupRadius*3+9),depth=rows*5.4+11.8+Math.max(0,4*groupRadius-3);
+ const feedingPad={offset:2.75,width:.92,depth:2,dz:.03};
+ const courtLayout=Array.from({length:pairs},(_,index)=>{
+  const column=index%cols;
+  const x=(column%2===0?1:-1)*(4.60+Math.floor(column/2)*7);
+  const z=(Math.floor(index/cols)-(rows-1)/2)*5.4+1.25;
+  const sides=[1,-1].slice(0,Math.min(2,count-index*2));
+  return {x,z,sides};
+ });
 
  const materials=new Map(),geometries=new Map();
  function put(shape,key,build,color,x,y,z){
@@ -41,10 +52,13 @@ export function buildBoardingYard(scene,count){
  }
  function flowers(x,z,tint){
   const colors=['#efd896','#eaa3a8','#a6aedc'];
-  oval(.51,.21,.33,'#6b8c50',x,.16,z);
+  const cluster=new T.Group();
+  cluster.name='massif fleuri';
+  scene.add(cluster);
+  cluster.add(oval(.51,.21,.33,'#6b8c50',x,.16,z));
   for(let i=0;i<7;i++){
    const a=i*2.4;
-   oval(.088,.063,.078,i%3===0?'#fff0ce':colors[tint],x+Math.cos(a)*.37,.32+(i%3)*.035,z+Math.sin(a)*.22);
+   cluster.add(oval(.088,.063,.078,i%3===0?'#fff0ce':colors[tint],x+Math.cos(a)*.37,.32+(i%3)*.035,z+Math.sin(a)*.22));
   }
  }
  const rear=-depth/2+2.35;
@@ -234,10 +248,6 @@ export function buildBoardingYard(scene,count){
  for(const offset of [-1.10,0,1.10]){
   box(.125,1.63,.13,trim,porchX+offset,.945,rear+1.45);
  }
- for(const offset of [-.54,.56]){
-  oval(.44,.12,.34,'#af916f',porchX+offset,.26,rear+.77);
-  oval(.37,.085,.27,'#ead2a4',porchX+offset,.34,rear+.77);
- }
 
  // A low rounded fence encloses the garden, with its double gate on axis with the front path.
  const gateHalfWidth=1.6;
@@ -290,6 +300,10 @@ export function buildBoardingYard(scene,count){
  for(const [i,p] of railPoints.entries()){
   if(i%4!==2)continue;
   const x=p.x*.91,z=p.z*.93;
+  const nearBowls=courtLayout.some(court=>court.sides.some(side=>
+   Math.abs(x-court.x-side*feedingPad.offset)<feedingPad.width/2+.63&&
+   Math.abs(z-court.z-feedingPad.dz)<feedingPad.depth/2+.45));
+  if(nearBowls)continue;
   flowers(x,z,i%3);
  }
  for(const [x,z,c] of [[-2.65,rear+1.91,0],[2.48,rear+2.21,1],[-1.95,rear+2.37,2],[3.16,rear+1.67,2]])
@@ -368,11 +382,43 @@ export function buildBoardingYard(scene,count){
   });
  }
  const courts=[];
- for(let i=0;i<pairs;i++){
-  const x=(i%cols-(cols-1)/2)*7,z=(Math.floor(i/cols)-(rows-1)/2)*5.4+1.25;
-  for(const side of [-1,1]){
-   const bx=x+side*2.75;
-   box(.92,.04,2.0,'#d5c7ab',bx,.02,z+.03);
+ const beds={
+  cat:{length:.75,width:.46,surface:.175,base:'#b98468',cushion:'#dfb698',edge:'#e5c4a6'},
+  dog:{length:1.04,width:.62,surface:.24,base:'#838b76',cushion:'#b4c9ae',edge:'#879c88'},
+  pony:{length:1.11,width:.64,surface:.13,base:'#a47750',cushion:'#e0bd7e',edge:'#c9a06d'}
+ };
+ function residentBed(pet,x,z){
+  if(pet.species==='rabbit'){
+   const bed=createRabbitBed();
+   bed.name='couchage-lapin';
+   bed.position.set(x,0,z);scene.add(bed);
+   return {bed,surface:.111};
+  }
+  const {length,width,surface,base,cushion,edge}=beds[pet.species];
+  const bed=new T.Group();
+  bed.name='couchage-'+pet.species;
+  scene.add(bed);
+  const horses=pet.species==='pony';
+  bed.add(oval(length,.075,width,base,x,.072,z));
+  bed.add(oval(length*.94,.069,width*.90,cushion,x,surface-.069,z));
+  if(horses){
+   for(let i=0;i<18;i++){
+    const straw=box(.23,.007,.015,i%3?'#ebd199':'#b38d56',x-.76+(i%6)*.30,.117,z-.29+Math.floor(i/6)*.28);
+    straw.rotation.y=.72*Math.sin(i*2.1);bed.add(straw);
+   }
+  }else{
+   const bolster=put('bourrelet','panier',()=>new T.TorusGeometry(1,.14,10,40),edge,x,surface-.044,z);
+   bolster.rotation.x=Math.PI/2;bolster.scale.set(length*.88,width*.92,.47);bed.add(bolster);
+  }
+  return {bed,surface};
+ }
+
+ for(const [i,{x,z,sides}] of courtLayout.entries()){
+  const spots=[];
+  for(const [slot,side] of sides.entries()){
+   const pet=pets[2*i+slot];
+   const bx=x+side*feedingPad.offset;
+   box(feedingPad.width,.04,feedingPad.depth,'#d5c7ab',bx,.02,z+feedingPad.dz).name='tapis-gamelles';
    for(const [kind,dz] of [['food',-.54],['water',.68]]){
     put('gamelle','bol-creux',()=>new T.LatheGeometry([
      [.01,.042],[.18,.042],[.21,.06],[.244,.19],[.232,.207],[.202,.202],[.153,.103],[0,.098]
@@ -383,16 +429,20 @@ export function buildBoardingYard(scene,count){
     if(kind==='food')for(let k=0;k<8;k++)oval(.038,.03,.035,'#b98955',bx+.12*Math.cos(k*2.4),.224,z+dz+.12*Math.sin(k*2.4));
    }
    const bedX=x+side*1.40,bedZ=z-1.83;
-   oval(1.02,.105,.64,'#ac8c68',bedX,.095,bedZ);
-   oval(.94,.08,.56,side===1?'#98ae9c':'#bc9e87',bedX,.18,bedZ);
-   const bolster=put('bourrelet','panier',()=>new T.TorusGeometry(1,.14,10,40),'#cfb596',bedX,.212,bedZ);
-   bolster.rotation.x=Math.PI/2;bolster.scale.set(.86,.50,.70);
-   for(const dx of [-.32,.32])oval(.038,.013,.028,'#827765',bedX+dx,.251,bedZ);
+   const {bed,surface}=residentBed(pet,bedX,bedZ);
+   const toys=ITEMS.filter(item=>item.toy?.species===pet.species).map((item,index)=>{
+    const object=createSpeciesToy(item.id);
+    const toyX=side*(1.72+index*.76),toyZ=1.48;
+    object.position.set(x+toyX,.023,z+toyZ);
+    scene.add(object);
+    return {object,pose:item.toy.pose,duration:item.toy.duration??2.3,x:toyX,z:toyZ,homeZ:z+toyZ,rolled:false};
+   });
+   spots.push({bed,rest:[side*1.4,surface,-1.83],toys});
   }
   const ball=oval(.15,.15,.15,'#d38752',x,.15,z);
   const stripe=put('bande de balle','bande-balle',()=>new T.SphereGeometry(1.012,24,4,0,Math.PI*2,1.31,.48),'#fff0c8',0,0,0);
   ball.add(stripe);stripe.rotation.z=.62;
-  courts.push({x,z,ball});
+  courts.push({x,z,ball,spots});
  }
  return {width,depth,courts,gateHalfWidth,gateZ,groupRadius,updateGarden};
 }

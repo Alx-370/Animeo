@@ -26,6 +26,11 @@ const SKILLS={
   recall:{label:'Rappel',mode:'timing',command:'Appelle',pose:'recall'},
   trot:{label:'Trot',mode:'timing',command:'Au trot',pose:'trot'},
   obstacles:{label:'Obstacles',mode:'timing',command:'Franchis la barre',pose:'jump'}
+ },
+ rabbit:{
+  recall:{label:'Rappel',mode:'timing',command:'Appelle',pose:'recall'},
+  jump:{label:'Saut',mode:'timing',command:'Saute',pose:'jump'},
+  agility:{label:'Agilité',mode:'sequence',choices:['left','right','jump']}
  }
 };
 

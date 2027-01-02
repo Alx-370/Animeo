@@ -13,6 +13,11 @@ const fits={
   hat:['Head',[0,.062,.020],[.081,.094,.071],.055],
   body:['Chest',[0,-.040,-.009],[.119,.184,.146],0]
  },
+ rabbit:{
+  neck:['Neck2',[0,0,.048],[.155,.162,.13],-.73],
+  hat:['Head',[0,.155,.110],[.100,.123,.088],.27],
+  head:['Ear_R',[.062,.146,.053],[.130,.130,.130],0,.24]
+ },
  pony:{
   neck:['Neck2',[0,.062,-.083],[.159,.184,.17],-.94],
   head:['Head',[0,-.195,.145],[.066,.101,.118],0],
@@ -142,6 +147,38 @@ function midnightHat(group){
  mesh(group,new T.CylinderGeometry(.637,.62,.18,36),gold,0,.23,0,true);
  mark2027(group,'#ffdf95',.57,.668,.17);
 }
+function carrotRibbon(group){
+ band(group,'#547866',1,1,.20);
+ for(const depth of [-.09,.09])band(group,'#acd1a7',1.012,1.012,.025,0,0,depth);
+ metalRing(group,0,-1.03,.22,.077,.022);
+ const root=new T.Group();
+ root.position.set(.03,-1.26,.27);
+ root.rotation.z=.19;
+ group.add(root);
+ const outline=[[0,-.24],[.055,-.20],[.11,-.08],[.15,.095],[.119,.155],[.065,.169],[0,.171]];
+ mesh(root,new T.LatheGeometry(outline.map(([x,y])=>new T.Vector2(x,y)),28),'#e89151',0,0,0);
+ for(const [x,y,z,angle] of [[-.075,.21,.005,.55],[.002,.25,.015,0],[.072,.22,.005,-.59]]){
+  sphere(root,'#729b60',x,y,z,.038,.105,.032).rotation.z=angle;
+ }
+ for(const [x,y,z] of [[-.074,.056,.12],[.054,-.02,.105],[-.038,-.092,.087]]){
+  sphere(root,'#bb6941',x,y,z,.050,.009,.009).rotation.z=.21;
+ }
+}
+function flowerClip(group){
+ const clip=sphere(group,'#c69c61',0,0,-.10,.14,.56,.11);
+ clip.rotation.z=.48;
+ for(let i=0;i<5;i++){
+  const angle=i*Math.PI*2/5;
+  const petal=sphere(group,i%2?'#b477a9':'#c794c4',Math.sin(angle)*.245,Math.cos(angle)*.245,.02,.157,.257,.105);
+  petal.rotation.z=-angle;
+  sphere(group,'#ddb1d1',Math.sin(angle)*.24,Math.cos(angle)*.24,.105,.068,.087,.025).rotation.z=-angle;
+ }
+ sphere(group,'#ebc57a',0,0,.116,.146,.146,.072);
+ for(let i=0;i<5;i++){
+  const angle=i*Math.PI*2/5;
+  sphere(group,'#f9da99',Math.sin(angle)*.071,Math.cos(angle)*.071,.177,.024,.024,.014);
+ }
+}
 function moonCollar(group){
  band(group,'#3b3d64',1,1,.21);
  for(const depth of [-.095,.095])band(group,'#797aa6',1.012,1.012,.025,0,0,depth);
@@ -239,7 +276,8 @@ const models={collar,bandana,medallion,harness,halter,'saddle-pad':saddlePad,sad
  'bow-tie':bowTie,'pearl-collar':pearlCollar,'pony-rosette':ponyRosette,'moon-collar':moonCollar,
  'rose-bow':group=>bowTie(group,'#97617c','#db9cae','#b5718e','#fff1e0'),
  'ivory-halter':group=>halter(group,'#ead3b0','#aa7952'),
- 'emerald-pad':group=>saddlePad(group,'#2d6d5f','#edc580','#78a78b')};
+ 'emerald-pad':group=>saddlePad(group,'#2d6d5f','#edc580','#78a78b'),
+ 'rabbit-carrot-ribbon':carrotRibbon,'rabbit-flower-clip':flowerClip};
 
 export function createAccessoryModel(id){
  const group=new T.Group();group.name='accessory-'+id;
@@ -255,7 +293,8 @@ function disposeAccessory(group){
 const awardFit={
  cat:{center:[-.051,-.020,.012],scale:.20,yaw:-1.08,bandDepth:.25},
  dog:{center:[-.111,-.032,.024],scale:.39,yaw:-1.08,bandDepth:.27},
- pony:{center:[-.152,-.012,-.023],scale:.56,yaw:-1.11,bandDepth:.29}
+ pony:{center:[-.152,-.012,-.023],scale:.56,yaw:-1.11,bandDepth:.29},
+ rabbit:{center:[-.153,-.046,.080],scale:.53,yaw:-1.08,bandDepth:.26}
 };
 
 function mountNeckOrnament(rig,ornament,metal,edge,name,bandName='contest-neck-band'){
@@ -303,19 +342,19 @@ export function syncAccessories(rig,pet){
   if(group.userData.accessory!==gear[slot]){disposeAccessory(group);worn.delete(slot);}
  }
  for(const [slot,id] of Object.entries(gear)){
-  const [bone,position,scale,tilt]=fits[rig.species][slot];
+  const [bone,position,scale,tilt,yaw=0]=fits[rig.species][slot];
   if(!worn.has(slot)){
    const anchor=rig.model.getObjectByName(bone);
    if(!anchor)continue;
    let group;
-   if(rig.species==='pony'&&Object.hasOwn(seasonalBands,id)){
+   if((rig.species==='pony'||rig.species==='rabbit')&&Object.hasOwn(seasonalBands,id)){
     const attachment=new T.Group(),charm=seasonalCharm(id);
     charm.scale.setScalar(.43);attachment.add(charm);
     const [fabric,edge]=seasonalBands[id];
     group=mountNeckOrnament(rig,attachment,fabric,edge,'accessory-'+id,'seasonal-neck-band');
    }else{
     group=createAccessoryModel(id);
-    group.position.fromArray(position);group.scale.fromArray(scale);group.rotation.x=tilt;
+    group.position.fromArray(position);group.scale.fromArray(scale);group.rotation.set(tilt,yaw,0);
     anchor.add(group);
    }
    group.userData.accessory=id;

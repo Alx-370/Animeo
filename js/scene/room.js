@@ -26,6 +26,38 @@ function cyl(rt,rb,h,color,x,y,z,parent,segments=32){const m=new T.Mesh(new T.Cy
 
 function torus(r,t,color,x,y,z,parent){const m=new T.Mesh(new T.TorusGeometry(r,t,10,40),material(color));m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;m.castShadow=true;parent.add(m);return m;}
 
+export function createRabbitBed({upgraded=false,aurora=false}={}){
+ const bed=new T.Group();
+ const wicker=aurora?'#255e55':'#a97b54';
+ const trim=aurora?'#73aa93':'#d0a578';
+ const cushion=aurora?'#a2d9bf':upgraded?'#bfd6c9':'#d2b69a';
+ const blanket=aurora?'#e7bd77':upgraded?'#779d91':'#91a17d';
+ const finish=(mesh,part)=>{mesh.userData.bedPart=part;return mesh;};
+ finish(sphere(.43,.012,.27,blanket,0,.012,.43,bed),'detail');
+ finish(rounded(1.02,.083,.80,.042,wicker,0,.044,0,bed),'base');
+ finish(rounded(.89,.068,.66,.033,cushion,0,.079,0,bed),'cushion');
+ finish(rounded(.21,.031,.58,.015,blanket,-.305,.118,-.02,bed),'detail');
+ for(const x of [-.380,-.235])finish(box(.007,.005,.54,aurora?'#fff0af':'#e4dbac',x,.135,-.02,bed),'detail');
+
+ const arc=(t,rise=1)=>{
+  const angle=.93+t*(Math.PI*2-1.86);
+  return new T.Vector3(.507*Math.sin(angle),.058+rise*(.088+.133*(1-Math.cos(angle))/2),.410*Math.cos(angle));
+ };
+ for(let i=0;i<=24;i++){
+  const point=arc(i/24);
+  finish(cyl(.013,.014,point.y-.045,i%2?trim:wicker,point.x,(point.y+.045)/2,point.z,bed,8),'base');
+ }
+ for(const [rise,thickness,color] of [[.24,.015,wicker],[.52,.012,trim],[.74,.013,wicker],[1,.023,trim]]){
+  const path=new T.CatmullRomCurve3(Array.from({length:25},(_,i)=>arc(i/24,rise)));
+  const mesh=new T.Mesh(new T.TubeGeometry(path,48,thickness,6,false),material(color));
+  mesh.castShadow=mesh.receiveShadow=true;bed.add(mesh);finish(mesh,'base');
+ }
+ if(aurora)for(const x of [-.18,0,.18]){
+  finish(box(.046,.046,.008,'#f0ca82',x,.048,.403,bed),'detail').rotation.z=Math.PI/4;
+ }
+ return bed;
+}
+
 export function createToyBall(equipped=[]){
  const {body,stripe}=ballFor(equipped);
  const ball=new T.Mesh(new T.SphereGeometry(.12,40,28),material(body,.36));ball.castShadow=true;
@@ -326,9 +358,20 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  const beds=[],extensionFurniture=[],extensionSurfaces=[];
 
  function makeBed(x,z,rotation=0){
+  const rabbit=speciesBySlot[beds.length]==='rabbit';
+  const aurora=auroraBeds[beds.length]===true;
+  const bedId='bed'+(beds.length+1);
+  if(rabbit){
+   const bed=createRabbitBed({upgraded:has('bed'),aurora});
+   bed.position.set(x,0,z);bed.rotation.y=rotation;group.add(bed);
+   for(const mesh of bed.children)tagFinish(mesh,bedId,mesh.userData.bedPart,mesh.userData.bedPart==='cushion');
+   beds.push({group:bed,pony:false,rabbit:true,point:new T.Vector3(x,.111,z),
+    approach:new T.Vector3(x+Math.sin(rotation)*.96,.015,z+Math.cos(rotation)*.96),
+    angle:-Math.PI/2+rotation,rotation});
+   return;
+  }
   const bed=new T.Group();bed.position.set(x,0,z);bed.rotation.y=rotation;group.add(bed);
   const pony=speciesBySlot[beds.length]==='pony';
-  const aurora=auroraBeds[beds.length]===true;
   const base=aurora?'#24585d':has('bed')?'#718d9e':'#b78d68';
   const edge=aurora?'#367d79':has('bed')?'#607b8b':'#a77b58';
   const cushion=aurora?'#a2d9bf':has('bed')?'#d4e5e8':'#e3c7a5';
@@ -355,7 +398,6 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
    inlay.rotation.z=Math.PI/4;
   }
 
-  const bedId='bed'+(beds.length+1);
   for(const [index,mesh] of bed.children.entries()){
    const detail=index>=firstInlay||(pony?index>=2&&index<18:index===5);
    tagFinish(mesh,bedId,index===1?'cushion':detail?'detail':'base',index===1);
@@ -520,7 +562,10 @@ export function createRoom(scene,{expansion=0,equipped=[],count=1,speciesBySlot=
  // Footprints match actual furniture dimensions; padding depends on animal size.
  const rect=(id,x,z,hx,hz)=>({id,shape:'rect',minX:x-hx,maxX:x+hx,minZ:z-hz,maxZ:z+hz});
 
- const furniture=[rect('carton',carton.position.x,carton.position.z,.525,.54),rect('toyChest',3.13,.5,.38,.28),rect('sofa',-1.65,-2.34,1.17,.46),{id:'table',x:-3,z:-1.7,r:.37},{id:'plant',x:3.2,z:-2.68,r:.29},...beds.map((b,i)=>rect('bed'+i,b.point.x,b.point.z,.61+.41*Math.abs(Math.cos(b.rotation)),.61+.41*Math.abs(Math.sin(b.rotation)))),...extensionFurniture];
+ const furniture=[rect('carton',carton.position.x,carton.position.z,.525,.54),rect('toyChest',3.13,.5,.38,.28),rect('sofa',-1.65,-2.34,1.17,.46),{id:'table',x:-3,z:-1.7,r:.37},{id:'plant',x:3.2,z:-2.68,r:.29},...beds.map((b,i)=>{
+  const depth=b.rabbit?.44:.61,span=b.rabbit?.10:.41;
+  return rect('bed'+i,b.point.x,b.point.z,depth+span*Math.abs(Math.cos(b.rotation)),depth+span*Math.abs(Math.sin(b.rotation)));
+ }),...extensionFurniture];
  if(!bathroom)furniture.push(rect('towels',3.04,2.33,.18,.21));
 
  if(has('plant'))furniture.push({id:'plantLeft',x:-3.35,z:-2.74,r:.29},{id:'plantRight',x:3.02,z:2.64,r:.29});
@@ -764,11 +809,14 @@ export function createGardenExpansion(level){
 // CREATION DU JARDIN
 // ==========================================
 
-export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={}){
+export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={},rabbitCourse=false}={}){
  const group=new T.Group();scene.add(group);
 
  const furniture=[],visits={},roofs=[{minX:3.14,maxX:6.26,minZ:-4.65,maxZ:-1.99}];
  const bounds={minX:expansion>=3?-10.7:-5.65,maxX:expansion>=4?12.05:7,minZ:-4.6,maxZ:expansion>=3?5.05:3.7};
+ const courseSite=rabbitCourse?{x:1.64,z:-.22,width:.79,depth:2.92}:null;
+ const nearCourse=(x,z)=>courseSite&&Math.abs(x-courseSite.x)<courseSite.width/2+.15&&
+  Math.abs(z-courseSite.z)<courseSite.depth/2+.15;
  const centerX=(bounds.minX+bounds.maxX)/2;
  const lawnWidth=19+(expansion>=3?5.05:0)+(expansion>=4?5.05:0);
 
@@ -1010,26 +1058,30 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
  if(expansion>=4)beds.push([10.67,-4.82,1.35],[10.45,3.95,1.04]);
  const blades=new T.InstancedMesh(new T.ConeGeometry(1,1,3),material('#ffffff'),beds.length*44);
  const blooms=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material('#ffffff'),beds.length*12);
+ blades.name='garden-planted-grass';blooms.name='garden-planted-blooms';
  const stem=new T.Object3D(),tint=new T.Color();
+ let bladeCount=0,bloomCount=0;
  beds.forEach(([x,z,width],bed)=>{
   for(let i=0;i<44;i++){
    const angle=i*2.399+bed,r=Math.sqrt((i+.5)/44),h=.14+.16*(1+Math.sin(i*2.7))*.5;
    stem.position.set(x+Math.cos(angle)*r*width,h*.48,z+.41*Math.sin(angle)*r);
+   if(nearCourse(stem.position.x,stem.position.z))continue;
    stem.rotation.set(.16*Math.sin(i),angle,.26*Math.cos(i));
    stem.scale.set(.043,h,.026);stem.updateMatrix();
-   blades.setMatrixAt(bed*44+i,stem.matrix);blades.setColorAt(bed*44+i,tint.set(['#76894e','#8d9f63','#667f53'][i%3]));
+   blades.setMatrixAt(bladeCount,stem.matrix);blades.setColorAt(bladeCount++,tint.set(['#76894e','#8d9f63','#667f53'][i%3]));
    if(i<12){
     stem.position.y+=h*.47;stem.scale.set(.048,.038,.045);stem.updateMatrix();
-    blooms.setMatrixAt(bed*12+i,stem.matrix);blooms.setColorAt(bed*12+i,tint.set(['#e4bf79','#c4a4b9','#ebe2be'][bed%3]));
+    blooms.setMatrixAt(bloomCount,stem.matrix);blooms.setColorAt(bloomCount++,tint.set(['#e4bf79','#c4a4b9','#ebe2be'][bed%3]));
    }
   }
  });
+ blades.count=bladeCount;blooms.count=bloomCount;
  blades.receiveShadow=true;blooms.receiveShadow=true;group.add(blades,blooms);
 
  for(let i=0;i<22;i++){
   const x=(i%2===0?-1:1)*(2.06+(i*.37)%1.4),z=-3.1+(i*.51)%6.4;
 
-  if(sites.some(({garden})=>Math.abs(x-garden.x)<garden.width/2+.16&&Math.abs(z-garden.z)<garden.depth/2+.16))continue;
+  if(nearCourse(x,z)||sites.some(({garden})=>Math.abs(x-garden.x)<garden.width/2+.16&&Math.abs(z-garden.z)<garden.depth/2+.16))continue;
 
   cyl(.009,.013,.13,'rgb(87, 136, 76)',x,.064,z,group);
   sphere(.045,.037,.045,i%3===0?'rgb(244, 224, 146)':'rgb(247, 224, 223)',x,.139,z,group);
@@ -1066,10 +1118,36 @@ export function createGarden(scene,{expansion=0,equipped=[],roomFinishes={}}={})
    roofs.push({minX:x-.68,maxX:x+.68,minZ:z-.72,maxZ:z+.72});
    visits[item.id]={species:['dog'],object:prop,point:point(0,1.58),steps:[point(0,.64,.131),point(0,-.12,.131)],enterProp:true};
   }
-  if(item.id==='garden-tunnel')visits[item.id]={species:['cat','dog'],object:prop,point:point(0,1.83),steps:[point(0,-1.83)],through:true,enterProp:true};
+  if(item.id==='garden-tunnel')visits[item.id]={species:['cat','dog','rabbit'],object:prop,point:point(0,1.83),steps:[point(0,-1.83)],through:true,enterProp:true};
   if(item.id==='garden-cat-tree')visits[item.id]={species:['cat'],object:prop,point:point(0,1.43),steps:[point(0,.64,.257),point(0,.11,.537),point(0,-.48,.847)],enterProp:true,pose:'run',hop:true};
   if(item.id==='garden-birdbath')visits[item.id]={object:prop,point:point(-1.18,0),face:prop.position};
   if(item.id==='garden-lavender')visits[item.id]={object:prop,point:point(0,1.17),face:prop.position};
+ }
+
+ if(courseSite){
+  const course=new T.Group();course.name='garden-kaninhop';group.add(course);
+  course.position.set(courseSite.x,0,courseSite.z);
+  course.rotation.y=-Math.PI/2;
+  const point=x=>new T.Vector3(course.position.x,.015,course.position.z+x);
+  rounded(courseSite.depth,.012,.73,.006,'#d7c295',0,.009,0,course).castShadow=false;
+  const bars=[[.74,.11,'#cc8e76'],[-.04,.14,'#729f91'],[-.82,.17,'#9185ae']];
+  for(const [index,[x,height,color]] of bars.entries()){
+   for(const side of [-1,1]){
+    rounded(.18,.034,.15,.014,'#ae805e',x,.030,side*.32,course);
+    rounded(.070,height+.04,.07,.015,'#ecdcb8',x,(height+.06)/2,side*.32,course);
+   }
+   for(let band=0;band<7;band++){
+    box(.036,.037,.091,band%2?'#f7e7c7':color,x,height,(band-3)*.091,course);
+   }
+   barrier('kaninhop-hurdle-'+index,course.position.x,course.position.z+x,.79,.16);
+  }
+  const hurdles=bars.map(([x],index)=>({
+   takeoff:point(x+.35),landing:point(x-.35),rise:.24+index*.047
+  }));
+  for(const x of [1.32,-1.37]){
+   for(let i=0;i<6;i++)box(.032,.009,.085,i%2?'#83a491':'#faf0ce',x,.020,(i-2.5)*.085,course).castShadow=false;
+  }
+  visits[course.name]={object:course,species:['rabbit'],point:point(1.37),hurdles,finish:point(-1.37)};
  }
 
  const ball=createToyBall(equipped);ball.position.set(.8,.12,1.8);group.add(ball);

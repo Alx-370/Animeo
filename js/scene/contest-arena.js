@@ -1,7 +1,7 @@
 import * as T from '../../vendor/three.module.js';
 import {ballScale,gripPosition} from './ball.js?v=13.17';
 import {createToyBall} from './room.js?v=13.17';
-import {clearGrounding,rigPlay} from './rig.js?v=13.17';
+import {clearGrounding,rigPlay,updateRigAnimation} from './rig.js?v=13.17';
 import {createContestPodium} from './contest-podium.js?rev=rubans-portes';
 import {BEAUTY_EVENT_ID} from '../game/contests.js?v=13.17';
 
@@ -209,7 +209,7 @@ export function createContestArena(id,onStep){
    root.position.y=.015+Math.sin(Math.PI*p)*(step.jump??0);
   }
   if(step.turn!==undefined)root.rotation.y=T.MathUtils.lerp(startAngle,step.turn,eased(p));
-  rig.mixer.update(dt);
+  updateRigAnimation(rig,dt);
   if(step.ball==='pickup')ball.position.lerpVectors(ballOrigin,gripPosition(rig),eased(p));
   if(step.ball==='carry')ball.position.copy(gripPosition(rig));
   if(step.ball==='drop'){

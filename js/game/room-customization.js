@@ -42,6 +42,8 @@ const PARTS={
  'toy-dog-ring':{body:'Anneau',light:'Brin clair',warm:'Brin orange',dark:'Brin foncé'},
  'toy-pony-handle':{body:'Ballon',bands:'Bandes',handle:'Poignée'},
  'toy-pony-cube':{body:'Cube',top:'Dessus',marks:'Pastilles'},
+ 'toy-rabbit-wicker-ball':{body:'Brins en osier',weave:'Tressage clair'},
+ 'toy-rabbit-chew':{body:'Branches de saule',wrap:'Liens tressés'},
  'litter-tray':{body:'Bac',rim:'Rebord',sand:'Litière',mat:'Tapis de sortie'},
  curtains:{left:'Pan gauche',right:'Pan droit'},
  playStorage:{body:'Structure',left:'Façade gauche',middle:'Façade centrale',right:'Façade droite'},

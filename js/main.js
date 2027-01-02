@@ -3,7 +3,8 @@ import {levelRewardImage} from './core/level-reward-art.js?rev=pendentif';
 import {personalityOf} from './game/personality.js?v=13.17';
 import {APP_VERSION,createUpdater,updateStatus} from './core/updates.js';
 import {mountPreferences} from './core/preferences.js?rev=parametres';
-import {read,write,writeGame} from './core/storage.js?rev=missions-connexion';
+import {read,readGame,writeGame} from './core/storage.js?rev=missions-connexion';
+import {createBackup,parseBackup,MAX_BACKUP_SIZE} from './core/save-transfer.js';
 import {mountDaily} from './core/daily-ui.js?rev=cartes-missions';
 import {mountCityMap} from './core/city-map.js?rev=sorties-ville-groupe';
 import {contestRank,contestScoreLabel,renderContestResult,renderPodium,renderScenePodium,renderTrophies,renderBeautyProfile} from './core/contest-ui.js?rev=gains-activites';
@@ -325,7 +326,7 @@ function save(){
  });
  saveQueue=job;
  job.then(()=>{getById('saveStatus').textContent='Sauvegardé sur cet appareil';})
-  .catch(()=>{getById('saveStatus').textContent='Erreur de sauvegarde';toast('Impossible de sauvegarder.');});
+  .catch(error=>{getById('saveStatus').textContent='Erreur de sauvegarde';toast(error.message||'Impossible de sauvegarder.');});
 }
 function commitDailyReward(id){
  const current=house;
@@ -755,7 +756,7 @@ function updateActionButtons(enabled){
    button.dataset.visitor=pet.id;
    button.dataset.actionKind=boarding?'boarding-play':inGroup?'city-group':'city-play';
    const name=document.createElement('span');name.textContent=pet.name;
-   const species=document.createElement('small');species.textContent={cat:'Chat',dog:'Chien',pony:'Poney'}[pet.species];
+   const species=document.createElement('small');species.textContent={dog:'Chien',pony:'Poney'}[pet.species]??SPECIES[pet.species];
    button.append(name,species);
    button.setAttribute('aria-label',(inGroup?'Inviter ':'Jouer avec ')+pet.name+' · '+species.textContent);
    return button;
@@ -791,6 +792,12 @@ function updateActionButtons(enabled){
  for(const shortcut of document.querySelectorAll('[data-mobile-open]'))shortcut.disabled=getById(shortcut.dataset.mobileOpen).disabled;
  for(const button of document.querySelectorAll('[data-action]')){
   const kind=button.dataset.action;
+  if(kind==='family-social'){
+   button.hidden=!world?.activeRig||Boolean(city)||!world.rigs.some(rig=>rig!==world.activeRig&&!rig.away&&
+    !rig.cityPlace&&Boolean(rig.outside)===outside);
+   button.disabled=!enabled||away||Boolean(lesson);
+   continue;
+  }
   if(kind==='petToy'){
    const toy=pet&&house?toyFor(house.equipped,pet.species):null;
    button.hidden=!toy||!world?.area?.visits[toy.id];
@@ -901,7 +908,7 @@ function renderProfile(){
 }
 function initNeeds(){for(const [key,[label]] of Object.entries(NEEDS)){const card=document.createElement('div');card.className='need';card.id='need-'+key;const header=document.createElement('div');header.className='need-head';const lbl=document.createElement('span');lbl.append(uiIcon(key),' '+(key==='water'?'Eau':label));const value=document.createElement('span');value.className='value';header.append(lbl,value);const progress=document.createElement('progress');progress.max=100;progress.setAttribute('aria-label',label);card.append(header,progress);getById('needs').append(card);}}
 function enableActions(enabled){updateActionButtons(enabled);}
-function destroyWorld(){if(lesson)endTraining();getById('trainingPanel').hidden=true;worldVersion++;loadingWorld=false;world?.dispose();world=null;}
+function destroyWorld(){if(lesson)endTraining();getById('trainingPanel').hidden=true;getById('kaninhopControls').hidden=true;worldVersion++;loadingWorld=false;world?.dispose();world=null;}
 function feedback(msg){getById('reaction').textContent=msg;getById('reaction').classList.add('show');clearTimeout(reactionTimer);reactionTimer=setTimeout(()=>getById('reaction').classList.remove('show'),2500);}
 function formatActivityRewards(points=0,xp=0,showZeros=true){
  return [showZeros||points>0?(points>0?'+':'')+points+' pts boutique':'',
@@ -942,6 +949,10 @@ function loadWorld(){
    }
   },
   trainingTick,
+  kaninhop:controls=>{
+   getById('kaninhopControls').hidden=!controls;
+   getById('kaninhopJump').setAttribute('aria-disabled',String(!controls?.ready));
+  },
   trainingInterrupted:()=>{endTraining();setTrainingText('trainingResult','La séance a été interrompue.');},
  weather:label=>{const badge=getById('weatherLabel');badge.textContent=label??'';badge.hidden=!label;},
  status:message=>{getById('sceneStatus').textContent=message;},progress:careProgress,mode:modeUI,sleep:sleepUI,overview:active=>{getById('cameraHome').setAttribute('aria-pressed',String(active));},
@@ -1031,7 +1042,7 @@ function home(reuse=false){
 }
 async function refreshSettings(){const options=await read('push')||{};getById('invite').value=options.invite||'';getById('quiet').checked=options.quiet!==false;
  getById('pushStatus').textContent=!push.configured?'Backend non configuré : le jeu reste jouable.':!pushSupported()?'Ce navigateur ne prend pas en charge les notifications.':options.enabled?(options.pending?'Rappels à synchroniser.':'Rappels configurés.'): 'Rappels désactivés.';
- getById('pushEnable').disabled=!pet||!push.configured||!pushSupported();getById('pushDisable').disabled=!options.enabled&&!options.pending;getById('pushTest').disabled=!pet||!options.enabled||!push.configured;getById('reset').disabled=!pet;getById('exportSave').disabled=!house;}
+ getById('pushEnable').disabled=!pet||!push.configured||!pushSupported();getById('pushDisable').disabled=!options.enabled&&!options.pending;getById('pushTest').disabled=!pet||!options.enabled||!push.configured;refreshBackupButtons();}
 function renderFamily(){
  const select=getById('familySelect');
  const entries=house.pets.map(p=>{
@@ -1343,7 +1354,7 @@ function renderShop(){
    host.replaceChildren();
    const groups=[
     {name:'Balles',matches:item=>Boolean(item.ball)},
-    ...[['cat','Pour les chats'],['dog','Pour les chiens'],['pony','Pour les poneys']]
+    ...[['cat','Pour les chats'],['dog','Pour les chiens'],['pony','Pour les poneys'],['rabbit','Pour les lapins']]
      .map(([species,name])=>({name,matches:item=>item.toy?.species===species}))
    ];
    for(const {name,matches} of groups){
@@ -1489,6 +1500,8 @@ getById('gardenActionButtons').addEventListener('click',event=>{
  if(!world.requestAction(button.dataset.gardenAction)){feedback('Cette activité est indisponible pour le moment.');return;}
  showSceneFrame();
 });
+getById('kaninhopJump').addEventListener('click',()=>world?.signalKaninhop());
+getById('kaninhopQuit').addEventListener('click',()=>world?.finishKaninhop());
 getById('cityVisitorButtons').addEventListener('click',event=>{
  const button=event.target.closest('button[data-visitor]');
  if(!button||!world)return;
@@ -1532,25 +1545,118 @@ getById('pushEnable').addEventListener('click',async()=>{if(!pet)return;getById(
 getById('quiet').addEventListener('change',async()=>{await push.setQuiet(getById('quiet').checked);queueSync();});
 getById('pushTest').addEventListener('click',async()=>{if(!pet)return;clearTimeout(syncTimer);try{await push.testReminder(house);toast('Test programmé. Ferme le jeu pendant environ 5 minutes.');}catch(e){toast(e.message);}});
 getById('pushDisable').addEventListener('click',async()=>{clearTimeout(syncTimer);try{await push.disable();toast('Rappels désactivés.');}catch(e){toast(e.message);}finally{await refreshSettings();}});
-getById('exportSave').addEventListener('click',()=>{if(!house)return;updateCurrentHouse();const url=URL.createObjectURL(new Blob([JSON.stringify(house,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='animeo-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-getById('importSave').addEventListener('change',async e=>{
- editingSave=true;
+let selectedBackup=null,backupDownloadURL=null;
+function refreshBackupButtons(){
+ getById('exportSave').disabled=!house||editingSave;
+ getById('importSave').disabled=editingSave;
+ getById('restoreSave').disabled=!selectedBackup||editingSave;
+ getById('cancelRestore').disabled=editingSave;
+ getById('reset').disabled=!house||editingSave;
+}
+function clearBackupPreview(){
+ selectedBackup=null;
+ getById('backupPreview').hidden=true;
+ getById('backupSummary').textContent='';
+ getById('backupStatus').textContent='';
+ refreshBackupButtons();
+}
+function clearBackupDownload(){
+ if(backupDownloadURL)URL.revokeObjectURL(backupDownloadURL);
+ backupDownloadURL=null;
+ const link=getById('downloadBackup');
+ link.removeAttribute('href');
+ link.hidden=true;
+}
+getById('settings').addEventListener('close',()=>{
+ clearBackupPreview();
+ clearBackupDownload();
+});
+getById('cancelRestore').addEventListener('click',()=>{
+ clearBackupPreview();getById('importSave').focus();
+});
+getById('exportSave').addEventListener('click',async()=>{
+ if(!house||editingSave)return;
+ editingSave=true;refreshBackupButtons();
+ clearBackupDownload();
+ const status=getById('backupStatus');
+ status.textContent='Préparation du fichier…';
  try{
-  const file=e.target.files[0];
-  if(!file)return;
-  if(file.size>5000000){toast('Fichier trop volumineux.');return;}
-  const imported=normalizeHouse(JSON.parse(await file.text()));
-  if(!imported){toast('Sauvegarde invalide.');return;}
-  if(!confirm('Remplacer toute ta maison et tes animaux par cette sauvegarde ?'))return;
-  pendingLevelUps.length=0;destroyWorld();house=imported;home();closeModal(getById('settings'));toast('Sauvegarde importée.');
- }catch(err){toast(err.message);}
- finally{editingSave=false;e.target.value='';}
+  updateCurrentHouse();syncCompanionLocations();
+  const current=house;
+  const job=saveQueue.catch(()=>{}).then(()=>writeGame((previous,spin)=>{
+   if(house!==current)return null;
+   const snapshot=structuredClone(current);
+   mergeSavedRewards(snapshot,previous);
+   return {house:snapshot,spin};
+  }));
+  saveQueue=job;
+  const saved=await job;
+  if(!saved){
+   status.textContent='La partie a changé. Relance l’exportation.';
+   return;
+  }
+  mergeSavedRewards(current,saved.house);
+  const now=Date.now();
+  if(!getById('settings').open)return;
+  backupDownloadURL=URL.createObjectURL(new Blob([createBackup(saved.house,saved.spin,now)],{type:'application/json'}));
+  const link=getById('downloadBackup');
+  link.href=backupDownloadURL;link.download='animeo-sauvegarde-'+new Date(now).toISOString().slice(0,10)+'.json';
+  link.hidden=false;link.click();
+  status.textContent='Fichier préparé. Si le téléchargement ne démarre pas, touche le lien.';
+ }catch(error){status.textContent=error.message||'Impossible d’exporter la partie.';}
+ finally{editingSave=false;refreshBackupButtons();}
+});
+getById('importSave').addEventListener('change',async e=>{
+ const file=e.target.files[0];
+ if(!file||editingSave)return;
+ clearBackupPreview();editingSave=true;refreshBackupButtons();
+ const status=getById('backupStatus');
+ status.textContent='Lecture de la sauvegarde…';
+ try{
+  if(file.size>MAX_BACKUP_SIZE){
+   status.textContent='Le fichier de sauvegarde est trop volumineux.';
+   return;
+  }
+  const backup=parseBackup(await file.text());
+  if(!getById('settings').open)return;
+  selectedBackup=backup;
+  const {pets,boarded,wallet}=backup.house;
+  const names=new Intl.ListFormat('fr').format([...pets,...boarded].map(companion=>companion.name));
+  /** @type {Intl.DateTimeFormatOptions} */
+  const dateOptions={dateStyle:'medium',timeStyle:'short'};
+  const date=backup.exportedAt?new Intl.DateTimeFormat('fr',dateOptions).format(backup.exportedAt):null;
+  getById('backupSummary').textContent=[date,names,boarded.length?boarded.length+' en pension':null,wallet+' pts boutique'].filter(Boolean).join(' · ');
+  getById('backupReplace').hidden=!house;
+  getById('backupPreview').hidden=false;
+  status.textContent='';
+ }catch(error){status.textContent=error.message;}
+ finally{
+  editingSave=false;e.target.value='';refreshBackupButtons();
+  if(selectedBackup)getById('restoreSave').focus();
+ }
+});
+getById('restoreSave').addEventListener('click',async()=>{
+ if(!selectedBackup||editingSave)return;
+ if(adoptBusy||lesson||contestRunning||kitchenUI.isBusy()){
+  getById('backupStatus').textContent='Termine l’activité en cours avant de restaurer la partie.';
+  return;
+ }
+ const backup=selectedBackup;
+ editingSave=true;refreshBackupButtons();
+ try{
+  const job=saveQueue.catch(()=>{}).then(()=>writeGame(()=>({house:backup.house,restoredSpin:backup.spin})));
+  saveQueue=job;
+  const restored=await job;
+  pendingLevelUps.length=0;destroyWorld();house=restored.house;
+  closeModal(getById('settings'));home();toast('Partie restaurée sur cet appareil.');
+ }catch(error){getById('backupStatus').textContent=error.message||'Impossible de restaurer la partie.';}
+ finally{editingSave=false;refreshBackupButtons();}
 });
 getById('reset').addEventListener('click',async()=>{
- if(!house||!confirm('Supprimer définitivement tous les animaux, achats et points de ta maison ? Tu retourneras au refuge. Le thème sera conservé.'))return;
+ if(!house||editingSave||!confirm('Supprimer définitivement tous les animaux, achats et points de ta maison ? Tu retourneras au refuge. Le thème sera conservé.'))return;
  editingSave=true;
  getById('reset').disabled=true;clearTimeout(syncTimer);pendingLevelUps.length=0;destroyWorld();enableActions(false);pet=null;house=null;
- try{await saveQueue.catch(()=>{});await write('pet',null);const options=await read('push');if(options?.enabled||options?.pending){try{await push.disable();}catch(e){toast('Sauvegarde effacée ; les rappels devront être resynchronisés.');}}closeModal(getById('settings'));startAdoption(false);toast('Sauvegarde supprimée. Choisis un nouveau compagnon !');}
+ try{await saveQueue.catch(()=>{});await writeGame(()=>({resetHouse:true}));const options=await read('push');if(options?.enabled||options?.pending){try{await push.disable();}catch(e){toast('Sauvegarde effacée ; les rappels devront être resynchronisés.');}}closeModal(getById('settings'));startAdoption(false);toast('Sauvegarde supprimée. Choisis un nouveau compagnon !');}
  catch(e){toast('La suppression locale n’a pas été effectuée. Recharge le jeu.');}
  finally{editingSave=false;}
 });
@@ -1571,7 +1677,7 @@ async function start(){
  void updater.check();
  const previewInstall=localDev&&new URLSearchParams(location.search).get('preview')==='install';
  if(previewInstall||!installed()&&!localDev){view('install');return;}
- try{house=normalizeHouse(await read('pet'));if(house)home();else{pet=null;startAdoption(false);}}catch(e){startAdoption(false);toast('Stockage local indisponible : '+e.message);}
+ try{house=normalizeHouse(await readGame());if(house)home();else{pet=null;startAdoption(false);}}catch(e){startAdoption(false);toast('Stockage local indisponible : '+e.message);}
  let ticks=0;
  setInterval(()=>{
   if(!house||updateState?.busy||document.visibilityState!=='visible')return;

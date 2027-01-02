@@ -1,12 +1,14 @@
 import * as T from '../../vendor/three.module.js';
-import {makeRig,rigPlay} from './rig.js?rev=chapeau-volume';
+import {makeRig,rigPlay,updateRigAnimation} from './rig.js?rev=chapeau-volume';
 
 import {buildBoardingYard,fitBoardingShadows} from './boarding-yard.js';
 import {feedingTarget,applyFeedingPose,snapshotFeedingPose,restoreFeedingPose} from './feeding.js?v=13.17';
+import {ADULT_MODEL_LENGTH} from '../game/profile.js?v=13.17';
+import {finishSpeciesToy,updateSpeciesToy} from './species-toys.js?rev=finitions-jouets';
 
 // Local coordinates keep animals on their own side of the feeding stations.
-export function boardingActivity(time,side,foodReach,waterReach,game='run'){
- const t=time%46,home=[side*1.40,.015,.25],bed=[side*1.4,.258,-1.83];
+export function boardingActivity(time,side,foodReach,waterReach,game='run',rest,play){
+ const t=time%46,home=[side*1.40,.015,.25],bed=rest??[side*1.4,.258,-1.83];
  const food=[side*(2.75-foodReach),.015,-.54],water=[side*(2.75-waterReach),.015,.68];
  const first=side>0?food:water,second=side>0?water:food;
  const face=side*Math.PI/2;
@@ -26,7 +28,13 @@ export function boardingActivity(time,side,foodReach,waterReach,game='run'){
   const angle=t*Math.PI/5+(side<0?Math.PI:0);
   return stay([1.4*Math.cos(angle),.015,.25+.85*Math.sin(angle)],Math.atan2(-1.4*Math.sin(angle),.85*Math.cos(angle)),'run');
  }
- if(t<14)return stay(home,-face,'happy');
+ if(t<14){
+  if(!play)return stay(home,-face,'happy');
+  if(t<11)return walk(home,play.point,t-10);
+  const elapsed=t-11;
+  if(elapsed<play.toy.duration)return {...stay(play.point,play.yaw,play.toy.pose),playing:true,elapsed};
+  return walk(play.point,home,(elapsed-play.toy.duration)/(3-play.toy.duration));
+ }
  if(t<17)return walk(home,first,(t-14)/3);
  if(t<21)return stay(first,face,'eat',side>0?'food':'water');
  if(t<24)return walk(first,second,(t-21)/3);
@@ -38,7 +46,7 @@ export function boardingActivity(time,side,foodReach,waterReach,game='run'){
 }
 
 function release(root){
-  root.traverse(o=>{
+  root?.traverse(o=>{
    o.geometry?.dispose();o.skeleton?.dispose();
    for(const m of [].concat(o.material??[])){for(const value of Object.values(m))if(value?.isTexture)value.dispose();m.dispose();}
   });
@@ -50,6 +58,18 @@ export function runBoardingLap(rig,start,angle){
  rig.root.position.set(centerX+rx*Math.cos(angle),.015,start.z+rz*Math.sin(angle));
  rig.root.rotation.y=Math.atan2(-rx*Math.sin(angle),rz*Math.cos(angle));
  rigPlay(rig,'run');
+}
+
+function personalPlay(rig,spot,cycle,courtZ){
+ if(!spot?.toys.length)return null;
+ if(rig.boardingToy?.cycle===cycle)return rig.boardingToy;
+ const toy=spot.toys[cycle%spot.toys.length];
+ const reach=rig.species==='rabbit'
+  ?.34*rig.normalizer.scale.x+(toy.pose==='nudge'?.08:.055)
+  :ADULT_MODEL_LENGTH[rig.species]*rig.growth.factor*.45+.10;
+ rig.boardingToy={cycle,toy,point:[toy.x,.015,toy.object.position.z-courtZ+(toy.rolled?-reach:reach)],
+  yaw:toy.rolled?0:Math.PI,playing:false};
+ return rig.boardingToy;
 }
 
 function followRoute(rig,route,dt){
@@ -72,12 +92,12 @@ export function boardingResidents(group,courts,pets,onError,onLoaded){
  const partners=[],returning=new Set();
  const games=['run','mirror','hops'];
  const courtGames=courts.map(()=>games[Math.floor(Math.random()*games.length)]);
- let nextExchange=46;
  let party=null,loading=true;
  function releaseParty(completed){
   const current=party;
   if(!current)return;
   party=null;
+  current.ball.position.set(courts[0].x,.15,courts[0].z+.25);
   for(const rig of current.players)rig.root.position.y=.015;
   for(const rig of current.guests){
    rig.social=false;rig.idleFor=3;rigPlay(rig,'idle');
@@ -187,19 +207,8 @@ export function boardingResidents(group,courts,pets,onError,onLoaded){
   update(dt){
    const previousTime=time;
    time+=dt;
-   if(time>=nextExchange&&!loading&&!this.busy){
-    nextExchange=time+46;
-    const occupied=actors.flatMap((rig,index)=>rig?[index]:[]);
-    const first=occupied[Math.floor(Math.random()*occupied.length)];
-    const others=occupied.filter(index=>Math.floor(index/2)!==Math.floor(first/2));
-    if(others.length){
-     const second=others[Math.floor(Math.random()*others.length)];
-     [actors[first],actors[second]]=[actors[second],actors[first]];
-     for(const rig of [actors[first],actors[second]]){restoreFeedingPose(rig);returning.add(rig);}
-    }
-   }
-  for(const [pair,{x,z,ball}] of courts.entries()){
-   const cycle=(time+pair*4)%46;
+  for(const [pair,{x,z,ball,spots}] of courts.entries()){
+   const clock=time+pair*4,cycle=clock%46;
    if(cycle<(previousTime+pair*4)%46){
     const options=games.filter(game=>game!==courtGames[pair]);
     courtGames[pair]=options[Math.floor(Math.random()*options.length)];
@@ -212,12 +221,20 @@ export function boardingResidents(group,courts,pets,onError,onLoaded){
    }
    for(let j=0;j<2;j++){
     const rig=actors[2*pair+j];if(!rig)continue;
-    const activity=boardingActivity(cycle,j===0?1:-1,rig.meal.food.forward,rig.meal.water.forward,courtGames[pair]);
+    const spot=spots?.[j];
+    const prior=rig.boardingToy;
+    const play=personalPlay(rig,spot,Math.floor(clock/46),z);
+    const activity=boardingActivity(cycle,j===0?1:-1,rig.meal.food.forward,rig.meal.water.forward,courtGames[pair],spot?.rest,play);
     const [dx,y,dz]=activity.point;
-    if(party?.residents.includes(rig)){rig.mixer.update(dt);continue;}
+    const interrupted=party?.residents.includes(rig)||returning.has(rig)||game?.rig===rig;
+    if(prior?.playing&&(prior!==play||!activity.playing||interrupted)){
+     finishSpeciesToy(prior.toy,!interrupted);
+     prior.playing=false;
+    }
+    if(party?.residents.includes(rig)){updateRigAnimation(rig,dt);continue;}
     if(returning.has(rig)){
      if(followRoute(rig,[{x:x+dx,z:z+dz}],dt))returning.delete(rig);
-     rig.mixer.update(dt);continue;
+     updateRigAnimation(rig,dt);continue;
     }
     if(game?.rig===rig){
      const {guest,start,phase}=game;
@@ -252,12 +269,16 @@ export function boardingResidents(group,courts,pets,onError,onLoaded){
        game.phase='return';game.finished();
       }
      }
-     rig.mixer.update(dt);continue;
+     updateRigAnimation(rig,dt);continue;
     }
     rig.root.position.set(x+dx,y,z+dz);
     const delta=activity.yaw-rig.root.rotation.y;
     rig.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*9);
-    restoreFeedingPose(rig);rigPlay(rig,activity.pose);rig.mixer.update(dt);
+    restoreFeedingPose(rig);rigPlay(rig,activity.pose);updateRigAnimation(rig,dt);
+    if(play&&activity.playing){
+     play.playing=true;
+     updateSpeciesToy(play.toy,activity.elapsed,play.toy.duration-activity.elapsed);
+    }
     if(activity.kind&&rig.species!=='pony'){
      const target=rig.meal[activity.kind];snapshotFeedingPose(rig);
      applyFeedingPose(rig,target.weight,time,activity.kind,1,target.pitch);
@@ -286,7 +307,7 @@ export function watchBoarding(canvas,pets,onError){
  scene.background=new T.Color('#8fa76a');
  scene.add(new T.HemisphereLight('#fff8e9','#a3ac85',2));
  const sun=new T.DirectionalLight('#fff0cb',2.2);sun.position.set(-5,12,8);sun.castShadow=true;scene.add(sun);
- const {width,depth,courts,updateGarden}=buildBoardingYard(scene,pets.length);
+ const {width,depth,courts,updateGarden}=buildBoardingYard(scene,pets);
  fitBoardingShadows(sun,{minX:-width/2-2,maxX:width/2+2,minZ:-depth/2-2,maxZ:depth/2+2});
  sun.shadow.normalBias=.012;
  sun.shadow.mapSize.set(1024,1024);

@@ -7,6 +7,17 @@ export function prepareFeeding(rig){
   const muzzle=new T.Object3D();muzzle.name='MouthContact';muzzle.position.set(0,-.055,.16);
   rig.headBone?.add(muzzle);rig.feed={bones:[],muzzle};return rig;
  }
+ if(rig.species==='rabbit'){
+  const head=rig.headBone,hips=rig.model.getObjectByName('Hips'),neck=rig.model.getObjectByName('Neck2');
+  const muzzle=new T.Object3D();muzzle.name='MouthContact';muzzle.position.set(0,-.071,.190);head.add(muzzle);
+  const bones=[
+   {name:'Spine',angle:.29,bone:hips},
+   {name:'Neck1',angle:.98,bone:neck},
+   {name:'Head',angle:-.27,bone:head}
+  ].map(entry=>({...entry,base:entry.bone.quaternion.clone()}));
+  rig.feed={bones,hips,hipBase:hips.position.clone(),drop:.039,muzzle};
+  return rig;
+ }
  const isDog=rig.species==='dog',angles={Spine:.015,Chest:.025,Neck1:1.04,Neck2:.67,Head:-.11,Jaw:.12};
  for(const side of ['L','R'])Object.assign(angles,{
   ['Front_Upper_'+side]:.56,['Front_Lower_'+side]:-1.88,['Front_Pastern_'+side]:.05,['Front_Paw_'+side]:1.27,
