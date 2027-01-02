@@ -17,13 +17,14 @@ import {mountPhotoAlbum} from './core/photo-album.js?rev=album';
 import {installed,localDev,pushSupported,installPlatformFor} from './core/platform.js?v=13.17';
 import {levelProgress,LEVEL_PERKS,recoveryFor,needPercent,NEEDS,createPet,update,mood} from './game/pet.js?rev=paliers';
 import {COATS,PONY_MANES,coatFor,maneFor,portraitFor,defaultCoat,SPECIES,ITEMS,AURORA_PENDANT,itemById,toyFor,accessoryFits,EXPANSIONS,KITCHEN_EXTENSION,BATHROOM_EXTENSION,capacity} from './game/catalog.js?rev=boutique-jouets';
-import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,ownsAccessory,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?rev=catalogue-type';
+import {createHouse,normalizeHouse,activePet,updateHouse,care,buy,toggleItem,toggleAccessory,ownsAccessory,transferBoarding,adopt,availableAdoption,adoptionFee,socialPlay,friendshipBetween,friendshipLabel,visitVet,OUTING_XP} from './game/household.js?rev=catalogue-type';
 import {ensureProfile,growth,formatAge,AGE_RATE,isAdoptionSex} from './game/profile.js?v=13.17';
 import {skillsFor,commandLabel,trainingBlock,createLesson,answerLesson,advanceLesson,lessonRatio,saveLesson} from './game/training.js?v=13.17';
 import {eventsFor,contestBlock,prepareContest,recordContest,medalFor,beautyCriteria,beautyAccessoryBonus,toggleContestRibbon,contestXpToday,mergeContestXp,BEAUTY_ACCESSORY_MAX,BEAUTY_EVENT_ID,CONTEST_ENERGY,CONTEST_XP_BY_PLACE,DAILY_CONTEST_XP_CAP} from './game/contests.js?v=13.17';
 import {collectWaste,finishLitterVisit,recordCompanionLocation,savedCompanionLocation,wasteRisk} from './game/cleanliness.js?rev=sommeil';
 import {acknowledgeCritical,atVet,deathDeadline,giveSupport,healthValue,isDeceased,isUnavailable} from './game/health.js?v=13.17';
 import * as push from './core/push.js?v=13.17';
+import {getTemplate} from './scene/rig.js?rev=chapeau-volume';
 import {AnimalScene,gardenActions} from './scene/animal-scene.js?rev=ciel-etoile';
 import {cityAreaName} from './scene/city-areas.js?rev=activites-place';
 import {newYearFireworksAt} from './scene/new-year-fireworks.js?rev=activites-place';
@@ -156,13 +157,34 @@ const dailyUI=mountDaily({
   !world.action&&!lesson&&!contestRunning&&!dialogs.some(dialog=>dialog.open))
 });
 for(const dialog of dialogs)dialog.addEventListener('close',dailyUI.tryAutoOpen);
-const cityMap=mountCityMap({openModal,getTravel:cityTravelState,hasGroup:()=>(house?.pets.length??0)>1,travel(destination,group){
+const cityMap=mountCityMap({openModal,getHouse:()=>house,transfer:moveBoardingPet,getTravel:cityTravelState,hasGroup:()=>(house?.pets.length??0)>1,travel(destination,group){
  closeModal(getById('cityMap'));
  const travelled=group?world.travelGroup(destination):world.travelTo(destination);
  if(!travelled){toast('Le trajet est indisponible pour le moment.');return;}
  showSceneFrame();
 }});
 getById('cityMapOpen').addEventListener('click',()=>cityMap.open(world?.location));
+
+getById('emptyBoarding').addEventListener('click',()=>cityMap.open('boarding'));
+getById('emptyAdopt').addEventListener('click',()=>startAdoption(true));
+
+async function moveBoardingPet(id,deposit){
+ if(lesson||contestRunning||kitchenUI.isBusy()||adoptBusy)throw new Error('Termine l’activité en cours avant le transfert.');
+ updateCurrentHouse();
+ const current=house;
+ const job=saveQueue.catch(()=>{}).then(()=>writeGame(previous=>{
+  if(house!==current)throw new Error('La famille a changé. Réessaie.');
+  const roster=h=>JSON.stringify([h.pets.map(p=>p.id),(h.boarded??[]).map(p=>p.id)]);
+  if(previous&&roster(previous)!==roster(current))throw new Error('La famille a changé dans un autre onglet. Recharge le jeu.');
+  const draft=structuredClone(current);
+  mergeSavedRewards(draft,previous);
+  transferBoarding(draft,id,deposit);
+  return {house:draft};
+ }));
+ saveQueue=job;
+ const saved=await job;
+ destroyWorld();house=saved.house;home();
+}
 
 function showSceneFrame(){
  const frame=getById('sceneFrame');
@@ -174,7 +196,7 @@ function cityTravelState(destination,group=false){
  let reason='';
  if(current)return {current,reason};
  if(!world?.ready||world.contextLost||loadingWorld)reason='La scène 3D est en cours de chargement.';
- else if(lesson||contestRunning||kitchenUI.isBusy()||world.action||world.state==='waking'||world.state==='sleepJourney'||world.state==='travel'&&world.arrival==='wakeExit')reason='Termine l’activité en cours avant de changer de lieu.';
+ else if(lesson||contestRunning||kitchenUI.isBusy()||(world.action&&!world.automaticBoardingPlay)||world.state==='waking'||world.state==='sleepJourney'||world.state==='travel'&&world.arrival==='wakeExit')reason='Termine l’activité en cours avant de changer de lieu.';
  else if(group){
   if(!world.groupTravellers(destination).length)reason='Aucun compagnon disponible pour rejoindre ce lieu.';
  }
@@ -288,7 +310,7 @@ function portraitGuard(){
 }
 function tryNativePortrait(){try{if(installed()&&screen.orientation?.lock)screen.orientation.lock('portrait').catch(()=>{});}catch{}}
 window.addEventListener('resize',portraitGuard);screen.orientation?.addEventListener?.('change',portraitGuard);
-function view(id){for(const key of ['install','adopt','home'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';if(id!=='home')getById('seasonalOpen').hidden=true;world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
+function view(id){for(const key of ['install','adopt','home','emptyHome'])getById(key).hidden=key!==id;getById('settingsOpen').hidden=id==='install';getById('albumOpen').hidden=id==='install';getById('dailyOpen').hidden=id!=='home';if(id!=='home')getById('seasonalOpen').hidden=true;world?.setPaused(id!=='home'||dialogs.some(d=>d.open));}
 function mergeSavedRewards(snapshot,previous){mergeDaily(snapshot,previous);mergeKitchen(snapshot,previous);mergeContestXp(snapshot,previous);}
 function save(){
  const current=house;
@@ -366,7 +388,7 @@ function sleepUI(resting){getById('sleepIcon').querySelector('use').setAttribute
 function careProgress(data){getById('carePanel').hidden=!data;if(!data)return;getById('careLabel').textContent=data.label;getById('careProgress').value=data.value*100;getById('carePercent').textContent=data.label.startsWith('Choisis')?'':Math.round(data.value*100)+' %';getById('careCancel').hidden=!data.cancel;}
 function modeUI(mode){getById('playLabel').textContent=mode==='play'?'Lancer':'Jouer';getById('loveLabel').textContent=mode==='love'?'Caresser':'Câliner';getById('washLabel').textContent=mode==='wash'?'Brosser':'Toilette';}
 function render(){
- if(!pet||!house)return;const g=growth(pet,pet.deceasedAt||Date.now());world?.updateFamily(house.pets,house.friendships);renderFamily();renderCompanionActivities();getById('wallet').textContent=house.wallet+' pts';
+ if(!pet||!house){cityMap.refresh();return;}const g=growth(pet,pet.deceasedAt||Date.now());world?.updateFamily(house.pets,house.friendships);renderFamily();renderCompanionActivities();getById('wallet').textContent=house.wallet+' pts';
  getById('petTitle').textContent=pet.name;getById('petSubtitle').textContent=SPECIES[pet.species].toUpperCase()+' · '+g.stage.toUpperCase();
  getById('mood').textContent=isDeceased(pet)?'En souvenir':atVet(pet)?'Chez le vétérinaire':pet.health?.kind==='critical'?'État critique':pet.health?'Malade':mood(pet);getById('timeLabel').textContent=new Intl.DateTimeFormat('fr-FR',{hour:'2-digit',minute:'2-digit'}).format(new Date());
  getById('level').textContent='Niv. '+levelProgress(pet).level;const days=Math.max(0,Math.floor(((pet.deceasedAt||Date.now())-pet.created)/86400000));getById('age').textContent=!isDeceased(pet)&&days===0?'Adopté aujourd’hui':days+' j à tes côtés';getById('bond').textContent=bondPoints(pet)+' pts de lien';getById('sleepHint').hidden=!pet.resting;getById('sleepHint').textContent='Récupération : +'+recoveryFor(pet,house.equipped).toLocaleString('fr-FR',{maximumFractionDigits:2})+' point d’énergie par minute.';
@@ -708,7 +730,7 @@ function updateActionButtons(enabled){
  const city=world?.activeRig?.cityPlace;
  const cityName=cityAreaName(city);
  getById('cityActivitiesTitle').textContent=cityName;
- const cityDestination={park:'au parc',square:'sur la place du village',beach:'à la plage'}[city];
+ const cityDestination={park:'au parc',square:'sur la place du village',beach:'à la plage',boarding:'à la pension'}[city];
  const gather=getById('groupCurrentCity');
  gather.hidden=!cityDestination||(house?.pets.length??0)<2;
  gather.disabled=!enabled||gather.hidden||Boolean(cityTravelState(city,true).reason);
@@ -719,16 +741,19 @@ function updateActionButtons(enabled){
  const inGroup=Boolean(city&&world.rigs.filter(rig=>!rig.away&&rig.cityPlace===city).length>1);
  groupPlay.hidden=!inGroup;
  groupPlay.disabled=!enabled||away||Boolean(lesson);
- const visitors=world?.cityVisitors??[];
+ const boarding=city==='boarding';
+ const visitors=boarding?(world.area?.residents?.partners??[]):world?.cityVisitors??[];
+ groupPlay.textContent=boarding&&visitors.length?'Jouer avec tous les pensionnaires':'Jouer entre compagnons';
+ if(boarding)groupPlay.disabled||=Boolean(world.action||world.area?.residents?.busy||world.area?.residents?.loading);
  const visitorButtons=getById('cityVisitorButtons');
- const signature=JSON.stringify([inGroup,visitors.map(({pet})=>pet.id)]);
+ const signature=JSON.stringify([city,inGroup,visitors.map(({pet})=>pet.id)]);
  if(visitorButtons.dataset.signature!==signature){
   visitorButtons.dataset.signature=signature;
-  getById('cityVisitorTitle').textContent=inGroup?'Inviter un visiteur à jouer':'Jouer avec';
+  getById('cityVisitorTitle').textContent=boarding?(inGroup?'Inviter un pensionnaire à jouer avec le groupe':'Jouer avec un pensionnaire'):inGroup?'Inviter un visiteur à jouer':'Jouer avec';
   visitorButtons.replaceChildren(...visitors.map(({pet})=>{
    const button=document.createElement('button');button.type='button';button.className='call-button';
    button.dataset.visitor=pet.id;
-   button.dataset.actionKind=inGroup?'city-group':'city-play';
+   button.dataset.actionKind=boarding?'boarding-play':inGroup?'city-group':'city-play';
    const name=document.createElement('span');name.textContent=pet.name;
    const species=document.createElement('small');species.textContent={cat:'Chat',dog:'Chien',pony:'Poney'}[pet.species];
    button.append(name,species);
@@ -737,7 +762,8 @@ function updateActionButtons(enabled){
   }));
  }
  getById('cityVisitorChoices').hidden=!visitors.length;
- for(const button of visitorButtons.children)button.disabled=!enabled||away||Boolean(lesson);
+ for(const button of visitorButtons.children)button.disabled=!enabled||away||Boolean(lesson)||
+  boarding&&(Boolean(world.action)||world.area?.residents?.busy);
  const kitchen=getById('kitchenOpen');
  kitchen.hidden=outside||!house?.kitchen;
  kitchen.disabled=!enabled||Boolean(lesson);
@@ -903,7 +929,7 @@ function loadWorld(){
    label.hidden=false;
   },
   contestPodium:winners=>{getById('sceneContestTurn').hidden=true;renderScenePodium(getById('scenePodiumNames'),winners);},
- canAction:kind=>{if((kind==='play'||itemById(kind)?.toy)&&pet?.needs.sleep<12){toast('Il a besoin de repos avant de jouer.');return false;}return true;},
+ canAction:kind=>{if((kind==='play'||kind==='boarding-play'||itemById(kind)?.toy)&&pet?.needs.sleep<12){toast('Il a besoin de repos avant de jouer.');return false;}return true;},
   outing:(_outside,departed)=>{
    if(version!==worldVersion||!house)return;
    saveWasteLocations(departed&&recordDaily(house,'outing'));
@@ -997,13 +1023,15 @@ function loadWorld(){
 }
 getById('sceneRetry').addEventListener('click',()=>{if(loadingWorld)destroyWorld();loadWorld();});
 function home(reuse=false){
- adding=false;pet=activePet(house);view('home');updateCurrentHouse();
+ adding=false;pet=activePet(house);updateCurrentHouse();
+ if(!pet){destroyWorld();view('emptyHome');cityMap.refresh();save();queueSync();return;}
+ view('home');
  if(reuse&&world?.ready&&!world.contextLost){world.resize();sceneReady();render();save();queueSync();return;}
  render();save();queueSync();loadWorld();
 }
 async function refreshSettings(){const options=await read('push')||{};getById('invite').value=options.invite||'';getById('quiet').checked=options.quiet!==false;
  getById('pushStatus').textContent=!push.configured?'Backend non configuré : le jeu reste jouable.':!pushSupported()?'Ce navigateur ne prend pas en charge les notifications.':options.enabled?(options.pending?'Rappels à synchroniser.':'Rappels configurés.'): 'Rappels désactivés.';
- getById('pushEnable').disabled=!pet||!push.configured||!pushSupported();getById('pushDisable').disabled=!options.enabled&&!options.pending;getById('pushTest').disabled=!pet||!options.enabled||!push.configured;getById('reset').disabled=!pet;getById('exportSave').disabled=!pet;}
+ getById('pushEnable').disabled=!pet||!push.configured||!pushSupported();getById('pushDisable').disabled=!options.enabled&&!options.pending;getById('pushTest').disabled=!pet||!options.enabled||!push.configured;getById('reset').disabled=!pet;getById('exportSave').disabled=!house;}
 function renderFamily(){
  const select=getById('familySelect');
  const entries=house.pets.map(p=>{
@@ -1392,7 +1420,8 @@ getById('adoptForm').addEventListener('submit',async e=>{
   const adoptionFailed=message=>setAdoptionBusy(false,message+' Aucun point dépensé. Appuie à nouveau sur Adopter pour réessayer.');
   try{
    const draft=structuredClone(house),newPet=adopt(draft,data);
-   await activeWorld.addCompanion(newPet,draft,text=>setAdoptionBusy(true,text));
+   if(!activeWorld)await getTemplate(newPet.species,new Map(),text=>setAdoptionBusy(true,text));
+   else await activeWorld.addCompanion(newPet,draft,text=>setAdoptionBusy(true,text));
    if(version!==worldVersion||world!==activeWorld){
     adoptionFailed('La maison a changé.');
     return;
@@ -1503,13 +1532,13 @@ getById('pushEnable').addEventListener('click',async()=>{if(!pet)return;getById(
 getById('quiet').addEventListener('change',async()=>{await push.setQuiet(getById('quiet').checked);queueSync();});
 getById('pushTest').addEventListener('click',async()=>{if(!pet)return;clearTimeout(syncTimer);try{await push.testReminder(house);toast('Test programmé. Ferme le jeu pendant environ 5 minutes.');}catch(e){toast(e.message);}});
 getById('pushDisable').addEventListener('click',async()=>{clearTimeout(syncTimer);try{await push.disable();toast('Rappels désactivés.');}catch(e){toast(e.message);}finally{await refreshSettings();}});
-getById('exportSave').addEventListener('click',()=>{if(!pet)return;updateCurrentHouse();const url=URL.createObjectURL(new Blob([JSON.stringify(house,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='animeo-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+getById('exportSave').addEventListener('click',()=>{if(!house)return;updateCurrentHouse();const url=URL.createObjectURL(new Blob([JSON.stringify(house,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='animeo-sauvegarde.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 getById('importSave').addEventListener('change',async e=>{
  editingSave=true;
  try{
   const file=e.target.files[0];
   if(!file)return;
-  if(file.size>100000){toast('Fichier trop volumineux.');return;}
+  if(file.size>5000000){toast('Fichier trop volumineux.');return;}
   const imported=normalizeHouse(JSON.parse(await file.text()));
   if(!imported){toast('Sauvegarde invalide.');return;}
   if(!confirm('Remplacer toute ta maison et tes animaux par cette sauvegarde ?'))return;

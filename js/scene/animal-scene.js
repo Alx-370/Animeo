@@ -3,6 +3,7 @@ import {roamDelay} from '../game/personality.js?v=13.17';
 import * as T from '../../vendor/three.module.js';
 import {createRoom,createGarden,createToyBall} from './room.js?rev=lampe-haute';
 import {cityAreaName,createCityArea} from './city-areas.js?rev=activites-place';
+import {fitBoardingShadows} from './boarding-yard.js';
 import {newYearFireworksAt} from './new-year-fireworks.js?rev=activites-place';
 import {drawVisitorGroup} from './city-visitors.js?rev=especes';
 import {RoomLighting} from './lighting.js?rev=ciel-etoile';
@@ -117,6 +118,7 @@ export class AnimalScene {
  constructor(host,callbacks={},house={}){
   this.host=host;this.callbacks=callbacks;this.disposed=false;this.ready=false;this.paused=false;
   this.equipped=house.equipped||[];
+  this.boarded=(house.boarded??[]).filter(p=>!isUnavailable(p));
   this.finishSelections=house.roomFinishes??{};
   this.angle=-.35;this.radius=4.05;this.overview=false;this.center=new T.Vector3(0,.60,.48);this.cameraOffset=new T.Vector3();this.state='idle';this.idleFor=5;this.action=null;this.drag=null;this.resting=false;this.growth={factor:1,headFactor:1};this.rigs=[];this.friendships=house.friendships||[];this.templates=new Map();this.pets=[];this.route=[];this.expansion=house.expansion||0;this.social=new SocialPlay();
   this.canvas=document.createElement('canvas');
@@ -379,6 +381,7 @@ export class AnimalScene {
   if(away)rig.strollVisit=null;
   if(away&&rig===this.litterVisit?.rig)this.stopLitterVisit();
   if(active&&away)this.finishContest(false);
+  if(away&&rig.cityPlace==='boarding'&&rig.social)this.areaFor(rig)?.residents?.cancelGroup();
   if(active&&away)this.settleKitchenMeal(false);
   if(active&&away&&this.action==='training'){this.endTraining();this.callbacks.trainingInterrupted?.();}
   if(away){if(active)this.stopBall();rig.outside=false;rig.cityPlace=null;rig.washProgress=undefined;if(active){this.syncArea();this.effects.clearWash?.();restoreFeedingPose(rig);}}
@@ -495,6 +498,7 @@ export class AnimalScene {
   const roll=random(),visits=this.areaFor(rig).visits;
   const water=visits['city-water'];
   if(water&&(rig.species==='pony'?roll<.2:roll>=.25&&roll<.45))return this.startStrollVisit(rig,water);
+  if(visits['city-shells']&&roll>=.45&&roll<.65)return this.startStrollVisit(rig,visits['city-shells']);
   if(rig.species==='pony'||roll>=.25)return false;
   const benches=Object.values(visits).filter(visit=>visit.seat);
   benches.sort((a,b)=>a.point.distanceToSquared(rig.root.position)-b.point.distanceToSquared(rig.root.position));
@@ -509,7 +513,7 @@ export class AnimalScene {
   if(this.strollSpotOccupied(spot))return false;
   const route=this.path(rig.root.position,spot.point,rig);
   if(!route.length||route.at(-1).distanceTo(spot.point)>.06)return false;
-  const activity=spot.wade||spot.object.name==='city-lounger'?FURNITURE[spot.object.name]:null;
+  const activity=spot.wade||spot.sniff||spot.object.name==='city-lounger'?FURNITURE[spot.object.name]:null;
   const [approachMessage,restMessage,duration,pose]=activity??['Il rejoint le banc.','Il s’assoit sur le banc.',5+Math.random()*3,'sit'];
   rig.strollVisit={spot,route,phase:'approach',timer:0,blocked:0,approachMessage,restMessage,duration,pose};
   rig.route=[];rig.destination=null;rigPlay(rig,'walk');
@@ -523,27 +527,27 @@ export class AnimalScene {
  advanceStrollVisit(rig,dt){
   const visit=rig.strollVisit,{spot,phase}=visit,active=rig===this.activeRig;
   if(phase==='rest'){
-   if(spot.seat)this.turnTo(spot.point,dt,rig);
+   if(spot.seat||spot.sniff)this.turnTo(spot.face??spot.point,dt,rig);
    visit.timer-=dt;
    if(visit.timer<=0){
-    visit.phase='exit';visit.timer=0;rigPlay(rig,'walk');
+    visit.phase=spot.sniff?'finished':'exit';visit.timer=0;rigPlay(rig,'walk');
     if(spot.wade)visit.route=[...spot.steps.slice(0,-1).reverse(),spot.point];
    }
    return;
   }
-  let arrived=false,atSpot=false;
+  let arrived=phase==='finished',atSpot=false;
   if(phase==='approach'||spot.wade){
    const result=this.stepRig(rig,visit.route[0],phase==='approach'?.92:.70,dt);
    visit.blocked=result==='blocked'?visit.blocked+dt:0;
    if(result==='arrived'){
     visit.route.shift();
     if(!visit.route.length){
-     if(phase==='approach'){visit.phase='enter';if(spot.wade)visit.route=spot.steps.slice();}
+     if(phase==='approach'){atSpot=Boolean(spot.sniff);visit.phase='enter';if(spot.wade)visit.route=spot.steps.slice();}
      else if(phase==='enter')atSpot=true;
      else arrived=true;
     }
    }
-  }else{
+  }else if(!arrived){
    const up=phase==='enter',t=Math.min(1,(visit.timer+dt)/.78);
    const next=(up?spot.point:spot.seat).clone().lerp(up?spot.seat:spot.point,t);
    next.y+=Math.sin(Math.PI*t)*.21;
@@ -587,7 +591,7 @@ export class AnimalScene {
   const bowlKeys=this.room.kitchenBowl?.group.visible?['food','water','kitchenBowl']:['food','water'];
   const bowls=area.outdoor?[]:bowlKeys.map(key=>{const o=this.room[key],r=o.radius+factor*(rig?.species==='pony'?.31:rig?.species==='dog'?.28:.196);return {id:key,x:o.group.position.x,z:o.group.position.z,r:o===servingBowl&&this.feeding?Math.min(r,this.feeding.forward-.018):r};});
   const furniture=area.furniture.map(c=>c.shape==='rect'?{...c,minX:c.minX-margin,maxX:c.maxX+margin,minZ:c.minZ-margin,maxZ:c.maxZ+margin}:{...c,r:c.r+margin});
-  const visitorClearance=rig?.cityGuest?Object.entries(area.visits).filter(([,visit])=>!visit.seat&&!visit.wade).map(([id,{point}])=>({
+  const visitorClearance=rig?.cityGuest?Object.entries(area.visits).filter(([,visit])=>!visit.seat&&!visit.wade&&!visit.sniff).map(([id,{point}])=>({
    id:id+'-approach',x:point.x,z:point.z,r:petRadius(rig)+petRadius(this.activeRig)+.11
   })):[];
   return [...bowls,...furniture,...visitorClearance,...(includePets&&rig?this.petObstacles(rig):[])];
@@ -685,6 +689,19 @@ export class AnimalScene {
   this.room.group.visible=!this.outside;
   if(this.garden)this.garden.group.visible=this.location==='garden';
   for(const [id,area] of this.cityAreas??[])area.group.visible=this.location===id;
+  const sun=this.lighting?.sun;
+  if(sun&&this.location==='boarding'&&!this.previousSun){
+   const {left,right,top,bottom,near,far}=sun.shadow.camera;
+   this.previousSun={position:sun.position.clone(),target:sun.target.position.clone(),camera:{left,right,top,bottom,near,far},radius:sun.shadow.radius,normalBias:sun.shadow.normalBias};
+   fitBoardingShadows(sun,this.area.bounds);
+   sun.shadow.radius=1;sun.shadow.normalBias=.012;
+  }else if(sun&&this.location!=='boarding'&&this.previousSun){
+   const {position,target,camera,radius,normalBias}=this.previousSun;
+   const shadowCamera=/** @type {T.OrthographicCamera} */ (sun.shadow.camera);
+   sun.position.copy(position);sun.target.position.copy(target);sun.target.updateMatrixWorld();
+   Object.assign(shadowCamera,camera);shadowCamera.updateProjectionMatrix();
+   sun.shadow.radius=radius;sun.shadow.normalBias=normalBias;this.previousSun=null;
+  }
   this.waste?.show(this.outside,!this.activeRig?.cityPlace);
   this.lighting?.setOutside?.(this.outside);
   this.weather?.setOutside(this.outside);
@@ -707,7 +724,7 @@ export class AnimalScene {
 
  async refreshCityVisitors(){
   const place=this.activeRig?.cityPlace;
-  if(!place){this.clearCityVisitors();return;}
+  if(!place||place==='boarding'){this.clearCityVisitors();return;}
   const companionAge=Math.round(this.activeRig.growth.age/30);
   const requestKey=place;
   if(this.cityVisitorGroupKey===requestKey||this.cityVisitorRequest?.key===requestKey)return;
@@ -863,12 +880,13 @@ export class AnimalScene {
   if(outside){
    if(cityPlace){
     this.cityAreas??=new Map();
-    if(!this.cityAreas.has(cityPlace))this.cityAreas.set(cityPlace,createCityArea(this.scene,cityPlace,this.equipped));
+    if(!this.cityAreas.has(cityPlace))this.cityAreas.set(cityPlace,createCityArea(this.scene,cityPlace,this.equipped,this.boarded,message=>this.status(message),()=>this.callbacks.visitor?.()));
    }else this.garden??=createGarden(this.scene,{expansion:this.expansion,equipped:this.equipped,roomFinishes:this.finishSelections});
    if(!rig.outside){rig.homePosition=rig.root.position.clone();rig.homeAngle=rig.root.rotation.y;}
    rig.outside=true;
    rig.cityPlace=cityPlace;
-   rig.root.position.copy(this.safePoint(.1+(rig.slot||0)*.62,2.4,rig));rig.root.rotation.y=Math.PI;
+   const entry=this.areaFor(rig).entrance;
+   rig.root.position.copy(this.safePoint((entry?.x??.1)+(rig.slot||0)*.62,entry?.z??2.4,rig));rig.root.rotation.y=Math.PI;
   }else{
    rig.outside=false;
    rig.cityPlace=null;
@@ -1071,9 +1089,11 @@ export class AnimalScene {
   this.callbacks.outing?.(this.outside,!returning);return true;
  }
 
+ get automaticBoardingPlay(){return Boolean(this.boardingVisit?.playing&&this.action==='boarding-play');}
+
  travelTo(destination){
   if(!this.ready||this.paused||this.contextLost||!this.activeRig||this.activeRig.away||this.resting||
-     this.action||this.state==='waking'||this.state==='sleepJourney'||this.state==='travel'&&this.arrival==='wakeExit')return false;
+     (this.action&&!this.automaticBoardingPlay)||this.state==='waking'||this.state==='sleepJourney'||this.state==='travel'&&this.arrival==='wakeExit')return false;
   if(destination===this.location)return true;
   const companion=this.pets.find(pet=>pet.id===this.activeRig.petId);
   const outdoors=destination!=='room';
@@ -1093,7 +1113,7 @@ export class AnimalScene {
  }
 
  travelGroup(destination){
-  if(!this.ready||this.paused||this.contextLost||!this.activeRig||this.action||
+  if(!this.ready||this.paused||this.contextLost||!this.activeRig||(this.action&&!this.automaticBoardingPlay)||
      this.state==='waking'||this.state==='sleepJourney'||this.state==='travel'&&this.arrival==='wakeExit')return false;
   const travellers=this.groupTravellers(destination);
   if(!travellers.length)return false;
@@ -1103,25 +1123,102 @@ export class AnimalScene {
 
  travelParty(travellers,destination,city,group=false){
   const outdoors=destination!=='room',movesActive=travellers.includes(this.activeRig);
+  if(this.automaticBoardingPlay)this.area.residents.cancelGroup();
   this.social?.stop(this);
   if(movesActive){this.stopBall();this.area.target.visible=false;}
   for(const rig of travellers)this.setOutside(rig,outdoors,city);
   this.syncArea();
   if(movesActive){
    this.destination=null;this.route=[];this.state='idle';this.idleFor=4;this.anim=this.activeRig.anim;
-   this.focusHome();this.firstView=true;
+   this.focusHome();if(city==='boarding')this.toggleOverview();this.firstView=true;
   }
   if(group){
    this.status(city?'Sortie en groupe · '+cityAreaName(city):
     outdoors?'Les compagnons disponibles se retrouvent au jardin.':'Les compagnons disponibles rentrent au salon.');
   }else this.status(outdoors?this.locationName:'De retour au salon');
+  this.boardingVisit=city==='boarding'&&this.location==='boarding'?{round:0,delay:0,playing:false}:null;
+  if(this.boardingVisit)this.startBoardingVisit();
   this.callbacks.outing?.(this.outside,outdoors);
   return true;
+ }
+
+ startBoardingVisit(dt=0){
+  const visit=this.boardingVisit;
+  if(!visit)return;
+  if(this.location!=='boarding'){this.boardingVisit=null;return;}
+  if(this.action||this.activeRig.away||this.resting)return;
+  const {residents,playStart}=this.area;
+  if(residents.loading||residents.busy||this.paused||!this.ready)return;
+  visit.delay=Math.max(0,visit.delay-dt);
+  if(visit.delay)return;
+  if(residents.partners.length||this.rigs.some(r=>r!==this.activeRig&&r.cityPlace==='boarding'&&!r.away&&!r.resting)){
+   if(!this.requestAction('boarding-arrival'))visit.delay=1;
+   return;
+  }
+  this.boardingVisit=null;
+  this.move(playStart,1.55,'roam',false);
+  this.status('Il entre dans l’enclos pour explorer la pelouse.');
  }
 
  requestAction(kind,visitorId){
   if(kind==='groupRoom'||kind==='groupGarden')return this.travelGroup(kind==='groupRoom'?'room':'garden');
   if(!this.ready||this.paused||this.activeRig?.away||this.callbacks.canAction?.(kind)===false)return false;
+  if(this.location==='boarding'&&['city-group','boarding-play','boarding-arrival'].includes(kind)){
+   const residents=this.area.residents;
+   const guests=this.rigs.filter(r=>r.cityPlace==='boarding'&&!r.away&&!r.resting&&!r.waking&&!r.bedJourney);
+   if(kind==='boarding-arrival'||guests.length>1&&(kind==='boarding-play'||residents.partners.length||residents.loading)){
+    if(this.action||this.resting||this.activeRig.strollVisit||!guests.includes(this.activeRig)||
+       residents.loading||residents.busy||!['idle','travel','social'].includes(this.state)||
+       this.state==='travel'&&this.arrival!=='roam')return false;
+    let ids=visitorId?[visitorId]:residents.partners.map(({pet})=>pet.id);
+    if(!ids.length&&guests.length<2)return false;
+    this.social?.stop(this);
+    const pathFor=(rig,goal)=>floorPath(rig.root.position,goal,this.obstacles(rig,false,false),this.walkingBounds(rig));
+    const visit=kind==='boarding-arrival'?this.boardingVisit:null;
+    let players=guests,partner=null,activity='run';
+    if(visit){
+     // Welcome the whole group, then let the active visitor meet one companion at a time.
+     if(visit.round>0){
+      const candidates=[...ids,...guests.filter(r=>r!==this.activeRig).map(r=>r.petId)];
+      const others=candidates.filter(id=>id!==visit.lastPartner);
+      const pool=others.length?others:candidates;
+      partner=pool[Math.floor(Math.random()*pool.length)];
+      players=guests.filter(r=>r===this.activeRig||r.petId===partner);
+      ids=ids.filter(id=>id===partner);
+     }
+     if(!visit.games?.length)visit.games=['run','hops','mirror'];
+     const choices=visit.games.filter(game=>game!==visit.lastGame);
+     activity=choices[Math.floor(Math.random()*choices.length)];
+    }
+    const announce=()=>this.status({run:'Ils courent après la balle et se font des passes !',hops:'Ils sautent à tour de rôle !',mirror:'Ils imitent les gestes de leur camarade !'}[activity]);
+    const finished=completed=>{
+     this.action=null;this.state='idle';this.idleFor=4;this.play('idle');
+     if(completed&&(!visit||visit.round===0))this.callbacks.cityActivity?.('city-group',guests.map(r=>r.petId));
+     if(visit){visit.playing=false;visit.delay=2;if(completed)visit.round++;}
+     this.status(completed?'Tout le monde a joué ensemble !':'La partie est terminée.');
+    };
+    if(!residents.playGroup(players,ids,this.area.groupCenter,pathFor,finished,activity,announce))return false;
+    if(visit){
+     visit.playing=true;visit.lastPartner=partner;visit.lastGame=activity;
+     visit.games.splice(visit.games.indexOf(activity),1);
+    }
+    this.action='boarding-play';this.state='boarding-play';this.route=[];this.destination=null;this.area.target.visible=false;
+    const buddy=partner&&(residents.partners.find(({pet})=>pet.id===partner)?.pet??this.pets.find(pet=>pet.id===partner));
+    this.status(buddy?'Ton compagnon rejoint '+buddy.name+' pour la prochaine partie.':'Les compagnons se rejoignent dans l’enclos pour jouer ensemble.');
+    return true;
+   }
+  }
+  if(kind==='boarding-play'){
+   const residents=this.area.residents;
+   if(this.location!=='boarding'||this.action||this.resting||this.activeRig.strollVisit||
+      !['idle','travel','social'].includes(this.state)||this.state==='travel'&&this.arrival!=='roam'||
+      !residents?.partners.some(({pet})=>pet.id===visitorId)||residents.busy)return false;
+   if(this.social?.participant(this.activeRig))this.social.stop(this);
+   this.boardingPartner=visitorId;this.action=kind;
+   this.move(this.area.playStart,1.55,'boarding-play',true);
+   this.status('Il rejoint la pelouse de jeu dans l’enclos.');
+   return true;
+  }
   if(kind==='city-play')return this.playWithVisitor(visitorId);
   if(kind==='city-group'){
    const visitor=this.cityVisitors?.find(entry=>entry.pet.id===visitorId);
@@ -1147,6 +1244,7 @@ export class AnimalScene {
   if(kind==='kitchenMeal'||kind!=='play'&&!Object.hasOwn(ACTIONS,kind)&&!furniture)return false;
   if(kind==='city-lounger'&&furniture&&this.strollSpotOccupied(furniture)){this.status('Le transat est déjà occupé.');return false;}
   if(furniture?.wade&&this.strollSpotOccupied(furniture)){this.status('Un compagnon barbote déjà ici.');return false;}
+  if(furniture?.sniff&&this.strollSpotOccupied(furniture)){this.status('Un compagnon explore déjà les coquillages.');return false;}
   if(furniture?.seat&&!furniture.steps&&this.species!=='pony'){
    if(this.startStrollVisit(this.activeRig,furniture))return true;
    this.status('Le banc est occupé ou inaccessible.');return false;
@@ -1476,6 +1574,16 @@ export class AnimalScene {
   if(arrival==='wakeExit'){
    this.state='idle';this.play('idle');this.idleFor=3;this.status('Il est réveillé !');const next=this.pending;this.pending=null;if(next?.kind)this.requestAction(next.kind);else if(next?.point)this.walkTo(next.point);return;
   }
+  if(arrival==='boarding-play'){
+   const finish=completed=>{
+    this.action=null;this.state='idle';this.idleFor=4;this.play('idle');
+    if(completed)this.callbacks.cityActivity?.('boarding-play',this.activeRig.petId);
+    this.status(completed?'Ils se sont bien amusés !':'Le pensionnaire est occupé.');
+   };
+   this.state='boarding-play';this.play('idle');this.status('Son partenaire le rejoint pour courir et jouer à la balle.');
+   if(!this.area.residents.playOnLawn(this.boardingPartner,this.activeRig,this.area.playStart,()=>finish(true)))finish(false);
+   this.boardingPartner=null;return;
+  }
   if(arrival==='ball'){this.grab();return;}
   if(arrival==='returnBall'){this.dropBall();return;}
   if(arrival==='action'){this.beginTimed();return;}
@@ -1493,6 +1601,7 @@ export class AnimalScene {
  }
 
  animate(dt,now){
+  if(this.boardingVisit)this.startBoardingVisit(dt);
   restoreFireworksPose(this.activeRig);
   if(this.activeRig){restoreFeedingPose(this.activeRig);applyGrowth(this.activeRig,this.growth,Math.min(1,dt*1.1));}
   const fireworks=this.area.fireworks;
@@ -1680,6 +1789,7 @@ export class AnimalScene {
   this.effects.dispose();
   this.room.finishes.dispose();
   this.garden?.finishes.dispose();
+  this.cityAreas?.get('boarding')?.disposeResidents?.();
 
   this.scene.traverse(o=>{
    o.geometry?.dispose();

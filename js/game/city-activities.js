@@ -5,6 +5,7 @@ import {playEnergyCost} from './levels.js';
 
 /** @type {Record<string, {log: string, effects: Record<string, number>}>} */
 const ACTIVITIES={
+ 'boarding-play':{log:'a joué à la balle avec un pensionnaire.',effects:{play:16,love:4,sleep:-4}},
  'city-play':{log:'s’est amusé avec un visiteur.',effects:{play:16,love:4,sleep:-4}},
  'city-mirror':{log:'s’est amusé à imiter un visiteur.',effects:{play:13,love:6}},
  'city-hops':{log:'a fait des bonds avec un visiteur.',effects:{play:18,love:4,sleep:-5}},

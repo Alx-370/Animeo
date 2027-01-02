@@ -5,12 +5,24 @@ import {createCityFestivities} from './salon-rewards.js?rev=geometries-fetes';
 import {createNewYearFireworks} from './new-year-fireworks.js?rev=activites-place';
 import {daylightAt} from './lighting.js?rev=ciel-etoile';
 
-const NAMES={park:'Parc',square:'Place du village',beach:'Plage'};
+import {buildBoardingYard} from './boarding-yard.js';
+import {boardingResidents} from './boarding.js';
+
+const NAMES={boarding:'Pension des compagnons',park:'Parc',square:'Place du village',beach:'Plage'};
 export const cityAreaName=id=>NAMES[id]??'';
 
-export function createCityArea(scene,id,equipped=[]){
+/**
+ * @param {T.Scene} scene The scene that will contain the area.
+ * @param {string} id The destination identifier.
+ * @param {string[]} [equipped] Equipped item identifiers.
+ * @param [boarded] Companions staying at the boarding house.
+ * @param {(message: string) => void} [onError] Reports a resident model that could not be loaded.
+ * @param {() => void} [onResidentLoaded] Notifies the caller when a resident is ready.
+ */
+export function createCityArea(scene,id,equipped=[],boarded=[],onError=()=>{},onResidentLoaded){
  const group=new T.Group();group.name=id;
  const furniture=[],visits={},motions=[];
+ let residents,entrance,playStart,groupCenter;
  const bounds={minX:-5.5,maxX:id==='beach'?3.45:5.5,minZ:-3.75,maxZ:3.85};
  const materials=new Map();
  function put(geometry,color,x,y,z,parent=group){
@@ -66,9 +78,29 @@ export function createCityArea(scene,id,equipped=[]){
   motions.push(time=>{ring.scale.setScalar(.68+.28*(1+Math.sin(time*1.7+phase)));});
  }
  const floorColor={park:'#a3b87a',square:'#d8c6a9',beach:'#e9cb9a'}[id];
- const floor=box(25,.14,20,floorColor,0,-.077,0);floor.castShadow=false;
+ if(id!=='boarding')box(25,.14,20,floorColor,0,-.077,0).castShadow=false;
 
- if(id==='park'||id==='square'){
+ if(id==='boarding'){
+  const {width,depth,courts,gateHalfWidth,gateZ,groupRadius,updateGarden}=buildBoardingYard(group,boarded.length);
+  motions.push(updateGarden);
+  residents=boardingResidents(group,courts,boarded,onError,onResidentLoaded);
+  Object.assign(bounds,{minX:-width/2-1.95,maxX:width/2+1.95,minZ:-depth/2-1.95,maxZ:depth/2+1.95});
+  // Keep the sleeping quarters reserved and open the front lawn through the gate.
+  const outer=width/2+.16,lawnHalfWidth=Math.max(4.2,groupRadius+1.3),lawnBack=gateZ-3.85-2*groupRadius;
+  function barrier(id,minX,maxX,minZ,maxZ){
+   furniture.push({id,shape:'rect',minX,maxX,minZ,maxZ});
+  }
+  barrier('boarding-quarters',-outer,outer,-depth/2-.16,lawnBack);
+  for(const side of [-1,1]){
+   const wing=side<0?[-outer,-lawnHalfWidth]:[lawnHalfWidth,outer];
+   const fence=side<0?[-lawnHalfWidth,-gateHalfWidth+.10]:[gateHalfWidth-.10,lawnHalfWidth];
+   barrier('boarding-side-'+side,...wing,lawnBack,gateZ+.08);
+   barrier('boarding-fence-'+side,...fence,gateZ-1.48,gateZ+.08);
+  }
+  groupCenter=new T.Vector3(0,.015,gateZ-2.65-groupRadius);
+  playStart=new T.Vector3(1.65,.015,gateZ-3.18);
+  entrance=new T.Vector3(0,.015,depth/2+1.28);
+ }else if(id==='park'||id==='square'){
   const positions=id==='park'?[[-3.72,.62],[3.96,-2.36]]:[[-4.8,-1.85],[4.92,-1.85]];
   const glass=new T.MeshStandardMaterial({color:'#eddfbf',emissive:'#ffbe70',emissiveIntensity:0,roughness:.43});
   const lights=[];
@@ -293,7 +325,7 @@ export function createCityArea(scene,id,equipped=[]){
    [-5.65,1.03,-.12,['#758f53','#839e5c','#96ab68','#a4b876']],
    [5.65,.96,.16,['#678754','#76965d','#89a46a','#97ae72']]
   ])tree(x,-2.8,size,lean,tints);
- }else{
+ }else if(id==='beach'){
   const shore=z=>3.79+.19*Math.sin(z*.81)+.08*Math.sin(z*1.92);
   const bands=[[0,'#e2bf90'],[.18,'#efd5aa'],[.24,'#c4e6d9'],[.72,'#86d2cd'],[1.9,'#52b9bd'],[4.8,'#348fa5'],[9,'#357d99']];
   const positions=[],colors=[],indices=[];
@@ -374,7 +406,7 @@ export function createCityArea(scene,id,equipped=[]){
    for(const end of [-.45,-.39,.39,.45])box(.58,.006,.026,'#fff0cf',0,.024,end,towel);
    circle('parasol-'+x,x,z,.14);
   }
-  landmark('city-shells',2.45,.42,.27,.87,prop=>{
+  landmark('city-shells',2.45,.42,.27,1.12,prop=>{
    const star=new T.Shape();
    for(let tip=0;tip<10;tip++){
     const angle=tip*Math.PI/5+.28,r=tip%2?.052:.14;
@@ -390,6 +422,7 @@ export function createCityArea(scene,id,equipped=[]){
     shell.scale.set(1,.38,.72);
    }
   });
+  visits['city-shells'].sniff=true;
   // Shells washed up along the high-water line, in uneven little clusters.
   const fanVertices=[0,.03,0],fanFaces=[];
   for(let row=1;row<=3;row++)for(let j=0;j<=20;j++){
@@ -494,7 +527,7 @@ export function createCityArea(scene,id,equipped=[]){
   };
  }
 
- const ball=createToyBall(equipped);ball.position.set(-1.32,.12,1.72);group.add(ball);
+ const ball=createToyBall(equipped);ball.position.set(-1.32,.12,entrance?.z??1.72);group.add(ball);
  const target=new T.Mesh(new T.RingGeometry(.16,.19,32),new T.MeshBasicMaterial({color:'#48785d',side:T.DoubleSide}));
  target.rotation.x=-Math.PI/2;target.visible=false;group.add(target);
  const splashes=id==='beach'?Array.from({length:3},()=>put(new T.RingGeometry(.105,.13,24),'#e2efe5',0,0,0)):[];
@@ -505,6 +538,7 @@ export function createCityArea(scene,id,equipped=[]){
  let time=0;
  let displayedSeason=null,festivities=null;
  function refreshSeason(now=Date.now()){
+  if(id==='boarding')return;
   const active=seasonalEventAt(now)?.id??null;
   if(active===displayedSeason)return;
   if(festivities){
@@ -521,8 +555,9 @@ export function createCityArea(scene,id,equipped=[]){
  }
  refreshSeason();
  return {group,outdoor:true,width:bounds.maxX-bounds.minX,centerX:(bounds.minX+bounds.maxX)/2,furniture,visits,roofs:[],ball,target,bounds,
-  refreshSeason,fireworks,
+  refreshSeason,fireworks,entrance,playStart,groupCenter,residents,disposeResidents:residents?.dispose,
   update(dt,bather,now=Date.now()){
+   residents?.update(dt);
    fireworks?.update(dt,now);
    time+=dt;
    for(const motion of motions)motion(time,now);

@@ -74,7 +74,7 @@ export function normalizeDaily(input,family,now=Date.now()){
 }
 
 export function recordDaily(house,id,now=Date.now()){
- const daily=house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ const daily=house.daily=normalizeDaily(house.daily,house.pets[0]?.id??house.boarded?.[0]?.id,now);
  let seasonal=false;
  for(const event of seasonalEventsAt(now)){
   const {progress}=daily.seasons[event.key];
@@ -111,7 +111,7 @@ function grantReward(house,reward){
 }
 
 export function claimDaily(house,id,now=Date.now()){
- const daily=house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ const daily=house.daily=normalizeDaily(house.daily,house.pets[0]?.id??house.boarded?.[0]?.id,now);
  if(typeof id!=='string')return null;
  if(id==='seasonal'||id.startsWith('seasonal:')){
   const [,key]=id.split(':');
@@ -146,7 +146,7 @@ function activeSeason(now,key){
 export function spinDaily(house,lastSpin,now=Date.now(),random=Math.random){
  const day=localDay(now);
  if(lastSpin?.day>=day)return null;
- house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ house.daily=normalizeDaily(house.daily,house.pets[0]?.id??house.boarded?.[0]?.id,now);
  const prizes=wheelPrizes(day);
  const index=Math.floor(random()*prizes.length);
  return {day,index,prizes,reward:grantReward(house,prizes[index])};
@@ -154,7 +154,7 @@ export function spinDaily(house,lastSpin,now=Date.now(),random=Math.random){
 
 // Keep rewards earned in another tab when an ordinary game save writes an older snapshot.
 export function mergeDaily(house,stored,now=Date.now()){
- house.daily=normalizeDaily(house.daily,house.pets[0].id,now);
+ house.daily=normalizeDaily(house.daily,house.pets[0]?.id??house.boarded?.[0]?.id,now);
  if(!stored?.daily||stored.daily.family!==house.daily.family)return;
  const previous=normalizeDaily(stored.daily,house.daily.family,now);
  if(previous.day>house.daily.day){

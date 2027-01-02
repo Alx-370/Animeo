@@ -316,7 +316,7 @@ export function mountDaily({ getHouse, openModal, canAutoOpen, commit }) {
   const now=Date.now(),today=localDay(now),events=seasonalEventsAt(now);
   const daily = house.daily?.day === today
       ? house.daily
-      : normalizeDaily(house.daily, house.pets[0].id);
+      : normalizeDaily(house.daily, house.pets[0]?.id??house.boarded?.[0]?.id);
   const missionIds = dailyMissionIds(daily.day,daily.rotationVersion);
   const claimable = missionIds.filter(id => canClaimDaily(daily, id));
   refreshSeasonal(daily,events,house.owned);

@@ -127,6 +127,7 @@ export function createHouse(pet) {
  return {
   version: 2,
   pets: [pet],
+  boarded: [],
   memorials: [],
   activeId: pet.id,
   wallet: Math.min(1e9, pet.xp),
@@ -164,7 +165,8 @@ export function normalizeHouse(input) {
      !input ||
      input.version !== 2 ||
      !Array.isArray(input.pets) ||
-     input.pets.length < 1 ||
+     (!input.pets.length && !input.boarded?.length) ||
+     (input.boarded!==undefined&&(!Array.isArray(input.boarded)||!input.boarded.every(validatePet))) ||
      !input.pets.every(validatePet) ||
      !coins(input.wallet) ||
      !Number.isInteger(input.expansion) ||
@@ -177,7 +179,8 @@ export function normalizeHouse(input) {
 
  const ids = new Set();
 
- for (const p of input.pets) {
+ const boarded=input.boarded??[],family=[...input.pets,...boarded];
+ for (const p of family) {
   normalizePet(p);
 
   if (ids.has(p.id)) {
@@ -218,7 +221,7 @@ export function normalizeHouse(input) {
 
  // Vérification des accessoires équipés.
 
- for (const pet of input.pets) {
+ for (const pet of family) {
   for (
       const [slot, key] of
       Object.entries(pet.profile.accessories)
@@ -287,12 +290,13 @@ export function normalizeHouse(input) {
   version: 2,
 
   pets: input.pets,
+  boarded,
 
   memorials,
 
-  activeId: ids.has(input.activeId)
+  activeId: input.pets.some(p=>p.id===input.activeId)
       ? input.activeId
-      : input.pets[0].id,
+      : input.pets[0]?.id??null,
 
   wallet: input.wallet,
 
@@ -308,7 +312,7 @@ export function normalizeHouse(input) {
 
   daily: normalizeDaily(
       input.daily,
-      input.pets[0].id
+      family[0].id
   ),
 
   nextHealthCheck:
@@ -333,7 +337,7 @@ export function normalizeHouse(input) {
       : 1,
 
   cleanliness: normalizeCleanliness(
-      input.pets,
+      family,
       input.cleanliness
   )
  };
@@ -360,6 +364,7 @@ export function updateHouse(
     sleepingPets
 ) {
  updateCleanliness(h, now, sleepingPets);
+ for(const pet of h.boarded??[])boardingCare(pet,now);
 
  for (const pet of h.pets) {
   if (isDeceased(pet)) {
@@ -754,8 +759,51 @@ export const availableAdoption = h =>
         p => !isDeceased(p)
     ).length < capacity(h);
 
+function boardingCare(pet,now){
+ if(isDeceased(pet))return;
+ const previous=pet.last;
+ const hours=Math.max(0,now-previous)/3600000;
+ for(const key of Object.keys(pet.needs))pet.needs[key]=Math.min(100,pet.needs[key]+hours*24);
+ pet.last=Math.max(now,previous);
+ advanceHealth(pet,now,previous);
+}
+
+export function boardingDepositBlock(h,p){
+ if(isUnavailable(p))return 'Ce compagnon ne peut pas rejoindre la pension actuellement.';
+ if(!h.pets.some(other=>other.id!==p.id&&!isUnavailable(other)))return 'Garde au moins un compagnon disponible à la maison.';
+ return '';
+}
+
+export function transferBoarding(h,petId,deposit,now=Date.now()){
+ const boarded=h.boarded??=[],from=deposit?h.pets:boarded;
+ const index=from.findIndex(p=>p.id===petId);
+ if(index<0)throw new Error('Ce compagnon a déjà changé de lieu.');
+ const p=from[index];
+ const reason=deposit&&boardingDepositBlock(h,p);
+ if(reason)throw new Error(reason);
+ if(!deposit&&!availableAdoption(h))throw new Error('La maison est complète. Libère une place pour son retour.');
+ if(deposit){
+  update(p,now,h.equipped);p.resting=false;delete p.sleepStartedAt;
+  from.splice(index,1);boarded.push(p);
+  if(h.activeId===p.id)h.activeId=h.pets.find(other=>!isDeceased(other))?.id??h.pets[0]?.id??null;
+ }else{
+  boardingCare(p,now);
+  from.splice(index,1);
+  const replacement=h.pets.length>=capacity(h)?h.pets.findIndex(isDeceased):-1;
+  if(replacement>=0)(h.memorials??=[]).push(...h.pets.splice(replacement,1,p));
+  else h.pets.push(p);
+  h.activeId=p.id;
+ }
+ const state=h.cleanliness;
+ if(state){
+  delete state.schedules[p.id];
+  state.drops=state.drops.filter(drop=>!(drop.petId===p.id&&drop.pendingLitter));
+ }
+ return p;
+}
+
 export const adoptionFee = h =>
-    h.pets.every(isDeceased)
+    h.pets.every(isDeceased)&&!(h.boarded?.length)
         ? 0
         : ADOPTION_COST;
 

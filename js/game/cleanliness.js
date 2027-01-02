@@ -6,7 +6,7 @@ const INTERVALS={cat:120*MINUTE,dog:100*MINUTE,pony:90*MINUTE};
 const AREAS=['room','garden','stable'];
 // Public outings have a schedule but no persistent waste to collect.
 const PUBLIC_AREA='city';
-const cityPlaces=['park','square','beach'];
+const cityPlaces=['park','square','beach','boarding'];
 const outsideArea=pet=>pet.species==='pony'?'stable':'garden';
 
 export function savedCompanionLocation(schedule){

@@ -57,22 +57,42 @@
   left: var(--pin-x);
   top: var(--pin-y);
   transform: translate(-50%,-50%);
+  display: grid;
+  place-items: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 7px clamp(7px,3vw,15px);
-  border-radius: 999px;
-  border: 2px solid #fff9e6;
-  background: #fff5dc;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   color: #233832;
-  box-shadow: 0 2px 6px #18231a66;
-  font-size: 13px;
+  font-size: clamp(11px, 2.8vw, 13px);
   font-weight: 750;
 }
-.city-plan button[aria-pressed=true] { background: #295548; color: #fff9e6; }
-.city-plan button:focus-visible { outline: 3px solid #203835; outline-offset: 3px; }
-.city-plan [data-place=home] { --pin-x: 26%; --pin-y: 37%; }
-.city-plan [data-place=park] { --pin-x: 74%; --pin-y: 37%; }
-.city-plan [data-place=square] { --pin-x: 28%; --pin-y: 85%; }
-.city-plan [data-place=beach] { --pin-x: 74%; --pin-y: 77%; }
+.city-plan button span {
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid #fff9e6;
+  background: #fff5dc;
+  box-shadow: 0 2px 6px #18231a66;
+}
+.city-plan button[aria-pressed=true] span { background: #295548; color: #fff9e6; }
+.city-plan button:focus-visible { outline: 0; }
+.city-plan button:focus-visible span { outline: 3px solid #203835; outline-offset: 2px; }
+.city-plan [data-place=home] { --pin-x: 15%; --pin-y: 19%; }
+.city-plan [data-place=park] { --pin-x: 80%; --pin-y: 21%; }
+.city-plan [data-place=square] { --pin-x: 23%; --pin-y: 83%; }
+.city-plan [data-place=beach] { --pin-x: 77%; --pin-y: 71%; }
+.city-plan [data-place=boarding] { --pin-x: 53.5%; --pin-y: 32%; }
+#boardingPanel { margin-top: .75rem; }
+#boardingYard { touch-action: pan-y; cursor: grab; width: 100%; height: clamp(180px, 30vh, 300px); border-radius: .8rem; }
+#boardingView { margin: 0 0 .45rem; }
+#cityMap.boarding-visit { width: min(96vw, 1100px); max-width: 96vw; }
+.boarding-visit .city-plan { display: none; }
+.boarding-visit #boardingYard { height: min(62dvh, 640px); }
+#boardingRoster h4 { margin: 1rem 0 .35rem; }
+.boarding-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .45rem 0; border-top: 1px solid var(--line); }
+.boarding-row small { display: block; opacity: .8; }
 .city-place {
   padding: 12px;
   border: 1px solid var(--line);
